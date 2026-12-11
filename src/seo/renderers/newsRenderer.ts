@@ -62,44 +62,47 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
           ${optimizedCover ? `
             <img src="${escapeHtml(optimizedCover)}" alt="${escapeHtml(title)}" loading="${isEager ? 'eager' : 'lazy'}" decoding="async" width="600" height="338" class="w-full h-full object-cover object-center block transition-transform duration-200 group-hover:scale-[1.02]" />
           ` : `
-            <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500/10 to-indigo-500/10">
-              <span class="text-xl font-black text-blue-600/30 dark:text-blue-400/30 tracking-widest uppercase">${escapeHtml(category || 'News')}</span>
+            <div class="w-full h-full flex items-center justify-center bg-zinc-100 dark:bg-zinc-800/70">
+              <span class="text-sm font-semibold text-zinc-400 dark:text-zinc-500 tracking-wider uppercase">${escapeHtml(category || 'News')}</span>
             </div>
           `}
-          ${isPinned ? `
-            <div class="absolute top-2.5 left-2.5 bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow flex items-center gap-1 z-10">
-              <svg class="w-3 h-3 fill-white" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="17" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path></svg>
-              <span>Pinned</span>
-            </div>
-          ` : ''}
-          ${category ? `
-            <div class="absolute bottom-2.5 left-2.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-white/10 z-10">${escapeHtml(category)}</div>
-          ` : ''}
         </a>
         <div class="p-4 sm:p-5 flex-1 flex flex-col">
-          <div class="flex items-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
-            ${formattedDate ? `
-              <span class="flex items-center gap-1">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                <span>${escapeHtml(formattedDate)}</span>
-              </span>
-              <span>•</span>
-            ` : ''}
-            <span class="flex items-center gap-1">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              <span>${escapeHtml(readingTime)}</span>
-            </span>
-          </div>
-          <a href="${articleUrl}" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors block mb-2 no-underline">
+          ${(isPinned || category || formattedDate || readingTime) ? `
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+              ${isPinned ? `
+                <span class="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+                  <svg class="w-3 h-3" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="17" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path></svg>
+                  <span>Pinned</span>
+                </span>
+              ` : ''}
+              ${category ? `
+                <span class="font-semibold text-emerald-700 dark:text-emerald-400">${escapeHtml(category)}</span>
+              ` : ''}
+              ${formattedDate ? `
+                <span class="inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                  <span>${escapeHtml(formattedDate)}</span>
+                </span>
+              ` : ''}
+              ${readingTime ? `
+                <span class="inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                  <span>${escapeHtml(readingTime)}</span>
+                </span>
+              ` : ''}
+            </div>
+          ` : ''}
+          <a href="${articleUrl}" class="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors block mb-2 no-underline">
             <h2 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-white line-clamp-2 leading-snug">${escapeHtml(title)}</h2>
           </a>
           ${snippet ? `<p class="text-[13px] sm:text-sm text-zinc-600 dark:text-zinc-400 line-clamp-3 leading-relaxed mb-4 flex-1">${escapeHtml(snippet)}</p>` : ''}
           <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold mt-auto">
-            <a href="${articleUrl}" class="min-h-[38px] text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 no-underline">
+            <a href="${articleUrl}" class="min-h-[44px] text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 no-underline">
               <span>Read Article →</span>
             </a>
-            <button type="button" class="w-10 h-10 -mr-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer" title="Share article" aria-label="Share article">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" stroke-width="2"></circle><circle cx="6" cy="12" r="3" stroke-width="2"></circle><circle cx="18" cy="19" r="3" stroke-width="2"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" stroke-width="2"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" stroke-width="2"></line></svg>
+            <button type="button" class="w-11 h-11 -mr-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer" title="Share article" aria-label="Share article">
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" stroke-width="2"></circle><circle cx="6" cy="12" r="3" stroke-width="2"></circle><circle cx="18" cy="19" r="3" stroke-width="2"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" stroke-width="2"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" stroke-width="2"></line></svg>
             </button>
           </div>
         </div>

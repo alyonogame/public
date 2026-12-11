@@ -12,17 +12,19 @@ import {
 import { escapeHtml, sanitizeHtml } from './common';
 
 export function renderCategoriesList(categoriesList: Array<{ name: string; slug: string; count: number }>, settings: any): string {
-  const siteTitle = getField(settings, 'site_title') || '';
-  
   let catsHtml = '';
   categoriesList.forEach(cat => {
+    const descPreview = '';
     catsHtml += `
-      <a href="/category/${encodeURIComponent(cat.slug)}" class="p-6 bg-white dark:bg-zinc-900 border border-black/5 hover:border-blue-500/30 rounded-3xl transition text-left flex items-center justify-between group shadow-2xs">
-        <div>
-          <h2 class="font-bold text-lg text-zinc-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${escapeHtml(cat.name)}</h2>
-          <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">${cat.count} Verified Application${cat.count === 1 ? '' : 's'}</p>
+      <a href="/category/${encodeURIComponent(cat.slug)}" class="group flex items-center justify-between gap-3 px-4 py-3.5 min-h-[60px] rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 text-left transition-colors duration-150 cursor-pointer no-underline">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline justify-between gap-2 min-w-0">
+            <span class="font-semibold text-[14px] sm:text-[15px] text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(cat.name)}</span>
+            <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">${cat.count} ${cat.count === 1 ? 'app' : 'apps'}</span>
+          </div>
+          ${descPreview ? `<p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">${escapeHtml(descPreview)}</p>` : ''}
         </div>
-        <span class="text-blue-600 dark:text-blue-400 font-bold text-sm group-hover:translate-x-1 transition-transform">Explore →</span>
+        <svg class="w-4 h-4 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 shrink-0 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
       </a>
     `;
   });
@@ -38,8 +40,8 @@ export function renderCategoriesList(categoriesList: Array<{ name: string; slug:
         <h1 class="text-xl xs:text-2xl sm:text-4xl font-extrabold text-zinc-900 dark:text-white mb-1">Application Categories</h1>
         <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">Browse apps by category.</p>
       </div>
-      <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-        ${catsHtml || '<p class="text-center text-zinc-400 py-10 col-span-full">No categories available.</p>'}
+      <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 animate-fade-in px-0">
+        ${catsHtml || '<div class="p-8 text-center rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 col-span-full"><p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">No categories configured yet.</p></div>'}
       </div>
     </div>
   `;
@@ -142,8 +144,8 @@ export function renderContact(settings: any): string {
   return `
     <div class="w-full max-w-5xl mx-auto px-0 sm:px-4 py-3 sm:py-6 animate-fade-in pb-16 min-h-[70vh] text-left">
       <div class="mb-3 sm:mb-5">
-        <a href="/" class="inline-flex items-center gap-1.5 min-h-[40px] py-1 text-xs sm:text-sm font-medium text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 12H5M12 19l-7-7 7-7"></path></svg>
+        <a href="/" class="inline-flex items-center gap-1.5 min-h-[44px] py-1 text-xs sm:text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+          <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 12H5M12 19l-7-7 7-7"></path></svg>
           Home
         </a>
       </div>
@@ -155,52 +157,54 @@ export function renderContact(settings: any): string {
           </div>
           <div class="space-y-3 sm:space-y-4">
             <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div class="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 shrink-0">
+              <div class="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 shrink-0" aria-hidden="true">
                 <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
               </div>
               <div class="min-w-0">
-                <h3 class="font-bold text-[11px] uppercase tracking-wider text-zinc-400 mb-0.5">Email</h3>
+                <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Email</h2>
                 <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base break-all">${escapeHtml(email)}</p>
               </div>
             </div>
             <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div class="bg-pink-500/10 p-2.5 rounded-xl border border-pink-500/20 shrink-0">
+              <div class="bg-pink-500/10 p-2.5 rounded-xl border border-pink-500/20 shrink-0" aria-hidden="true">
                 <svg class="w-5 h-5 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg>
               </div>
               <div>
-                <h3 class="font-bold text-[11px] uppercase tracking-wider text-zinc-400 mb-0.5">Live Chat</h3>
+                <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Live Chat</h2>
                 <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base">Monday to Saturday, 10:00 AM - 3:00 PM (Instant reply in every section)</p>
               </div>
             </div>
             <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div class="bg-purple-500/10 p-2.5 rounded-xl border border-purple-500/20 shrink-0">
+              <div class="bg-purple-500/10 p-2.5 rounded-xl border border-purple-500/20 shrink-0" aria-hidden="true">
                 <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
               </div>
               <div>
-                <h3 class="font-bold text-[11px] uppercase tracking-wider text-zinc-400 mb-0.5">Office</h3>
+                <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Office</h2>
                 <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base">Plot No. 18, 4th Floor, Commercial Complex, Sector 12, Dwarka, New Delhi, Delhi 110075, India</p>
               </div>
             </div>
           </div>
         </div>
-        <div class="lg:col-span-12 xl:col-span-7 pt-4 lg:pt-0 border-t lg:border-t-0 border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
+        <form action="javascript:void(0)" class="lg:col-span-12 xl:col-span-7 pt-4 lg:pt-0 border-t lg:border-t-0 border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
           <div class="pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
             <h2 class="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">Send a Message</h2>
           </div>
           <div>
-            <label class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Name</label>
-            <div class="w-full min-h-[46px] p-3.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl"></div>
+            <label for="contact-name" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Name</label>
+            <input id="contact-name" readonly type="text" placeholder="Your Name" value="" class="w-full min-h-[46px] p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
           </div>
           <div>
-            <label class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Email</label>
-            <div class="w-full min-h-[46px] p-3.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl"></div>
+            <label for="contact-email" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Email</label>
+            <input id="contact-email" readonly type="email" placeholder="Your Email" value="" class="w-full min-h-[46px] p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
           </div>
           <div>
-            <label class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Message</label>
-            <div class="w-full h-36 sm:h-44 p-3.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl"></div>
+            <label for="contact-message" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Message</label>
+            <textarea id="contact-message" readonly class="w-full p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 h-36 sm:h-44 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium resize-none" placeholder="How can we help?"></textarea>
           </div>
-          <div class="w-full min-h-[48px] bg-blue-600 text-white font-bold py-3.5 rounded-xl flex items-center justify-center text-sm shadow-md">Send Message</div>
-        </div>
+          <button type="button" class="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.99] text-sm flex items-center justify-center gap-2 cursor-pointer">
+            <span>Send Message</span>
+          </button>
+        </form>
       </div>
     </div>
   `;

@@ -5,19 +5,11 @@
     <lastmod>2026-09-01T00:00:00+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://example.com/logo.png</image:loc>
-      <image:title>Categories</image:title>
-    </image:image>
   </url>
   <url>
     <loc>https://example.com/new-apps</loc>
     <lastmod>2026-09-01T00:00:00+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://example.com/logo.png</image:loc>
-      <image:title>New Apps</image:title>
-    </image:image>
   </url>
 </urlset>

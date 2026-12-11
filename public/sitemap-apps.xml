@@ -5,9 +5,5 @@
     <lastmod>2026-09-01T00:00:00+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-    <image:image>
-      <image:loc>https://example.com/logo.png</image:loc>
-      <image:title>Official Brand Logo</image:title>
-    </image:image>
   </url>
 </urlset>

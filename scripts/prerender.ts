@@ -448,38 +448,49 @@ async function prerender() {
   try {
     let originalTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
 
-    // Position external compiled Vite CSS <link id="vite-inline-css" rel="stylesheet"> in <head> BEFORE ES module scripts/modulepreload links
-    // so raw HTML remains lean (~30 KB) and the outer CSS stylesheet loads synchronously with zero FOUC or layout shift
-    let outerCssLinks = '';
+    // Inline compiled Vite CSS directly inside <style id="vite-inline-css">...</style> in <head> BEFORE ES module scripts/INITIAL_DATA_SCRIPT
+    // so raw HTML and 100% of component styling arrive in the exact same payload with zero FOUC or blocking CSS roundtrip
+    let inlinedCssBlock = '';
+    let fallbackExternalCssLinks = '';
     originalTemplate = originalTemplate.replace(
       /<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi,
       (fullMatch) => {
-        if (/href=["']\/?assets\/([^"']+\.css)["']/i.test(fullMatch)) {
+        const hrefMatch = fullMatch.match(/href=["'](\/?assets\/[^"']+\.css)["']/i);
+        if (hrefMatch && hrefMatch[1]) {
+          const cssAssetPath = path.join(distPath, hrefMatch[1].replace(/^\/+/, ''));
+          if (fs.existsSync(cssAssetPath)) {
+            try {
+              const rawCss = fs.readFileSync(cssAssetPath, 'utf-8').replace(/<\/(style)/gi, '<\\/$1');
+              inlinedCssBlock += `<style id="vite-inline-css">${rawCss}</style>\n    `;
+              return '';
+            } catch (_) {}
+          }
           const taggedLink = fullMatch.includes('id="vite-inline-css"')
             ? fullMatch
             : fullMatch.replace(/^<link\b/i, '<link id="vite-inline-css"');
-          outerCssLinks += `${taggedLink}\n    `;
+          fallbackExternalCssLinks += `${taggedLink}\n    `;
           return '';
         }
         return fullMatch;
       }
     );
-    if (outerCssLinks) {
+    const unifiedCssBlock = `${inlinedCssBlock}${fallbackExternalCssLinks}`;
+    if (unifiedCssBlock) {
       const initDataIdx = originalTemplate.indexOf('<!--INITIAL_DATA_SCRIPT-->');
       if (initDataIdx !== -1) {
         originalTemplate =
           originalTemplate.slice(0, initDataIdx) +
-          outerCssLinks +
+          unifiedCssBlock +
           originalTemplate.slice(initDataIdx);
       } else {
         const firstModuleTagMatch = originalTemplate.match(/<(?:script\b[^>]*type=["']module["'][^>]*>|link\b[^>]*rel=["']modulepreload["'][^>]*>)/i);
         if (firstModuleTagMatch && firstModuleTagMatch.index !== undefined) {
           originalTemplate =
             originalTemplate.slice(0, firstModuleTagMatch.index) +
-            outerCssLinks +
+            unifiedCssBlock +
             originalTemplate.slice(firstModuleTagMatch.index);
         } else {
-          originalTemplate = originalTemplate.replace('</head>', `${outerCssLinks}</head>`);
+          originalTemplate = originalTemplate.replace('</head>', `${unifiedCssBlock}</head>`);
         }
       }
     }

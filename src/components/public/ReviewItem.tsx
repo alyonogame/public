@@ -127,7 +127,7 @@ export function ReviewItem({
               onClick={() => onToggleExpand(rev.id)}
               aria-expanded={isExpanded}
               aria-label={isExpanded ? 'Show less review text' : `Read full review by ${rev.username || 'user'}`}
-              className="self-start inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-2 -ml-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white mt-0.5 cursor-pointer transition-colors select-none rounded-lg"
+              className="self-start inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] px-2 -ml-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white mt-0.5 cursor-pointer transition-colors select-none rounded-lg"
             >
               <span>{isExpanded ? 'Show less' : 'Read more'}</span>
               {isExpanded ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -162,7 +162,7 @@ export function ReviewItem({
             disabled={isVoted}
             aria-pressed={isVoted}
             aria-label={`Vote helpful for review by ${rev.username || 'user'}`}
-            className={`flex items-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border tabular-nums transition-colors ${
+            className={`flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border tabular-nums transition-colors ${
               isVoted
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 cursor-default'
                 : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 cursor-pointer'
@@ -177,7 +177,7 @@ export function ReviewItem({
             onClick={() => onReport(rev.id)}
             disabled={isReported || rev.reported}
             aria-label={`Report review by ${rev.username || 'user'}`}
-            className={`flex items-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ml-auto ${
+            className={`flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ml-auto ${
               isReported || rev.reported
                 ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 cursor-default'
                 : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-rose-200 dark:hover:border-rose-900/60 hover:text-rose-600 dark:hover:text-rose-400 text-zinc-600 dark:text-zinc-400 cursor-pointer'

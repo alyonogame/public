@@ -3,9 +3,9 @@ import path from 'path';
 
 /**
  * Critical inline CSS injected into <head> on every SSR response.
- * When serving dynamic SSR (where Vite's CSS hasn't already been inlined into #vite-inline-css),
- * this also embeds the compiled production CSS bundle from dist/assets/*.css so HTML and CSS
- * always arrive together in a single payload with zero FOUC or layout shift.
+ * Kept inside @layer base so it never overrides compiled Tailwind v4 @layer utilities.
+ * Production builds also inline the full compiled Vite CSS bundle inside <style id="vite-inline-css">
+ * so raw HTML and 100% of component styling arrive in the exact same initial document payload.
  */
 const CRITICAL_SHELL_RULES = `
 @layer base {
@@ -19,28 +19,98 @@ const CRITICAL_SHELL_RULES = `
   details>summary{list-style:none}
   details>summary::-webkit-details-marker{display:none}
 }
-#root{min-height:100vh;display:flex;flex-direction:column}
-#root>div>header{position:sticky;top:0;z-index:50;height:3.5rem;display:flex;align-items:center;background-color:#ffffff}
-@media (min-width:640px){#root>div>header{height:4rem}}
-@media (prefers-color-scheme:dark){html:not(.light) #root>div>header{background-color:#090d16}}
-html.dark #root>div>header,html[data-theme="dark"] #root>div>header{background-color:#090d16}
-main#main-content{flex:1 1 0%;width:100%;max-width:80rem;margin-left:auto;margin-right:auto;box-sizing:border-box}
-.aspect-square{aspect-ratio:1/1}
-.aspect-\\[9\\/16\\]{aspect-ratio:9/16}
-.aspect-\\[16\\/9\\]{aspect-ratio:16/9}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
-.no-scrollbar::-webkit-scrollbar{display:none}
-.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
 `;
 
 const CRITICAL_SHELL_CSS = `<style id="server-critical-css">${CRITICAL_SHELL_RULES}</style>`;
+
+let cachedCssFilePath = '';
+let cachedCssMtimeMs = -1;
+let cachedCssContent = '';
+
+function resolveAssetsDir(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), 'dist', 'assets'),
+    path.resolve(__dirname, '..', '..', 'dist', 'assets'),
+    path.resolve(__dirname, '..', 'dist', 'assets'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+        return dir;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+export function escapeInlineStyleContent(css: string): string {
+  if (!css) return '';
+  return css.replace(/<\/(style)/gi, '<\\/$1');
+}
+
+export function getCompiledViteCss(preferredHref?: string): string {
+  const assetsDir = resolveAssetsDir();
+  if (!assetsDir) return '';
+
+  let targetFile = '';
+  if (preferredHref) {
+    const cleanHref = preferredHref.split('?')[0].split('#')[0];
+    const baseName = path.basename(cleanHref);
+    if (baseName && baseName.endsWith('.css')) {
+      const candidate = path.join(assetsDir, baseName);
+      if (fs.existsSync(candidate)) {
+        targetFile = candidate;
+      }
+    }
+  }
+
+  if (!targetFile) {
+    try {
+      const cssFiles = fs
+        .readdirSync(assetsDir)
+        .filter((f) => f.endsWith('.css'))
+        .map((f) => {
+          const full = path.join(assetsDir, f);
+          const stat = fs.statSync(full);
+          return { full, size: stat.size };
+        })
+        .sort((a, b) => b.size - a.size);
+      if (cssFiles.length > 0) {
+        targetFile = cssFiles[0].full;
+      }
+    } catch (_) {
+      return '';
+    }
+  }
+
+  if (!targetFile) return '';
+
+  try {
+    const stat = fs.statSync(targetFile);
+    if (
+      cachedCssFilePath === targetFile &&
+      cachedCssMtimeMs === stat.mtimeMs &&
+      cachedCssContent
+    ) {
+      return cachedCssContent;
+    }
+    const rawCss = fs.readFileSync(targetFile, 'utf-8');
+    const safeCss = escapeInlineStyleContent(rawCss);
+    cachedCssFilePath = targetFile;
+    cachedCssMtimeMs = stat.mtimeMs;
+    cachedCssContent = safeCss;
+    return safeCss;
+  } catch (_) {
+    return '';
+  }
+}
 
 export function getCriticalCss(_hasInlinedViteCss = false): string {
   return CRITICAL_SHELL_CSS;
 }
 
 export function clearCriticalCssCache(): void {
-  // No-op: critical shell CSS is static and outer CSS loads via <link id="vite-inline-css" rel="stylesheet">
+  cachedCssFilePath = '';
+  cachedCssMtimeMs = -1;
+  cachedCssContent = '';
 }
-
-

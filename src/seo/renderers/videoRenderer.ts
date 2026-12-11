@@ -123,6 +123,40 @@ export function renderVideosList(videos: any[], _settings: any): string {
       ` : `
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">${cards}</div>
       `}
+      ${(() => {
+        const ITEMS_PER_PAGE = 6;
+        const totalPages = Math.max(1, Math.ceil(publicVideos.length / ITEMS_PER_PAGE));
+        if (totalPages <= 1) return '';
+        const safeCurrentPage = 1;
+        const pagesHtml = Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
+          const isCurrent = p === safeCurrentPage;
+          if (p === 1 || p === totalPages || (p >= safeCurrentPage - 1 && p <= safeCurrentPage + 1)) {
+            return `<a href="${p === 1 ? '/videos' : `/videos?page=${p}`}" ${isCurrent ? 'aria-current="page"' : ''} class="w-10 h-10 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center no-underline ${isCurrent ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'}" aria-label="Go to page ${p}">${p}</a>`;
+          }
+          if (p === safeCurrentPage + 2 && safeCurrentPage < totalPages - 2) {
+            return '<span class="px-1 text-xs text-zinc-400 select-none">...</span>';
+          }
+          return '';
+        }).join('');
+        return `
+          <div class="mt-14 pt-8 border-t border-black/5 dark:border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p class="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Showing <span class="text-zinc-900 dark:text-zinc-100">1</span>–<span class="text-zinc-900 dark:text-zinc-100">${Math.min(ITEMS_PER_PAGE, publicVideos.length)}</span> of <span class="text-zinc-900 dark:text-zinc-100">${publicVideos.length}</span> guides
+            </p>
+            <div class="flex items-center gap-1.5 flex-wrap justify-center">
+              <span class="min-h-[40px] min-w-[40px] flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 opacity-40 pointer-events-none transition-all select-none" aria-disabled="true" aria-label="Previous page">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <span class="hidden sm:inline">Prev</span>
+              </span>
+              ${pagesHtml}
+              <a href="/videos?page=2" class="min-h-[40px] min-w-[40px] flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all cursor-pointer no-underline" aria-label="Next page">
+                <span class="hidden sm:inline">Next</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+              </a>
+            </div>
+          </div>
+        `;
+      })()}
     </div>
   `;
 }
@@ -172,6 +206,25 @@ export function renderVideoDetail(slug: string, videos: any[], _settings: any): 
           </div>
           <div class="prose prose-zinc dark:prose-invert max-w-none text-zinc-600 dark:text-zinc-400 leading-relaxed text-base">
             <p>${escapeHtml(desc)}</p>
+          </div>
+          <div class="mt-12 pt-10 border-t border-black/5 dark:border-white/5">
+            <h3 class="text-xl font-bold flex items-center gap-2 mb-8 tracking-tight text-zinc-900 dark:text-zinc-100">
+              <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              Comments (0)
+            </h3>
+            <form class="mb-10" action="javascript:void(0)">
+              <div class="relative">
+                <textarea readonly placeholder="Add a comment..." class="w-full bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 rounded-2xl p-4 pr-16 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/30 transition-all min-h-[120px] resize-y outline-none text-base sm:text-sm font-normal text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400"></textarea>
+                <button type="button" disabled class="absolute bottom-3.5 right-3.5 w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center hover:bg-blue-700 transition-all disabled:opacity-50 active:scale-[0.95] cursor-pointer" aria-label="Submit comment">
+                  <svg class="w-4 h-4 mr-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg>
+                </button>
+              </div>
+            </form>
+            <div class="space-y-4">
+              <div class="py-16 text-center">
+                <p class="text-sm font-medium text-zinc-500">No comments yet. Be the first!</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

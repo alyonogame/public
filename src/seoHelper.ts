@@ -20,7 +20,7 @@ import { buildJsonLdSchema } from './seo/schemaBuilder';
 import { buildMetaTags } from './seo/metaBuilder';
 import { optimizeInitialDataForRoute } from './seo/initialDataOptimizer';
 import { getPagePreRender } from './seo/preRenderEngine';
-import { getCriticalCss } from './seo/criticalCss';
+import { getCriticalCss, getCompiledViteCss } from './seo/criticalCss';
 import { getLocalFallbackReviewsForApp } from './seo/reviewFallback';
 
 export { resolveAppSlug, SLUG_ALIAS_MAP };
@@ -787,28 +787,41 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     .replace(/<script>window\.(?:__SSR_PATH__|__INITIAL_DATA__)[\s\S]*?<\/script>/gi, '')
     .replace(/<style\s+id=["']server-critical-css["']>[\s\S]*?<\/style>/gi, '');
 
-  let extractedViteCssLink = '';
-  if (!finalHtml.includes('id="vite-inline-css"')) {
-    if (/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'][^"']*\/assets\/[^"']+\.css["'][^>]*>/i.test(finalHtml)) {
-      finalHtml = finalHtml.replace(
-        /<link\b([^>]*rel=["']stylesheet["'][^>]*href=["'][^"']*\/assets\/[^"']+\.css["'][^>]*)>/i,
-        (_m, attrs) => {
-          extractedViteCssLink = `<link id="vite-inline-css"${attrs}>`;
-          return '';
-        }
-      );
+  let extractedViteCssBlock = '';
+  const hasInlineStyleBlock = /<style\b[^>]*id=["']vite-inline-css["'][^>]*>/i.test(finalHtml);
+
+  if (!hasInlineStyleBlock) {
+    const assetLinkRegex = /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']*\/assets\/[^"']+\.css)["'][^>]*>/i;
+    const inlineCssLinkRegex = /<link\b[^>]*id=["']vite-inline-css["'][^>]*href=["']([^"']+\.css)["'][^>]*>/i;
+    const matchedAsset = finalHtml.match(assetLinkRegex) || finalHtml.match(inlineCssLinkRegex);
+
+    if (matchedAsset && matchedAsset[1]) {
+      const compiledCss = getCompiledViteCss(matchedAsset[1]);
+      if (compiledCss) {
+        finalHtml = finalHtml.replace(matchedAsset[0], '');
+        extractedViteCssBlock = `<style id="vite-inline-css">${compiledCss}</style>`;
+      } else {
+        const taggedLink = matchedAsset[0].includes('id="vite-inline-css"')
+          ? matchedAsset[0]
+          : matchedAsset[0].replace(/^<link\b/i, '<link id="vite-inline-css"');
+        finalHtml = finalHtml.replace(matchedAsset[0], '');
+        extractedViteCssBlock = taggedLink;
+      }
     } else if (!finalHtml.includes('href="/src/index.css"')) {
-      extractedViteCssLink = '<link id="vite-inline-css" rel="stylesheet" href="/src/index.css" />';
+      extractedViteCssBlock = '<link id="vite-inline-css" rel="stylesheet" href="/src/index.css" />';
     }
   } else {
-    const existingCssMatch = finalHtml.match(/<link\b[^>]*id=["']vite-inline-css["'][^>]*>/i);
+    const existingStyleMatch = finalHtml.match(/<style\b[^>]*id=["']vite-inline-css["'][^>]*>[\s\S]*?<\/style>/i);
     const initMarkerIdx = finalHtml.indexOf('<!--INITIAL_DATA_SCRIPT-->');
-    if (existingCssMatch && existingCssMatch.index !== undefined && initMarkerIdx !== -1 && existingCssMatch.index > initMarkerIdx) {
-      extractedViteCssLink = existingCssMatch[0];
-      finalHtml = finalHtml.replace(existingCssMatch[0], '');
+    if (existingStyleMatch && existingStyleMatch.index !== undefined && initMarkerIdx !== -1 && existingStyleMatch.index > initMarkerIdx) {
+      extractedViteCssBlock = existingStyleMatch[0];
+      finalHtml = finalHtml.replace(existingStyleMatch[0], '');
     }
   }
-  const hasInlinedViteCss = Boolean(extractedViteCssLink) || finalHtml.includes('id="vite-inline-css"');
+
+  const hasInlinedViteCss =
+    Boolean(extractedViteCssBlock && extractedViteCssBlock.startsWith('<style')) ||
+    /<style\b[^>]*id=["']vite-inline-css["'][^>]*>/i.test(finalHtml);
   const criticalCss = getCriticalCss(hasInlinedViteCss);
 
   // Inject seoTags (title, description, and critical OpenGraph/Twitter tags) at the VERY TOP of <head>
@@ -826,8 +839,8 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   }
 
-  // Place outer CSS stylesheet + critical CSS immediately before window.__INITIAL_DATA__ so styles load alongside raw HTML
-  const cssPrefix = `${extractedViteCssLink ? extractedViteCssLink + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
+  // Place inline/compiled CSS + critical CSS immediately before window.__INITIAL_DATA__ so styles and HTML load together
+  const cssPrefix = `${extractedViteCssBlock ? extractedViteCssBlock + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
   const trailingHeadPayload = `${cssPrefix}${initialDataScript}`;
   if (finalHtml.includes('<!--INITIAL_DATA_SCRIPT-->')) {
     finalHtml = finalHtml.replace('<!--INITIAL_DATA_SCRIPT-->', trailingHeadPayload);

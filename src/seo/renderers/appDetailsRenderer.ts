@@ -7,13 +7,10 @@ import { formatReviewDate } from '../../lib/communityFirebase';
 import { escapeHtml, sanitizeHtml } from './common';
 
 const AVATAR_COLORS = [
-  'bg-emerald-500 text-emerald-100',
-  'bg-sky-500 text-sky-100',
-  'bg-violet-500 text-violet-100',
-  'bg-amber-500 text-amber-100',
-  'bg-rose-500 text-rose-100',
-  'bg-indigo-500 text-indigo-100',
-  'bg-teal-500 text-teal-100',
+  'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700',
+  'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700',
+  'bg-stone-100 dark:bg-stone-800/80 text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-stone-700',
+  'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70',
 ];
 
 function getAvatarStyle(name: string): string {
@@ -22,19 +19,19 @@ function getAvatarStyle(name: string): string {
 }
 
 const RICH_HTML_CONTENT_STYLE = `
-  rich-html-boundary open-page-body w-full text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 leading-[1.7]
-  [&_strong]:text-blue-600 dark:[&_strong]:text-blue-400 [&_strong]:font-semibold
-  [&_b]:text-blue-600 dark:[&_b]:text-blue-400 [&_b]:font-semibold
+  rich-html-boundary open-page-body w-full text-[15px] sm:text-[15.5px] text-zinc-700 dark:text-zinc-300 leading-[1.7]
+  [&_strong]:text-zinc-900 dark:[&_strong]:text-zinc-100 [&_strong]:font-semibold
+  [&_b]:text-zinc-900 dark:[&_b]:text-zinc-100 [&_b]:font-semibold
   [&_p]:mb-3 [&_p]:leading-[1.7] [&_p]:text-zinc-700 dark:[&_p]:text-zinc-300
-  [&_a]:text-blue-600 dark:[&_a]:text-blue-400 [&_a]:font-semibold [&_a]:underline [&_a]:hover:text-blue-700
-  [&_h1]:text-lg sm:[&_h1]:text-2xl [&_h1]:font-black [&_h1]:tracking-tight [&_h1]:text-zinc-900 dark:[&_h1]:text-zinc-100 [&_h1]:mt-4 [&_h1]:mb-2
-  [&_h2]:text-base sm:[&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:tracking-tight [&_h2]:text-zinc-900 dark:[&_h2]:text-zinc-100 [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:pt-2.5 [&_h2]:border-t [&_h2]:border-zinc-200/80 dark:[&_h2]:border-zinc-800/80 [&_h2:first-child]:border-t-0 [&_h2:first-child]:pt-0 [&_h2:first-child]:mt-0
-  [&_h3]:text-[15px] sm:[&_h3]:text-lg [&_h3]:font-bold [&_h3]:tracking-tight [&_h3]:text-zinc-900 dark:[&_h3]:text-zinc-100 [&_h3]:mt-3.5 [&_h3]:mb-1.5
+  [&_a]:text-emerald-700 dark:[&_a]:text-emerald-400 [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_a]:hover:text-emerald-800
+  [&_h1]:text-lg sm:[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h1]:text-zinc-900 dark:[&_h1]:text-zinc-100 [&_h1]:mt-5 [&_h1]:mb-2
+  [&_h2]:text-base sm:[&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:text-zinc-900 dark:[&_h2]:text-zinc-100 [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:pt-3 [&_h2]:border-t [&_h2]:border-zinc-200 dark:[&_h2]:border-zinc-800 [&_h2:first-child]:border-t-0 [&_h2:first-child]:pt-0 [&_h2:first-child]:mt-0
+  [&_h3]:text-[15px] sm:[&_h3]:text-lg [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-zinc-900 dark:[&_h3]:text-zinc-100 [&_h3]:mt-4 [&_h3]:mb-1.5
   [&_h4]:text-sm sm:[&_h4]:text-base [&_h4]:font-semibold [&_h4]:tracking-tight [&_h4]:text-zinc-900 dark:[&_h4]:text-zinc-100 [&_h4]:mt-3 [&_h4]:mb-1
   [&_ul]:my-2.5 [&_ul]:space-y-1.5 [&_ul]:list-disc [&_ul]:pl-5
   [&_ol]:my-2.5 [&_ol]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5
-  [&_li]:leading-[1.65] [&_li]:pl-1 [&_li::marker]:text-blue-600 dark:[&_li::marker]:text-blue-400 [&_li::marker]:font-bold
-  [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3.5 [&_blockquote]:py-1.5 [&_blockquote]:my-3 [&_blockquote]:bg-blue-50/50 dark:[&_blockquote]:bg-blue-950/20 [&_blockquote]:rounded-r-xl [&_blockquote]:italic
+  [&_li]:leading-[1.65] [&_li]:pl-1 [&_li::marker]:text-zinc-400 dark:[&_li::marker]:text-zinc-500
+  [&_blockquote]:border [&_blockquote]:border-zinc-200 dark:[&_blockquote]:border-zinc-800 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:my-3.5 [&_blockquote]:bg-zinc-50 dark:[&_blockquote]:bg-zinc-900/60 [&_blockquote]:rounded-xl [&_blockquote]:not-italic
   [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_pre]:overflow-x-auto
 `.trim().replace(/\s+/g, ' ');
 
@@ -133,33 +130,27 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   let alertsHtml = '';
   if (hasRed || hasYellow || hasIdea) {
     alertsHtml = `
-      <div class="px-0 sm:px-4 md:px-6 space-y-2.5 xs:space-y-3 mb-6 xs:mb-8 w-full">
+      <div class="px-0 sm:px-4 md:px-6 space-y-2.5 mb-6 w-full">
         ${hasRed ? `
-          <div class="bg-rose-50/50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20 p-3.5 xs:p-4 rounded-xl xs:rounded-2xl flex items-start gap-3 xs:gap-4 shadow-sm group">
-            <div class="p-2 bg-rose-100 dark:bg-rose-500/20 rounded-lg xs:rounded-xl text-rose-600 shrink-0">
-              <svg class="w-4 h-4 xs:w-5 xs:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-            </div>
-            <div class="text-[13.5px] sm:text-sm font-medium text-rose-800 dark:text-rose-200 leading-relaxed pt-0.5">
+          <div class="bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60 px-4 py-3.5 rounded-xl flex items-start gap-3">
+            <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+            <div class="text-[13.5px] sm:text-sm font-medium text-rose-900 dark:text-rose-200 leading-relaxed">
               ${escapeHtml(app.red_box_msg)}
             </div>
           </div>
         ` : ''}
         ${hasYellow ? `
-          <div class="bg-orange-50/50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/20 p-3.5 xs:p-4 rounded-xl xs:rounded-2xl flex items-start gap-3 xs:gap-4 shadow-sm group">
-            <div class="p-2 bg-orange-100 dark:bg-orange-500/20 rounded-lg xs:rounded-xl text-orange-600 shrink-0">
-              <svg class="w-4 h-4 xs:w-5 xs:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            </div>
-            <div class="text-[13.5px] sm:text-sm font-medium text-orange-800 dark:text-orange-200 leading-relaxed pt-0.5">
+          <div class="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/60 px-4 py-3.5 rounded-xl flex items-start gap-3">
+            <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+            <div class="text-[13.5px] sm:text-sm font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
               ${escapeHtml(app.yellow_box_msg)}
             </div>
           </div>
         ` : ''}
         ${hasIdea ? `
-          <div class="bg-blue-50/50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 p-3.5 xs:p-4 rounded-xl xs:rounded-2xl flex items-start gap-3 xs:gap-4 shadow-sm group">
-            <div class="p-2 bg-blue-100 dark:bg-blue-500/20 rounded-lg xs:rounded-xl text-blue-600 shrink-0">
-              <svg class="w-4 h-4 xs:w-5 xs:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
-            </div>
-            <div class="text-[13.5px] sm:text-sm font-medium text-blue-800 dark:text-blue-200 leading-relaxed pt-0.5">
+          <div class="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 px-4 py-3.5 rounded-xl flex items-start gap-3">
+            <svg class="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0 mt-0.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>
+            <div class="text-[13.5px] sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 leading-relaxed">
               ${escapeHtml(app.idea_box_msg)}
             </div>
           </div>
@@ -239,52 +230,52 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
       const displayedComment = isLong ? `${rawComment.substring(0, 150)}...` : rawComment;
       const dateStr = escapeHtml(formatReviewDate(r.created_at || r.timestamp));
       const helpfulCount = Number(r.helpful_count) || 0;
-      const starsHtml = [1, 2, 3, 4, 5].map(s => renderStarSvg(s <= revRating, 'w-3 h-3')).join('');
+      const starsHtml = [1, 2, 3, 4, 5].map(s => renderStarSvg(s <= revRating, 'w-3.5 h-3.5')).join('');
 
       return `
-        <div class="cv-auto p-3 xs:p-4 sm:p-5 border rounded-xl xs:rounded-2xl flex gap-2.5 xs:gap-3.5 sm:gap-4 transition-all text-left bg-zinc-50/50 dark:bg-zinc-900/30 border-black/5 dark:border-white/10">
-          <div class="w-7 h-7 xs:w-8 xs:h-8 sm:w-9 sm:h-9 rounded-full font-black text-xs sm:text-sm flex items-center justify-center shrink-0 uppercase shadow-sm ${avatarStyle}">
+        <div class="cv-auto p-4 sm:p-5 border rounded-xl flex gap-3 sm:gap-3.5 transition-colors text-left bg-white dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800">
+          <div aria-hidden="true" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full font-semibold text-xs sm:text-sm flex items-center justify-center shrink-0 uppercase ${avatarStyle}">
             ${escapeHtml(rawName ? rawName.charAt(0).toUpperCase() : 'P')}
           </div>
           <div class="flex-1 flex flex-col min-w-0">
-            <div class="flex items-center justify-between gap-4 mb-1">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="font-bold text-sm text-zinc-800 dark:text-zinc-200 truncate">${username}</span>
-                ${r.isPinned ? '<span class="inline-flex items-center gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0 select-none uppercase tracking-wide">Pinned</span>' : ''}
+            <div class="flex items-baseline justify-between gap-3 mb-1">
+              <div class="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+                <span class="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">${username}</span>
+                ${r.isPinned ? '<span class="text-[11px] font-medium text-amber-700 dark:text-amber-400 shrink-0 select-none">· Pinned</span>' : ''}
               </div>
-              <span class="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase shrink-0">${dateStr}</span>
+              <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 tabular-nums">${dateStr}</span>
             </div>
-            <div class="flex items-center gap-0.5 mb-2.5 text-amber-500">
+            <div role="img" aria-label="Rated ${revRating} out of 5 stars" class="flex items-center gap-0.5 mb-2.5 text-amber-400">
               ${starsHtml}
             </div>
-            <div class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed break-words whitespace-pre-wrap flex flex-col relative select-text">
+            <div class="text-[13.5px] sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed break-words whitespace-pre-wrap flex flex-col relative select-text">
               <p>${escapeHtml(displayedComment)}</p>
               ${isLong ? `
-                <button type="button" class="self-start inline-flex items-center gap-0.5 text-[11px] font-black text-blue-500 hover:text-blue-600 dark:hover:text-blue-400 mt-2 cursor-pointer transition-all uppercase tracking-wide select-none outline-none">
+                <button type="button" class="self-start inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] px-2 -ml-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white mt-0.5 cursor-pointer transition-colors select-none rounded-lg">
                   <span>Read more</span>
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                  <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
               ` : ''}
               ${r.adminReply && r.adminReply.text ? `
-                <div class="mt-3 p-3 bg-zinc-100/80 dark:bg-zinc-800/60 rounded-xl border border-black/5 dark:border-white/5 text-[11px] text-zinc-700 dark:text-zinc-300">
-                  <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="font-bold text-zinc-900 dark:text-white">
+                <div class="mt-3 p-3.5 bg-zinc-50 dark:bg-zinc-900/70 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs sm:text-[13px] text-zinc-700 dark:text-zinc-300">
+                  <div class="flex items-baseline justify-between gap-2 mb-1">
+                    <span class="font-semibold text-zinc-900 dark:text-zinc-100">
                       ${escapeHtml(r.adminReply.author || 'Developer Response')}
                     </span>
-                    ${r.adminReply.timestamp ? `<span class="text-[9px] text-zinc-400">${escapeHtml(formatReviewDate(r.adminReply.timestamp))}</span>` : ''}
+                    ${r.adminReply.timestamp ? `<span class="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">${escapeHtml(formatReviewDate(r.adminReply.timestamp))}</span>` : ''}
                   </div>
                   <p class="leading-relaxed whitespace-pre-wrap">${escapeHtml(r.adminReply.text)}</p>
                 </div>
               ` : ''}
             </div>
-            <div class="flex items-center gap-3 xs:gap-4 mt-4 pt-3.5 border-t border-black/[0.03] dark:border-white/[0.03]">
-              <span class="text-[10px] text-zinc-400 dark:text-zinc-500">Was this review helpful?</span>
-              <button type="button" class="flex items-center gap-1.5 min-h-[32px] px-3 py-1.5 text-[11px] font-bold rounded-lg tabular-nums transition-all bg-black/5 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10 text-zinc-500 dark:text-zinc-400 active:scale-95 cursor-pointer">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
+            <div class="flex flex-wrap items-center gap-2 xs:gap-3 mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+              <span class="text-xs text-zinc-500 dark:text-zinc-400 hidden xs:inline">Was this helpful?</span>
+              <button type="button" class="flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border tabular-nums transition-colors bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
                 <span>Helpful ${helpfulCount > 0 ? `(${helpfulCount})` : ''}</span>
               </button>
-              <button type="button" class="flex items-center gap-1.5 min-h-[32px] px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all ml-auto bg-black/5 hover:bg-rose-500/10 hover:text-rose-600 dark:bg-white/5 dark:hover:bg-rose-500/15 text-zinc-500 dark:text-zinc-400 active:scale-95 cursor-pointer">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15" stroke-width="2"></line></svg>
+              <button type="button" class="flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ml-auto bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-rose-200 dark:hover:border-rose-900/60 hover:text-rose-600 dark:hover:text-rose-400 text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15" stroke-width="2"></line></svg>
                 <span>Report</span>
               </button>
             </div>
@@ -295,12 +286,12 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   }
 
   const canLoadMoreReviews = totalCount > 5;
-  const summaryStarsHtml = [1, 2, 3, 4, 5].map(s => renderStarSvg(s <= Math.round(Number(ratingVal)), 'w-2.5 h-2.5 xs:w-3.5 xs:h-3.5')).join('');
+  const summaryStarsHtml = [1, 2, 3, 4, 5].map(s => renderStarSvg(ratingVal > 0 && s <= Math.round(Number(ratingVal)), 'w-3 h-3 sm:w-3.5 sm:h-3.5')).join('');
   const distBarsHtml = [5, 4, 3, 2, 1].map((star) => `
-    <div class="flex items-center gap-2">
-      <span class="w-2.5 font-bold text-zinc-500 text-right">${star}</span>
-      <div class="flex-1 h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
-        <div class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: ${getPercentage(star)}"></div>
+    <div class="flex items-center gap-2.5">
+      <span class="w-2.5 font-medium text-zinc-500 dark:text-zinc-400 text-right tabular-nums">${star}</span>
+      <div class="flex-1 h-2 bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden">
+        <div class="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-all duration-500" style="width: ${getPercentage(star)}"></div>
       </div>
     </div>
   `).join('');
@@ -312,68 +303,67 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         <div class="flex flex-col gap-6 sm:gap-8">
           <div class="w-full">
             <div class="w-full">
-              <h2 class="text-lg xs:text-xl font-bold mb-3 xs:mb-4 text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5 xs:gap-2">
-                <svg class="w-4 h-4 xs:w-5 xs:h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                <span>Ratings and reviews</span>
+              <h2 class="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
+                Ratings and reviews
               </h2>
-              <div class="flex items-center gap-2.5 xs:gap-4 sm:gap-6 p-3 xs:p-4 sm:p-6 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl xs:rounded-2xl border border-black/5 dark:border-white/10">
-                <div class="text-center shrink-0">
-                  <div class="text-3xl xs:text-4xl sm:text-5xl font-black text-zinc-900 dark:text-white tracking-tighter leading-none mb-1">
+              <div class="flex items-center gap-4 sm:gap-6 p-4 sm:p-5 bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                <div class="text-center shrink-0 min-w-[76px]">
+                  <div class="text-3xl xs:text-4xl sm:text-5xl font-bold tabular-nums text-zinc-900 dark:text-white tracking-tight leading-none mb-1.5">
                     ${escapeHtml(rating)}
                   </div>
-                  <div class="flex justify-center gap-0.5 mb-1 text-amber-500">
+                  <div class="flex justify-center gap-0.5 mb-1.5 text-amber-400">
                     ${summaryStarsHtml}
                   </div>
-                  <div class="text-[10px] xs:text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                    ${escapeHtml(totalCount.toLocaleString())} ratings
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
+                    ${totalCount > 0 ? `${escapeHtml(totalCount.toLocaleString())} ${totalCount === 1 ? 'rating' : 'ratings'}` : 'No ratings yet'}
                   </div>
                 </div>
                 <div class="flex-1 space-y-1.5 text-xs min-w-0">
                   ${distBarsHtml}
                 </div>
               </div>
-              <div class="mt-4 p-3 bg-green-500/5 border border-green-500/10 rounded-xl flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-green-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 12 2 2 4-4"></path></svg>
-                <span class="text-xs font-semibold text-green-700 dark:text-green-400 leading-relaxed">
+              <p class="mt-3 flex items-start gap-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 12 2 2 4-4"></path></svg>
+                <span>
                   Ratings and reviews are contributed by players and moderated for safety and constructive gameplay feedback.
                 </span>
-              </div>
+              </p>
             </div>
           </div>
 
           <div class="w-full">
-            <div class="p-3.5 xs:p-4 sm:p-6 bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 rounded-xl xs:rounded-2xl shadow-sm">
-              <div class="flex items-center justify-between gap-2 mb-3 xs:mb-4">
-                <h3 class="text-sm xs:text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            <div class="p-4 sm:p-5 bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-xl">
+              <div class="flex items-center justify-between gap-2 mb-3.5">
+                <h3 class="text-sm sm:text-[15px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
                   Write a review
                 </h3>
-                <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
                   5 — Excellent
                 </span>
               </div>
-              <div class="space-y-3.5 xs:space-y-4">
+              <div class="space-y-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Your rating</span>
+                  <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Your rating</span>
                   <div class="flex items-center gap-0.5" role="group" aria-label="Star rating selector">
-                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" class="w-10 h-10 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 xs:w-[22px] xs:h-[22px] fill-amber-400 text-amber-400" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
+                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" class="w-11 h-11 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 fill-amber-400 text-amber-400" aria-hidden="true" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div class="sm:col-span-1">
-                    <label for="reviewer-name" class="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">Your name</label>
-                    <input id="reviewer-name" name="reviewerName" type="text" placeholder="Display name" class="w-full text-base sm:text-sm font-medium px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700/80 rounded-xl outline-none text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 min-h-[44px]" readonly />
+                    <label for="reviewer-name" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Your name</label>
+                    <input id="reviewer-name" name="reviewerName" type="text" placeholder="Display name" class="w-full text-base sm:text-sm font-normal px-3 py-2 bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 rounded-lg outline-none text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 transition-colors min-h-[44px]" readonly />
                   </div>
                   <div class="sm:col-span-2">
                     <div class="flex items-center justify-between mb-1.5">
-                      <label for="comment" class="block text-xs font-semibold text-zinc-600 dark:text-zinc-400">Review comment</label>
+                      <label for="comment" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400">Review comment</label>
                       <span class="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">0/1000</span>
                     </div>
-                    <textarea id="comment" name="comment" rows="2" placeholder="Share your honest experience with this app..." class="w-full bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700/80 rounded-xl p-3 text-base sm:text-sm font-medium text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 outline-none resize-none min-h-[44px]" readonly></textarea>
+                    <textarea id="comment" name="comment" rows="2" placeholder="Share your honest experience with this app..." class="w-full bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 text-base sm:text-sm font-normal text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 outline-none transition-colors resize-none min-h-[44px]" readonly></textarea>
                   </div>
                 </div>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div class="flex-1"></div>
-                  <button type="button" class="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-sm rounded-xl shrink-0 w-full sm:w-auto cursor-pointer">
+                  <button type="button" class="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg transition-colors shrink-0 w-full sm:w-auto cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                     <span>Post Review</span>
                   </button>
@@ -488,9 +478,9 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
             <h2 id="related-apps-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">Similar Applications</h2>
             ${similarHeaderCat && !isRootAllAppsCategory(similarHeaderCat) ? `<a href="${similarCatHref}" class="inline-flex items-center text-[10px] xs:text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 xs:px-2.5 py-0.5 rounded-full border border-blue-200/50 dark:border-blue-800/50 truncate transition-all no-underline shrink-0" title="Browse ${escapeHtml(similarHeaderCat)} category on storefront">${escapeHtml(similarHeaderCat)}</a>` : ''}
           </div>
-          <a href="${similarCatHref}" class="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0 no-underline" title="Explore all ${totalCatCount} ${escapeHtml(similarHeaderCat)} apps">
+          <a href="${similarCatHref}" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0 no-underline" title="Explore all ${totalCatCount} ${escapeHtml(similarHeaderCat)} apps">
             <span>View all (${totalCatCount})</span>
-            <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
           </a>
         </div>
         <div class="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-1.5rem)/4.15)] xs:auto-cols-[calc((100%-2.25rem)/4.25)] ml:auto-cols-[calc((100%-2.5rem)/4.35)] sm:auto-cols-[calc((100%-3.75rem)/5.5)] md:auto-cols-[calc((100%-4.5rem)/6.5)] lg:auto-cols-[calc((100%-5.25rem)/8)] gap-x-2 xs:gap-x-3 gap-y-3 xs:gap-y-3.5 sm:gap-y-4 overflow-x-auto pt-2.5 pb-2 -mx-2.5 px-2.5 xs:-mx-3 xs:px-3 ml:-mx-4 ml:px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain;">
@@ -555,64 +545,64 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   return `
     <div class="w-full max-w-5xl mx-auto">
       <!-- 1. AppDetailsNavigation -->
-      <div class="flex items-center justify-between gap-2 xs:gap-3 px-0 sm:px-4 md:px-6 mb-2.5 xs:mb-3.5">
-        <a href="/" class="inline-flex items-center gap-1.5 min-h-[36px] py-1 text-xs xs:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline transition-colors group shrink-0 no-underline">
-          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform">
+      <nav aria-label="Application navigation" class="flex items-center justify-between gap-2 xs:gap-3 px-0 sm:px-4 md:px-6 mb-2.5 xs:mb-3.5">
+        <a href="/" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1 text-xs xs:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline transition-colors group shrink-0 no-underline">
+          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
           </div>
           <span>Back to storefront</span>
         </a>
-        <a href="${topNewsHref}" class="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 hover:bg-zinc-200/90 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-black/5 dark:border-white/10 transition-all shadow-xs group cursor-pointer active:scale-95 shrink-0 no-underline" title="Read latest news and updates for ${escapeHtml(name)}">
-          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
+        <a href="${topNewsHref}" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 hover:bg-zinc-200/90 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-black/5 dark:border-white/10 transition-all shadow-xs group cursor-pointer active:scale-95 shrink-0 no-underline" title="Read latest news and updates for ${escapeHtml(name)}">
+          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" aria-hidden="true">
             <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
           </div>
           <span>News</span>
           ${relatedNewsCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none">${relatedNewsCount}</span>` : ''}
-          <svg class="w-3 h-3 text-zinc-400 dark:text-zinc-500 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+          <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
         </a>
-      </div>
+      </nav>
 
       <!-- 2. Main App Content Wrapper -->
       <div class="w-full">
         <!-- 2.1 AppHeader -->
         <div class="flex w-full items-center gap-3.5 xs:gap-4 ml:gap-4.5 sm:gap-6 mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6 mt-1 sm:mt-2 text-left">
           <div class="relative w-[72px] h-[72px] xxs:w-[76px] xxs:h-[76px] xs:w-[84px] xs:h-[84px] ml:w-[92px] ml:h-[92px] sm:w-[112px] sm:h-[112px] md:w-[124px] md:h-[124px] lg:w-[132px] lg:h-[132px] shrink-0">
-            <div class="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative flex items-center justify-center">
+            <div class="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative">
               ${icon
                 ? `<img src="${escapeHtml(icon)}"${iconSrcSet ? ` srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} alt="${escapeHtml(name)} app icon" itemprop="image" loading="eager" fetchpriority="high" decoding="async" width="132" height="132" class="w-full h-full object-cover block relative z-10" />`
-                : `<span class="text-2xl sm:text-4xl font-bold text-zinc-400 dark:text-zinc-500 select-none">${escapeHtml((name || 'A').charAt(0).toUpperCase())}</span>`}
+                : `<div class="w-full h-full flex items-center justify-center text-xl xs:text-2xl sm:text-3xl font-bold text-zinc-500 dark:text-zinc-400 select-none">${escapeHtml((name || 'A').trim().substring(0, 1).toUpperCase())}</div>`}
             </div>
           </div>
           <div class="flex flex-col justify-center flex-1 min-w-0">
-            <h1 class="text-[19px] xxs:text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-4xl font-black sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-tight mb-0.5 xs:mb-1 break-words">
+            <h1 class="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
               ${escapeHtml(name)}
             </h1>
-            ${developer ? `<div class="text-[13px] xs:text-sm ml:text-[15px] sm:text-base font-semibold text-emerald-700 dark:text-emerald-400 mb-1 truncate">${escapeHtml(developer)}</div>` : ''}
-            <div class="text-[11px] ml:text-xs sm:text-[13px] text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2 xs:gap-x-2.5 gap-y-1 mt-0.5 font-medium">
-              ${(() => {
-                const isAppHot = app.is_hot === true || (app.is_hot && app.is_hot.booleanValue === true);
-                const isAppNew = checkAppIsNew(app);
-                if (isAppHot && isAppNew) {
-                  return '<span class="inline-flex items-center rounded overflow-hidden shadow-xs font-black uppercase tracking-wider text-[9px] xs:text-[10px]"><span class="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span><span class="bg-[#008738] text-white px-1.5 py-0.5">NEW</span></span>';
-                }
-                if (isAppHot) {
-                  return '<span class="bg-[#d32f2f] text-white px-1.5 py-0.5 rounded uppercase font-black tracking-wider text-[9px] xs:text-[10px] shadow-xs">HOT</span>';
-                }
-                if (isAppNew) {
-                  return '<span class="bg-[#008738] text-white px-1.5 py-0.5 rounded uppercase font-black tracking-wider text-[9px] xs:text-[10px] shadow-xs">NEW</span>';
-                }
-                return '';
-              })()}
-              ${safetyStatus === 'Verified' ? `
-                <span class="flex items-center text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
-                  <svg class="w-3.5 h-3.5 xs:w-4 xs:h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> Verified
-                </span>
-              ` : safetyStatus ? `
-                <span class="flex items-center text-orange-500 gap-1 font-semibold">
-                  <svg class="w-3.5 h-3.5 xs:w-4 xs:h-4 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> ${escapeHtml(safetyStatus)}
-                </span>
-              ` : ''}
-            </div>
+            ${developer ? `<div class="text-[13px] xs:text-sm sm:text-[15px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 truncate">${escapeHtml(developer)}</div>` : ''}
+            ${(() => {
+              const isAppHot = app.is_hot === true || (app.is_hot && app.is_hot.booleanValue === true);
+              const isAppNew = checkAppIsNew(app);
+              if (!isAppHot && !isAppNew && !safetyStatus) return '';
+              return `
+                <div class="text-[11.5px] sm:text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
+                  ${isAppHot && isAppNew
+                    ? '<span class="inline-flex items-center rounded-[5px] overflow-hidden font-bold uppercase tracking-wider text-[9px] xs:text-[10px]"><span class="bg-red-600 text-white px-1.5 py-0.5">HOT</span><span class="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span></span>'
+                    : isAppHot
+                      ? '<span class="bg-red-600 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">HOT</span>'
+                      : isAppNew
+                        ? '<span class="bg-emerald-700 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">NEW</span>'
+                        : ''}
+                  ${safetyStatus === 'Verified' ? `
+                    <span class="flex items-center text-emerald-700 dark:text-emerald-400 gap-1 font-medium">
+                      <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> Verified
+                    </span>
+                  ` : safetyStatus ? `
+                    <span class="flex items-center text-amber-600 dark:text-amber-400 gap-1 font-medium">
+                      <svg class="w-3.5 h-3.5 text-amber-500" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> ${escapeHtml(safetyStatus)}
+                    </span>
+                  ` : ''}
+                </div>
+              `;
+            })()}
           </div>
         </div>
 
@@ -662,31 +652,33 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         <!-- 2.3 AppActionButtons -->
         <div class="flex flex-col sm:flex-row w-full justify-center items-center gap-2 xs:gap-2.5 select-none mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6">
           <div class="w-full sm:flex-1">
-            <div class="w-full flex flex-col items-center gap-1.5">
-              ${Boolean(app.is_coming_soon && (!app.publish_date || new Date(app.publish_date).getTime() > Date.now())) ? `
+            ${Boolean(app.is_coming_soon && (!app.publish_date || new Date(app.publish_date).getTime() > Date.now())) ? `
+              <div class="flex flex-col items-center">
                 <button type="button" disabled class="w-full bg-amber-500/10 text-amber-600 dark:text-amber-500 border border-amber-500/20 font-bold py-2.5 px-4 xs:px-5 rounded-xl sm:rounded-[14px] flex items-center justify-center gap-1.5 cursor-not-allowed text-sm ml:text-[15px] shadow-sm min-h-[44px] ml:min-h-[46px] sm:min-h-[48px]">
                   Coming Soon
                 </button>
-              ` : `
-                <button type="button" class="w-full premium-action-btn premium-action-btn-blowing cursor-pointer text-white !text-white font-bold py-2.5 px-4 xs:px-5 rounded-xl sm:rounded-[14px] flex flex-col items-center justify-center gap-0.5 transition-all text-sm ml:text-[15px] shadow-md min-h-[44px] ml:min-h-[46px] sm:min-h-[48px]">
-                  <span class="flex items-center gap-1.5 font-bold text-white !text-white">
+              </div>
+            ` : `
+              <div class="w-full flex flex-col items-center gap-1.5">
+                <button type="button" class="w-full premium-action-btn cursor-pointer text-white !text-white font-semibold py-2.5 px-5 rounded-xl flex items-center justify-center gap-2 transition-colors text-sm sm:text-[15px] min-h-[46px] sm:min-h-[48px]">
+                  <span class="flex items-center gap-2 font-semibold text-white !text-white">
                     <span>Download</span>
-                    <svg class="w-4 h-4 arrow-icon arrow-icon-loop text-white !text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    <svg class="w-4 h-4 text-white !text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7 7 7-7 7"></path></svg>
                   </span>
                 </button>
-              `}
-            </div>
+              </div>
+            `}
           </div>
           <div class="flex w-full gap-2 xs:gap-2.5 sm:w-auto shrink-0">
-            <div class="flex-1 sm:w-auto sm:min-w-[116px] sm:max-w-[144px]">
-              <button type="button" class="w-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 font-semibold py-2.5 px-3 rounded-xl sm:rounded-[14px] flex items-center justify-center gap-1.5 transition-colors text-xs ml:text-[13px] sm:text-sm border border-black/[0.07] dark:border-white/[0.08] shadow-xs min-h-[44px] ml:min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
-                <svg class="w-4 h-4 text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+            <div class="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
+              <button type="button" class="w-full bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
+                <svg class="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
                 <span class="truncate">Share</span>
               </button>
             </div>
-            <div class="flex-1 sm:w-auto sm:min-w-[116px] sm:max-w-[144px]">
-              <button type="button" class="w-full bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold py-2.5 px-3 rounded-xl sm:rounded-[14px] flex items-center justify-center gap-1.5 transition-colors text-xs ml:text-[13px] sm:text-sm border border-rose-200/50 dark:border-rose-900/40 shadow-xs min-h-[44px] ml:min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
-                <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>
+            <div class="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
+              <button type="button" class="w-full bg-white hover:bg-rose-50/70 dark:bg-zinc-900 dark:hover:bg-rose-950/30 text-zinc-700 hover:text-rose-600 dark:text-zinc-200 dark:hover:text-rose-400 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 hover:border-rose-200 dark:border-zinc-800 dark:hover:border-rose-900/60 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
+                <svg class="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>
                 <span class="truncate">Flag</span>
               </button>
             </div>

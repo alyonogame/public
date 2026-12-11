@@ -31,7 +31,7 @@ export function sanitizeHtml(html: string): string {
   return clean.trim();
 }
 
-export function renderHeader(settings: any): string {
+export function renderHeader(settings: any, currentPath: string = ''): string {
   const siteTitle = getField(settings, 'site_title') || '';
   const logoUrl = resolveSiteLogoUrl(settings);
   const optimizedLogo = logoUrl ? getSizedLogoUrl(logoUrl, 240, 'auto', 'c_fit') : '';
@@ -39,51 +39,86 @@ export function renderHeader(settings: any): string {
   const tgHref = helplineTg
     ? (helplineTg.startsWith('http') ? helplineTg : `https://t.me/${helplineTg.replace('@', '')}`)
     : '';
+  const cleanPath = (currentPath || '').toLowerCase().split('?')[0].replace(/\/+$/, '') || '/';
+  const isHomeActive = cleanPath === '/';
+  const isNewsActive = cleanPath.startsWith('/news');
+  const isMoreActive = [
+    '/new-apps',
+    '/videos',
+    '/faq',
+    '/developers',
+    '/contact',
+    '/privacy',
+    '/report-removal',
+    '/terms',
+    '/about',
+    '/responsibility',
+    '/notice',
+    '/ethics',
+    '/disclaimer'
+  ].includes(cleanPath);
+
   return `
-    <header class="sticky top-0 z-50 h-14 sm:h-16 flex items-center transition-shadow duration-200 bg-white dark:bg-[#090d16] sm:bg-white/90 sm:dark:bg-[#090d16]/90 border-b border-black/5 dark:border-white/10">
-      <div class="w-full max-w-7xl px-2.5 xs:px-3 ml:px-4 sm:px-6 lg:px-8 mx-auto relative flex justify-between items-center gap-2">
+    <header class="sticky top-0 z-50 h-14 sm:h-16 flex items-center transition-shadow duration-200 bg-white dark:bg-[#090d16] sm:bg-white/95 sm:dark:bg-[#090d16]/95 border-b border-zinc-200/70 dark:border-zinc-800/70">
+      <div class="w-full max-w-7xl px-3 xs:px-3.5 sm:px-6 lg:px-8 mx-auto relative flex justify-between items-center gap-3 sm:gap-6">
         <a href="/" class="flex items-center gap-2.5 group min-w-0 min-h-[44px] shrink-0" aria-label="${escapeHtml(siteTitle || 'Home')} — Homepage">
           ${logoUrl ? `<img src="${escapeHtml(optimizedLogo)}" width="36" height="36" loading="eager" fetchpriority="high" decoding="async" class="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0" alt="" aria-hidden="true"/>` : ''}
           ${siteTitle ? `<span class="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white truncate max-w-[160px] xs:max-w-[200px] sm:max-w-none whitespace-nowrap">${escapeHtml(siteTitle)}</span>` : ''}
         </a>
-        <nav class="hidden md:flex items-center gap-4 lg:gap-8 text-sm font-medium" aria-label="Primary Navigation">
-          <a href="/" class="transition-all p-2 tracking-wide relative text-zinc-600 hover:text-blue-500 dark:text-zinc-300">Home</a>
-          <a href="/news" class="transition-all p-2 tracking-wide relative text-zinc-600 hover:text-blue-500 dark:text-zinc-300">News</a>
-          <div class="relative group/more">
-            <button type="button" aria-expanded="false" aria-haspopup="true" aria-label="More navigation links" class="transition-all p-2 tracking-wide flex items-center gap-1 relative cursor-pointer text-zinc-600 hover:text-blue-500 dark:text-zinc-300">More <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-          </div>
-          <div class="flex items-center gap-3 ml-4 border-l border-zinc-200 dark:border-zinc-800 pl-4 h-6">
-            <button type="button" class="flex items-center justify-between gap-2 bg-zinc-100/70 dark:bg-zinc-800/60 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-all text-left px-3.5 py-1.5 w-44 lg:w-56 rounded-full group outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer border border-black/5 dark:border-white/5" aria-label="Search Store">
-              <span class="flex items-center gap-2 min-w-0">
-                <svg class="w-3.5 h-3.5 text-zinc-400 group-hover:text-blue-500 transition-colors shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                <span class="text-[13px] text-zinc-500 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors truncate">Search</span>
-              </span>
-              <kbd class="hidden lg:inline-block text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 bg-white/80 dark:bg-zinc-900/80 px-1.5 py-0.5 rounded border border-black/5 dark:border-white/5 shrink-0">⌘K</kbd>
+        <nav class="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium" aria-label="Primary Navigation">
+          <a href="/" ${isHomeActive ? 'aria-current="page"' : ''} class="py-2 whitespace-nowrap shrink-0 transition-colors relative ${isHomeActive ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}">
+            Home
+            ${isHomeActive ? '<span class="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true"></span>' : ''}
+          </a>
+          <a href="/news" ${isNewsActive ? 'aria-current="page"' : ''} class="py-2 whitespace-nowrap shrink-0 transition-colors relative ${isNewsActive ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}">
+            News
+            ${isNewsActive ? '<span class="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true"></span>' : ''}
+          </a>
+          <div class="relative">
+            <button type="button" aria-expanded="false" aria-haspopup="true" aria-label="More navigation links" class="py-2 whitespace-nowrap shrink-0 transition-colors flex items-center gap-1 relative cursor-pointer ${isMoreActive ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}">
+              <span>More</span>
+              <svg class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
-            <div class="w-40" aria-hidden="true">
-              <div class="h-8 rounded-lg bg-zinc-100/70 dark:bg-zinc-800/60 border border-black/5 dark:border-white/5"></div>
+          </div>
+          <div class="flex items-center gap-2 ml-2 border-l border-zinc-200 dark:border-zinc-800 pl-4">
+            <button type="button" class="flex items-center justify-between gap-2 h-9 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left px-3 w-44 lg:w-52 rounded-lg group outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer border border-zinc-200 dark:border-zinc-800" aria-label="Search Store">
+              <span class="flex items-center gap-2 min-w-0">
+                <svg class="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200 transition-colors shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <span class="text-[13px] text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors truncate">Search...</span>
+              </span>
+              <kbd class="hidden lg:inline-block text-[10px] font-medium text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-950 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 shrink-0">⌘K</kbd>
+            </button>
+            <div class="w-36">
+              <div class="relative">
+                <button type="button" aria-expanded="false" aria-haspopup="listbox" aria-label="Select language, current language English" class="flex items-center gap-2 px-2.5 h-10 sm:h-9 rounded-lg bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 transition-colors w-full cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                  <span class="text-[13px] font-medium text-zinc-700 dark:text-zinc-200 flex-1 text-left truncate">English</span>
+                  <svg class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-150 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </div>
             </div>
-            ${tgHref ? `<a href="${escapeHtml(tgHref)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-8 h-8 bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors" aria-label="Telegram"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></a>` : ''}
+            ${tgHref ? `<a href="${escapeHtml(tgHref)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-9 h-9 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white transition-colors" aria-label="Telegram"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></a>` : ''}
             <div class="relative inline-block z-50">
-              <button type="button" class="flex items-center gap-1.5 w-9 h-9 lg:w-auto lg:h-9 lg:px-3.5 justify-center bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer" aria-label="Support Widget">
-                <svg class="w-[17px] h-[17px] lg:w-4 lg:h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
-                <span class="text-[13px] font-medium hidden lg:inline">Help</span>
+              <button type="button" aria-expanded="false" aria-haspopup="dialog" class="flex items-center gap-1.5 w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:h-9 lg:px-3 justify-center bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors shrink-0 cursor-pointer" aria-label="Support Widget">
+                <svg class="w-[16px] h-[16px] text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                <span class="text-[13px] font-medium hidden lg:inline whitespace-nowrap">Help</span>
               </button>
             </div>
           </div>
         </nav>
         <div class="md:hidden flex items-center gap-1.5 shrink-0">
-          <button type="button" class="flex items-center justify-center w-9 h-9 bg-zinc-100 dark:bg-zinc-800 rounded-full active:scale-95 transition-all text-zinc-700 dark:text-zinc-200 cursor-pointer" aria-label="Search">
-            <svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <button type="button" class="flex items-center justify-center w-11 h-11 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg active:bg-zinc-100 dark:active:bg-zinc-800 transition-colors text-zinc-700 dark:text-zinc-200 cursor-pointer" aria-label="Search">
+            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
           </button>
-          ${tgHref ? `<a href="${escapeHtml(tgHref)}" target="_blank" rel="noopener noreferrer" class="hidden xs:flex items-center justify-center w-9 h-9 bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full active:scale-95 transition-transform" aria-label="Telegram"><svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></a>` : ''}
+          ${tgHref ? `<a href="${escapeHtml(tgHref)}" target="_blank" rel="noopener noreferrer" class="hidden xs:flex items-center justify-center w-11 h-11 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg active:bg-zinc-100 dark:active:bg-zinc-800 transition-colors" aria-label="Telegram"><svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></a>` : ''}
           <div class="relative inline-block z-50">
-            <button type="button" class="flex items-center gap-1.5 w-9 h-9 lg:w-auto lg:h-9 lg:px-3.5 justify-center bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer" aria-label="Support Widget">
-              <svg class="w-[17px] h-[17px] lg:w-4 lg:h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+            <button type="button" aria-expanded="false" aria-haspopup="dialog" class="flex items-center gap-1.5 w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:h-9 lg:px-3 justify-center bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors shrink-0 cursor-pointer" aria-label="Support Widget">
+              <svg class="w-[16px] h-[16px] text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+              <span class="text-[13px] font-medium hidden lg:inline whitespace-nowrap">Help</span>
             </button>
           </div>
-          <button type="button" class="flex items-center justify-center w-9 h-9 bg-zinc-900 dark:bg-white rounded-full active:scale-95 transition-transform cursor-pointer" aria-label="Open menu">
-            <svg class="w-[17px] h-[17px] text-white dark:text-zinc-900" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+          <button type="button" aria-expanded="false" aria-controls="mobile-navigation-modal" class="flex items-center justify-center w-11 h-11 bg-zinc-900 dark:bg-zinc-100 rounded-lg active:opacity-90 transition-opacity cursor-pointer" aria-label="Open menu">
+            <svg class="w-[18px] h-[18px] text-white dark:text-zinc-900" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path></svg>
           </button>
         </div>
       </div>
@@ -103,127 +138,89 @@ export function renderFooter(settings: any): string {
   const yt = typeof socialLinks.youtube === 'string' ? socialLinks.youtube.trim() : '';
   const hasBrand = Boolean(siteTitle || optimizedFooterLogo);
   const hasSocials = Boolean(fb || ig || yt || tw || li);
+  const socialBtnClass = 'w-9 h-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-300 dark:hover:border-zinc-700 flex items-center justify-center transition-colors';
 
   return `
-    <footer class="w-full mt-6 sm:mt-10 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/80 transition-colors" aria-label="Site Footer">
+    <footer class="w-full mt-8 sm:mt-12 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/90 transition-colors select-none">
       <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
         ${hasBrand ? `
-        <div class="flex items-center justify-between gap-4 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-5 sm:mb-6">
-          <a href="/" class="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors inline-flex items-center gap-2.5" aria-label="${escapeHtml(siteTitle || 'Homepage')}">
-            ${optimizedFooterLogo ? `<img src="${escapeHtml(optimizedFooterLogo)}" width="28" height="28" loading="lazy" decoding="async" alt="" aria-hidden="true" class="w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0" />` : ''}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-6">
+          <a href="/" class="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white hover:opacity-80 transition-opacity inline-flex items-center gap-2 w-fit" aria-label="${escapeHtml(siteTitle || 'Homepage')}">
+            ${optimizedFooterLogo ? `<img src="${escapeHtml(optimizedFooterLogo)}" width="26" height="26" loading="lazy" decoding="async" alt="" aria-hidden="true" class="w-6 h-6 object-contain shrink-0" />` : ''}
             ${siteTitle ? `<span>${escapeHtml(siteTitle)}</span>` : ''}
           </a>
         </div>` : ''}
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-8 mb-5 sm:mb-7 text-left">
-          <div class="flex flex-col gap-0.5 sm:gap-1.5">
-            <h3 class="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-1">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8 mb-6 sm:mb-8 text-left">
+          <div class="flex flex-col">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Directory
             </h3>
-            <a href="/" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-              <span class="truncate">All Apps</span>
-            </a>
-            <a href="/new-apps" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
-              <span class="truncate">New Apps</span>
-            </a>
-            <a href="/categories" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
-              <span class="truncate">Categories</span>
-            </a>
-            <a href="/news" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg>
-              <span class="truncate">Industry News</span>
-            </a>
-            <a href="/videos" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>
-              <span class="truncate">Video Reviews</span>
-            </a>
+            <ul class="space-y-0.5">
+              <li><a href="/" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">All Apps</a></li>
+              <li><a href="/new-apps" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">New Apps</a></li>
+              <li><a href="/categories" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Categories</a></li>
+              <li><a href="/news" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Industry News</a></li>
+              <li><a href="/videos" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Video Reviews</a></li>
+            </ul>
           </div>
 
-          <div class="flex flex-col gap-0.5 sm:gap-1.5">
-            <h3 class="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-1">
+          <div class="flex flex-col">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Compliance
             </h3>
-            <a href="/privacy" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-              <span class="truncate">Privacy Policy</span>
-            </a>
-            <a href="/terms" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span class="truncate">Terms of Service</span>
-            </a>
-            <a href="/ethics" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
-              <span class="truncate">Ethics Policy</span>
-            </a>
-            <a href="/notice" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 13-7.5 7.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/></svg>
-              <span class="truncate">Legal Notice</span>
-            </a>
-            <a href="/disclaimer" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-              <span class="truncate">Disclaimer</span>
-            </a>
+            <ul class="space-y-0.5">
+              <li><a href="/privacy" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Privacy Policy</a></li>
+              <li><a href="/terms" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Terms of Service</a></li>
+              <li><a href="/ethics" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Ethics Policy</a></li>
+              <li><a href="/notice" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Legal Notice</a></li>
+              <li><a href="/disclaimer" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Disclaimer</a></li>
+            </ul>
           </div>
 
-          <div class="flex flex-col gap-0.5 sm:gap-1.5 col-span-2 sm:col-span-1">
-            <h3 class="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-1">
+          <div class="flex flex-col col-span-2 sm:col-span-1">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Company
             </h3>
-            <a href="/about" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span class="truncate">About Us</span>
-            </a>
-            <a href="/developers" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              <span class="truncate">Developer Team</span>
-            </a>
-            <a href="/contact" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-              <span class="truncate">Contact Support</span>
-            </a>
-            <a href="/responsibility" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
-              <span class="truncate">Responsible Gaming</span>
-            </a>
-            <a href="/report-removal" class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white py-1 sm:py-0.5 min-h-[32px] sm:min-h-0 transition-colors group">
-              <svg class="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 group-hover:text-purple-500 dark:group-hover:text-purple-400 transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span class="truncate">Report / DMCA</span>
-            </a>
+            <ul class="grid grid-cols-2 sm:grid-cols-1 gap-x-6 gap-y-0.5">
+              <li><a href="/about" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">About Us</a></li>
+              <li><a href="/developers" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Developer Team</a></li>
+              <li><a href="/contact" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Contact Support</a></li>
+              <li><a href="/responsibility" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Responsible Gaming</a></li>
+              <li><a href="/report-removal" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Report / DMCA</a></li>
+            </ul>
           </div>
         </div>
 
-        <div class="pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="pt-5 border-t border-zinc-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p class="text-xs text-zinc-500 dark:text-zinc-400 text-center sm:text-left">
-            &copy; ${new Date().getFullYear()}${siteTitle ? ` <span class="font-medium text-zinc-700 dark:text-zinc-300">${escapeHtml(siteTitle)}</span>.` : ''} All rights reserved.
+            &copy; ${new Date().getFullYear()}${siteTitle ? ` <span class="font-medium text-zinc-800 dark:text-zinc-200">${escapeHtml(siteTitle)}</span>.` : ''} All rights reserved.
           </p>
 
           ${hasSocials ? `<div class="flex items-center gap-2">
             ${fb ? `
-              <a href="${escapeHtml(fb)}" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+              <a aria-label="Facebook" href="${escapeHtml(fb)}" target="_blank" rel="noopener noreferrer" class="${socialBtnClass}">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
               </a>
             ` : ''}
             ${ig ? `
-              <a href="${escapeHtml(ig)}" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+              <a aria-label="Instagram" href="${escapeHtml(ig)}" target="_blank" rel="noopener noreferrer" class="${socialBtnClass}">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
               </a>
             ` : ''}
             ${yt ? `
-              <a href="${escapeHtml(yt)}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3v6Z"/></svg>
+              <a aria-label="YouTube" href="${escapeHtml(yt)}" target="_blank" rel="noopener noreferrer" class="${socialBtnClass}">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3v6Z"/></svg>
               </a>
             ` : ''}
             ${tw ? `
-              <a href="${escapeHtml(tw)}" target="_blank" rel="noopener noreferrer" aria-label="Twitter" class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
+              <a aria-label="Twitter" href="${escapeHtml(tw)}" target="_blank" rel="noopener noreferrer" class="${socialBtnClass}">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
               </a>
             ` : ''}
             ${li ? `
-              <a href="${escapeHtml(li)}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
+              <a aria-label="LinkedIn" href="${escapeHtml(li)}" target="_blank" rel="noopener noreferrer" class="${socialBtnClass}">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
               </a>
             ` : ''}
           </div>` : ''}
@@ -239,7 +236,7 @@ export function renderTicker(settings: any): string {
   const tickerText = escapeHtml(getField(settings, 'ticker_text'));
   return `
     <div class="bg-transparent py-2.5 sm:py-3 overflow-hidden border-t border-black/5 dark:border-white/5 flex items-center relative z-10 select-none pointer-events-none cv-auto" style="contain: paint">
-      <div class="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[var(--bg-primary)] to-transparent z-20"></div>
+      <div class="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[var(--bg-primary)] to-transparent z-20" aria-hidden="true"></div>
       <div class="flex whitespace-nowrap overflow-hidden w-full relative">
         <div class="animate-marquee flex shrink-0 font-medium text-[13px] sm:text-[14px] tracking-wide text-zinc-600 dark:text-zinc-400">
           <div class="flex shrink-0 items-center">
@@ -258,5 +255,6 @@ export function renderTicker(settings: any): string {
     </div>
   `;
 }
+
 
 

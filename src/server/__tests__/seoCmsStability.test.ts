@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { injectSeoTags } from '../../seoHelper';
 import { optimizeInitialDataForRoute } from '../../seo/initialDataOptimizer';
 import { getPagePreRender } from '../../seo/preRenderEngine';
 import { renderAppDetails } from '../../seo/renderers/appDetailsRenderer';
+import { renderHome } from '../../seo/renderers/homeRenderer';
+import { renderNewsList } from '../../seo/renderers/newsRenderer';
+import { renderContact } from '../../seo/renderers/staticPageRenderer';
+import { renderVideoDetail } from '../../seo/renderers/videoRenderer';
+import { getCriticalCss, escapeInlineStyleContent } from '../../seo/criticalCss';
 import { generateNewsSitemapXml } from '../../lib/sitemapGenerator';
 import { getAllPublicCategories } from '../../lib/seoUtils';
 import { getAllSiteIconUrls } from '../../seo/utils';
@@ -233,3 +240,95 @@ test('master clone emits zero built-in logos or favicons when Admin logo is unco
   assert.ok(adminHome.html.includes('/favicon.ico'), 'SSR head must emit /favicon.ico once Admin configures logo_url');
   assert.ok(/rel=["']apple-touch-icon["']/i.test(adminHome.html), 'SSR head must emit apple-touch-icon once Admin configures logo_url');
 });
+
+test('SSR Home, Header, App, News, Video, and Contact match React 1:1 parity rules without FOUC or fake elements', () => {
+  // 1. Empty catalog & empty categories emit zero phantom category pills
+  const emptyHomeHtml = renderHome([], { ...MOCK_DATASET.settings, categories: [] }, [], [], 1, { activeTab: 'All Apps' });
+  assert.ok(emptyHomeHtml.includes('No applications available yet'));
+  assert.ok(!emptyHomeHtml.includes('Games'), 'Empty catalog with empty settings.categories must not show phantom categories');
+
+  // 2. Active underline tabs use single aria-current="page" & mobile header uses w-11 h-11 rounded-lg controls
+  const homeHtml = renderHome(MOCK_DATASET.apps, MOCK_DATASET.settings, [], [], 1, { activeTab: 'Games' });
+  const tabsNavMatch = homeHtml.match(/<nav aria-label="Application categories"[\s\S]*?<\/nav>/);
+  const ariaCurrentCount = tabsNavMatch ? (tabsNavMatch[0].match(/aria-current="page"/g) || []).length : 0;
+  assert.equal(ariaCurrentCount, 1, 'Expected strictly one active tab with aria-current="page"');
+  const headerHtml = renderHeader(MOCK_DATASET.settings);
+  assert.ok(headerHtml.includes('w-11 h-11') && headerHtml.includes('rounded-lg'), 'Mobile header controls must match PublicHeader 44px hit-targets');
+
+  // 3. App details parity: strict Download CTA, no pulse rings, clean Ratings and reviews heading, neutral avatars
+  const appHtml = renderAppDetails('alpha-game', [{
+    ...MOCK_DATASET.apps[0],
+    is_coming_soon: false,
+    publish_date: '2025-01-01T00:00:00.000Z',
+    download_url: 'https://example.com/file.apk',
+    review_count: 1,
+    rating: 5,
+    reviews: [{ id: 'r1', userName: 'Alex', rating: 5, reviewText: 'Clean and solid.', date: '2026-01-01' }]
+  }], MOCK_DATASET.settings);
+  assert.ok(appHtml.includes('<span>Download</span>'));
+  assert.ok(!appHtml.includes('Download APK'));
+  assert.ok(!appHtml.includes('premium-action-btn-blowing'));
+  assert.ok(!appHtml.includes('arrow-icon-loop'));
+  assert.ok(appHtml.includes('Ratings and reviews'));
+  assert.ok(!appHtml.includes('from-blue-500 to-indigo-600'), 'Review avatars must use neutral slate/zinc palette matching ReviewItem.tsx');
+
+  // 4. NewsCard parity: no overlays inside thumbnail image container, emerald accents, w-11 h-11 share button
+  const newsHtml = renderNewsList([{
+    id: 'n1',
+    slug: 'pinned-update',
+    title: 'Pinned Platform Update',
+    category: 'Updates',
+    is_pinned: true,
+    content: '<p>Update details.</p>',
+    sync_to_public: true
+  }], MOCK_DATASET.settings);
+  const imgAnchorMatch = newsHtml.match(/<a[^>]*aria-label="Read full news article:[\s\S]*?<\/a>/);
+  assert.ok(imgAnchorMatch && !imgAnchorMatch[0].includes('>Pinned<'), 'NewsCard thumbnail link must not contain pinned pill overlay');
+  assert.ok(newsHtml.includes('text-emerald-700 dark:text-emerald-400'), 'NewsCard must use emerald accent matching NewsCard.tsx');
+  assert.ok(newsHtml.includes('w-11 h-11 -mr-1.5 rounded-lg'), 'NewsCard share button must match React w-11 h-11 rounded-lg');
+
+  // 5. Contact & Video Detail parity: interactive form controls & comments footer
+  const contactHtml = renderContact({ support_email: 'support@example.com' });
+  assert.ok(contactHtml.includes('<input id="contact-name"'));
+  assert.ok(contactHtml.includes('<textarea id="contact-message"'));
+  assert.ok(contactHtml.includes('>Send Message</span>'));
+
+  const videoDetailHtml = renderVideoDetail('guide-1', [{
+    id: 'v1',
+    slug: 'guide-1',
+    title: 'Verification Walkthrough',
+    youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    description: 'Walkthrough overview',
+    sync_to_public: true
+  }], MOCK_DATASET.settings);
+  assert.ok(videoDetailHtml.includes('Comments (0)'));
+  assert.ok(videoDetailHtml.includes('No comments yet. Be the first!'));
+});
+
+test('criticalCss isolates reset in @layer base and injectSeoTags delivers HTML + CSS together in <head>', async () => {
+  const criticalCss = getCriticalCss(false);
+  assert.ok(criticalCss.includes('id="server-critical-css"'));
+  assert.ok(criticalCss.includes('@layer base {'), '#server-critical-css must stay wrapped in @layer base so utilities are never overridden');
+  assert.equal(escapeInlineStyleContent('body{}</style><script>alert(1)</script>'), 'body{}<\\/style><script>alert(1)</script>');
+
+  const devRes = await injectSeoTags(BASE_TEMPLATE, '/', 'https://example.com', '', MOCK_DATASET);
+  const headSection = devRes.html.slice(0, devRes.html.indexOf('</head>'));
+  assert.ok(headSection.includes('id="vite-inline-css"'), 'Head must include #vite-inline-css stylesheet link or inline block before body renders');
+  assert.ok(headSection.includes('id="server-critical-css"'), 'Head must include #server-critical-css');
+
+  const assetsDir = path.resolve(process.cwd(), 'dist', 'assets');
+  if (fs.existsSync(assetsDir)) {
+    const cssFile = fs.readdirSync(assetsDir).find((f) => f.endsWith('.css'));
+    if (cssFile) {
+      const builtTemplate = BASE_TEMPLATE.replace(
+        '</head>',
+        `    <link rel="stylesheet" crossorigin href="/assets/${cssFile}">\n  </head>`
+      );
+      const prodRes = await injectSeoTags(builtTemplate, '/', 'https://example.com', '', MOCK_DATASET);
+      const prodHead = prodRes.html.slice(0, prodRes.html.indexOf('</head>'));
+      assert.ok(prodHead.includes('<style id="vite-inline-css">'), 'Production template CSS asset must be inlined into <style id="vite-inline-css"> in <head>');
+      assert.ok(!prodHead.includes(`/assets/${cssFile}`), 'External blocking <link rel="stylesheet" href="/assets/..."> must be replaced by inlined CSS');
+    }
+  }
+});
+

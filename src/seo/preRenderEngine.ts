@@ -4,8 +4,8 @@ import { resolveCategoryNameFromSlug, isPublicReadyApp, isPublicReadyNews } from
 import * as renderers from './renderers/index';
 import { getLocalFallbackReviewsForApp } from './reviewFallback';
 
-function wrapWithLayout(bodyContent: string, settings: any): string {
-  const headerHtml = renderers.renderHeader(settings);
+function wrapWithLayout(bodyContent: string, settings: any, currentPath: string = ''): string {
+  const headerHtml = renderers.renderHeader(settings, currentPath);
   const tickerHtml = renderers.renderTicker(settings);
   const footerHtml = renderers.renderFooter(settings);
   return `
@@ -164,5 +164,5 @@ export async function getPagePreRender(urlPath: string, data: any): Promise<stri
     }
   }
 
-  return wrapWithLayout(bodyHtml, settings);
+  return wrapWithLayout(bodyHtml, settings, cleanPathLower);
 }
