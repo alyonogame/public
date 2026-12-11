@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://example.com/categories</loc>
+    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://example.com/logo.png</image:loc>
+      <image:title>Categories</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://example.com/new-apps</loc>
+    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://example.com/logo.png</image:loc>
+      <image:title>New Apps</image:title>
+    </image:image>
+  </url>
+</urlset>
