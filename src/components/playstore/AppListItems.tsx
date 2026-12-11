@@ -121,7 +121,7 @@ const AppOptionsMenu = ({ app, onMenuToggle }: { app: any; onMenuToggle?: (isOpe
           if (!menuOpen) updateMenuPosition();
           setMenuOpen(!menuOpen);
         }}
-        className="w-11 h-11 flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 rounded-full transition-colors cursor-pointer relative"
+        className="w-11 h-11 flex items-center justify-center text-zinc-400 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 rounded-lg transition-colors cursor-pointer relative"
         aria-label={`More options for ${app.name || 'application'}`}
       >
         <MoreVertical className="w-4 h-4" aria-hidden="true" />
@@ -141,24 +141,24 @@ const AppOptionsMenu = ({ app, onMenuToggle }: { app: any; onMenuToggle?: (isOpe
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="w-52 bg-zinc-900 text-white rounded-xl shadow-2xl border border-zinc-700/80 overflow-hidden py-1 z-[99999] transition-all duration-150 animate-in fade-in zoom-in-95"
+          className="w-52 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden py-1 z-[99999] transition-all duration-150 animate-in fade-in zoom-in-95"
         >
           <button
             type="button"
             role="menuitem"
             onClick={handleShare}
-            className="w-full flex items-center gap-3 px-4 h-[44px] text-sm sm:text-xs font-semibold hover:bg-zinc-800 transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 h-[44px] text-sm sm:text-[13px] font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors text-left cursor-pointer"
           >
-            <Share2 className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+            <Share2 className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true" />
             <span>{copied ? 'Link Copied!' : 'Share app'}</span>
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={handleOpenReport}
-            className="w-full flex items-center gap-3 px-4 h-[44px] text-sm sm:text-xs font-semibold hover:bg-zinc-800 transition-colors text-left border-t border-zinc-800/60 cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 h-[44px] text-sm sm:text-[13px] font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors text-left border-t border-zinc-100 dark:border-zinc-800 cursor-pointer"
           >
-            <Flag className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+            <Flag className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true" />
             <span>Flag as inappropriate</span>
           </button>
         </div>,
@@ -188,9 +188,9 @@ export const AppListItem = React.memo(({ app, index }: { app: any; index?: numbe
         state={{ fromCatalog: true }}
         onMouseEnter={() => preloadAppDetails(app)}
         onFocus={() => preloadAppDetails(app)}
-        className="flex items-center gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 py-2 xs:py-2.5 ml:py-3 pl-0.5 pr-11 sm:pl-3 sm:pr-12 sm:py-3.5 mb-0 sm:mb-1.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200 rounded-xl sm:rounded-2xl relative active:bg-black/5 dark:active:bg-white/5 w-full"
+        className="flex items-center gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 py-2 xs:py-2.5 ml:py-3 pl-0.5 pr-11 sm:pl-3 sm:pr-12 sm:py-3 mb-0 sm:mb-1 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/40 transition-colors duration-150 rounded-xl relative active:bg-zinc-100 dark:active:bg-zinc-800/60 w-full"
       >
-        <div className="w-4 xs:w-5 sm:w-6 lg:w-7 text-xs xs:text-[13px] ml:text-sm sm:text-[15px] lg:text-base font-black text-zinc-500 dark:text-zinc-400 text-center shrink-0 tabular-nums">
+        <div className="w-4 xs:w-5 sm:w-6 lg:w-7 text-xs xs:text-[13px] sm:text-sm font-semibold text-zinc-400 dark:text-zinc-500 text-center shrink-0 tabular-nums">
           {displayIndex}
         </div>
 
@@ -219,45 +219,45 @@ export const AppListItem = React.memo(({ app, index }: { app: any; index?: numbe
                 }}
               />
             ) : (
-              <span className="text-lg font-black text-blue-600 dark:text-blue-400">
+              <span className="text-lg font-bold text-zinc-600 dark:text-zinc-300">
                 {(app.name || 'A').substring(0, 1).toUpperCase()}
               </span>
             )}
           </div>
           {app.is_hot && app.is_new ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="inline-flex items-center rounded-[6px] xs:rounded-[7px] overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.18)] font-black text-[8px] xs:text-[9px] uppercase tracking-wider">
-                <span className="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span>
-                <span className="bg-[#008738] text-white px-1.5 py-0.5">NEW</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="inline-flex items-center rounded-[5px] overflow-hidden ring-1 ring-white/20 font-bold text-[8px] xs:text-[9px] uppercase tracking-wider">
+                <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
+                <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
               </span>
             </div>
           ) : app.is_hot ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="bg-[#d32f2f] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">HOT</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="bg-red-600 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">HOT</span>
             </div>
           ) : app.is_new ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="bg-[#008738] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">NEW</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="bg-emerald-700 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">NEW</span>
             </div>
           ) : null}
         </div>
         
         <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-          <h3 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16.5px] lg:text-[17px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">{app.name}</h3>
-          <div className="text-[12px] ml:text-[12.5px] sm:text-[13.5px] font-normal text-zinc-500 dark:text-zinc-400 truncate">{app.category}</div>
-          <div className="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[13px] font-semibold text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <h3 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">{app.name}</h3>
+          <div className="text-[12px] ml:text-[12.5px] sm:text-[13px] font-normal text-zinc-500 dark:text-zinc-400 truncate">{app.category}</div>
+          <div className="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
             <span>{(() => {
               const r = typeof app.rating === 'number' ? app.rating : parseFloat(String(app.rating || ''));
               return !isNaN(r) && r > 0 ? r.toFixed(1) : '5.0';
             })()}</span>
             <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-amber-400" />
-            {app.safety_status === 'Verified' && <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0 ml-1" />}
+            {app.safety_status === 'Verified' && <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ml-1" />}
           </div>
         </div>
         
         {isActuallyComingSoon && (
           <div className="shrink-0 pr-1">
-            <div className="bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 text-[10px] font-black rounded-full tracking-wider">SOON</div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">Soon</span>
           </div>
         )}
         
@@ -288,9 +288,9 @@ export const TopChartItem = React.memo(({ rank, app }: { rank: number; app: any 
         state={{ fromCatalog: true }}
         onMouseEnter={() => preloadAppDetails(app)}
         onFocus={() => preloadAppDetails(app)}
-        className="flex items-center gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 py-2 xs:py-2.5 ml:py-3 pl-0.5 pr-11 sm:pl-3 sm:pr-12 sm:py-3.5 mb-0 sm:mb-1.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200 rounded-xl sm:rounded-2xl relative active:bg-black/5 dark:active:bg-white/5 w-full"
+        className="flex items-center gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 py-2 xs:py-2.5 ml:py-3 pl-0.5 pr-11 sm:pl-3 sm:pr-12 sm:py-3 mb-0 sm:mb-1 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/40 transition-colors duration-150 rounded-xl relative active:bg-zinc-100 dark:active:bg-zinc-800/60 w-full"
       >
-        <div className="w-4 xs:w-5 sm:w-6 lg:w-7 text-xs xs:text-[13px] ml:text-sm sm:text-[15px] lg:text-base font-black text-zinc-500 dark:text-zinc-400 text-center shrink-0 tabular-nums">
+        <div className="w-4 xs:w-5 sm:w-6 lg:w-7 text-xs xs:text-[13px] sm:text-sm font-semibold text-zinc-400 dark:text-zinc-500 text-center shrink-0 tabular-nums">
           {displayIndex}
         </div>
         
@@ -319,45 +319,45 @@ export const TopChartItem = React.memo(({ rank, app }: { rank: number; app: any 
                 }}
               />
             ) : (
-              <span className="text-lg font-black text-blue-600 dark:text-blue-400">
+              <span className="text-lg font-bold text-zinc-600 dark:text-zinc-300">
                 {(app.name || 'A').substring(0, 1).toUpperCase()}
               </span>
             )}
           </div>
           {app.is_hot && app.is_new ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="inline-flex items-center rounded-[6px] xs:rounded-[7px] overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.18)] font-black text-[8px] xs:text-[9px] uppercase tracking-wider">
-                <span className="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span>
-                <span className="bg-[#008738] text-white px-1.5 py-0.5">NEW</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="inline-flex items-center rounded-[5px] overflow-hidden ring-1 ring-white/20 font-bold text-[8px] xs:text-[9px] uppercase tracking-wider">
+                <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
+                <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
               </span>
             </div>
           ) : app.is_hot ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="bg-[#d32f2f] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">HOT</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="bg-red-600 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">HOT</span>
             </div>
           ) : app.is_new ? (
-            <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-              <span className="bg-[#008738] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">NEW</span>
+            <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+              <span className="bg-emerald-700 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">NEW</span>
             </div>
           ) : null}
         </div>
         
         <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-          <h3 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16.5px] lg:text-[17px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">{app.name}</h3>
-          <div className="text-[12px] ml:text-[12.5px] sm:text-[13.5px] font-normal text-zinc-500 dark:text-zinc-400 truncate">{app.category}</div>
-          <div className="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[13px] font-semibold text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <h3 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">{app.name}</h3>
+          <div className="text-[12px] ml:text-[12.5px] sm:text-[13px] font-normal text-zinc-500 dark:text-zinc-400 truncate">{app.category}</div>
+          <div className="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
             <span>{(() => {
               const r = typeof app.rating === 'number' ? app.rating : parseFloat(String(app.rating || ''));
               return !isNaN(r) && r > 0 ? r.toFixed(1) : '5.0';
             })()}</span>
             <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-amber-400" />
-            {app.safety_status === 'Verified' && <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0 ml-1" />}
+            {app.safety_status === 'Verified' && <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 ml-1" />}
           </div>
         </div>
         
         {isActuallyComingSoon && (
           <div className="shrink-0 pr-1">
-            <div className="bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 text-[10px] font-black rounded-full tracking-wider">SOON</div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">Soon</span>
           </div>
         )}
         

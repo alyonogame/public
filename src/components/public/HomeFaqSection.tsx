@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HelpCircle, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { safeHtml } from '../../lib/safeHtmlPublic';
 import { cleanFaqQuestion } from '../../lib/seoUtils';
 
@@ -47,19 +47,14 @@ const HomeFaqSection = React.memo(function HomeFaqSection({ faqs, searchTerm }: 
       className="mt-7 sm:mt-10 mb-6 pt-6 sm:pt-8 border-t border-zinc-200/80 dark:border-zinc-800/80 w-full text-left"
     >
       {/* Section Header */}
-      <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-          <h2
-            id="home-faq-heading"
-            className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight truncate"
-          >
-            Frequently Asked Questions
-          </h2>
-        </div>
-        <span className="text-[11px] sm:text-xs font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
+      <div className="flex items-baseline justify-between gap-3 mb-3.5 sm:mb-4">
+        <h2
+          id="home-faq-heading"
+          className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight truncate"
+        >
+          Frequently Asked Questions
+        </h2>
+        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
           {validFaqs.length} {validFaqs.length === 1 ? 'Question' : 'Questions'}
         </span>
       </div>
@@ -67,7 +62,7 @@ const HomeFaqSection = React.memo(function HomeFaqSection({ faqs, searchTerm }: 
       {/* Organized HTML5 Accordion List (All answers live in DOM for search crawlers) */}
       <div
         onClick={handleFaqClick}
-        className="rounded-xl sm:rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/50 divide-y divide-zinc-200/70 dark:divide-zinc-800/80 overflow-hidden shadow-2xs"
+        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 divide-y divide-zinc-200/80 dark:divide-zinc-800 overflow-hidden"
       >
         {validFaqs.map((faq, index) => {
           const numLabel = String(index + 1).padStart(2, '0');
@@ -75,29 +70,27 @@ const HomeFaqSection = React.memo(function HomeFaqSection({ faqs, searchTerm }: 
             <details
               key={`faq-home-${index}`}
               open={index === 0}
-              className="group open:bg-zinc-50/60 dark:open:bg-zinc-900/80 transition-colors duration-200"
+              className="group open:bg-zinc-50/50 dark:open:bg-zinc-900/80 transition-colors duration-150"
             >
-              <summary className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-3.5 sm:px-5 py-3.5 sm:py-4 min-h-[50px] sm:min-h-[54px] text-left cursor-pointer select-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 hover:bg-zinc-50/80 dark:hover:bg-white/[0.02] transition-colors">
-                <h3 className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 m-0">
-                  <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 group-open:bg-blue-50 dark:group-open:bg-blue-900/40 group-open:text-blue-600 dark:group-open:text-blue-400 text-[11px] font-bold tabular-nums shrink-0 mt-0.5 transition-colors">
-                    {numLabel}
+              <summary className="list-none [&::-webkit-details-marker]:hidden w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 min-h-[50px] text-left cursor-pointer select-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-400 hover:bg-zinc-50/80 dark:hover:bg-white/[0.02] transition-colors">
+                <h3 className="flex items-baseline gap-2.5 sm:gap-3 min-w-0 flex-1 m-0">
+                  <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500 tabular-nums shrink-0">
+                    {numLabel}.
                   </span>
-                  <span className="text-[13.5px] xs:text-[14px] sm:text-[15.5px] font-semibold text-zinc-900 dark:text-zinc-100 leading-snug break-words">
+                  <span className="text-[13.5px] xs:text-[14px] sm:text-[15px] font-semibold text-zinc-900 dark:text-zinc-100 leading-snug break-words">
                     {cleanFaqQuestion(faq.question)}
                   </span>
                 </h3>
 
-                <span
+                <ChevronDown
                   aria-hidden="true"
-                  className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center shrink-0 group-open:rotate-180 group-open:bg-blue-50 dark:group-open:bg-blue-900/40 group-open:text-blue-600 dark:group-open:text-blue-400 transition-transform duration-200"
-                >
-                  <ChevronDown className="w-4 h-4" />
-                </span>
+                  className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0 group-open:rotate-180 group-open:text-zinc-700 dark:group-open:text-zinc-200 transition-transform duration-200"
+                />
               </summary>
 
-              <div className="px-3.5 sm:px-5 pb-4 pt-1 sm:pl-[56px] text-[13.5px] sm:text-[15px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text">
+              <div className="px-4 sm:px-5 pb-4 pt-0.5 sm:pl-[46px] text-[13.5px] sm:text-[14.5px] text-zinc-600 dark:text-zinc-300 leading-relaxed select-text">
                 <div
-                  className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert prose-sm sm:prose-base max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[15px]"
+                  className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert prose-sm sm:prose-base max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[14.5px]"
                   dangerouslySetInnerHTML={{ __html: safeHtml(faq.answer) }}
                 />
               </div>

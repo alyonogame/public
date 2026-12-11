@@ -96,11 +96,11 @@ export default function AppActionButtons({
               type="button"
               id={`gateway-cta-${app.slug || app.id}`}
               onClick={handleDownload}
-              className="w-full premium-action-btn premium-action-btn-blowing cursor-pointer text-white !text-white font-bold py-2.5 px-4 xs:px-5 rounded-xl sm:rounded-[14px] flex flex-col items-center justify-center gap-0.5 transition-all text-sm ml:text-[15px] shadow-md min-h-[44px] ml:min-h-[46px] sm:min-h-[48px]"
+              className="w-full premium-action-btn cursor-pointer text-white !text-white font-semibold py-2.5 px-5 rounded-xl flex items-center justify-center gap-2 transition-colors text-sm sm:text-[15px] min-h-[46px] sm:min-h-[48px]"
             >
-              <span className="flex items-center gap-1.5 font-bold text-white !text-white">
+              <span className="flex items-center gap-2 font-semibold text-white !text-white">
                 <span>Download</span>
-                <ArrowRight className="w-4 h-4 arrow-icon arrow-icon-loop text-white !text-white" />
+                <ArrowRight className="w-4 h-4 text-white !text-white" />
               </span>
             </button>
           </div>
@@ -108,26 +108,26 @@ export default function AppActionButtons({
       </div>
 
       <div className="flex w-full gap-2 xs:gap-2.5 sm:w-auto shrink-0">
-        <div className="flex-1 sm:w-auto sm:min-w-[116px] sm:max-w-[144px]">
+        <div className="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
           <button
             type="button"
             onClick={handleShare}
-            className="w-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 font-semibold py-2.5 px-3 rounded-xl sm:rounded-[14px] flex items-center justify-center gap-1.5 transition-colors text-xs ml:text-[13px] sm:text-sm border border-black/[0.07] dark:border-white/[0.08] shadow-xs min-h-[44px] ml:min-h-[46px] sm:min-h-[48px] truncate cursor-pointer"
+            className="w-full bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer"
           >
-            <Share2 className="w-4 h-4 text-blue-500 shrink-0" />{' '}
+            <Share2 className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" />
             <span className="truncate">Share</span>
           </button>
         </div>
 
-        <div className="flex-1 sm:w-auto sm:min-w-[116px] sm:max-w-[144px]">
+        <div className="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
           <button
             type="button"
             onClick={() => {
               window.dispatchEvent(new CustomEvent('open-report-modal', { detail: { app } }));
             }}
-            className="w-full bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-semibold py-2.5 px-3 rounded-xl sm:rounded-[14px] flex items-center justify-center gap-1.5 transition-colors text-xs ml:text-[13px] sm:text-sm border border-rose-200/50 dark:border-rose-900/40 shadow-xs min-h-[44px] ml:min-h-[46px] sm:min-h-[48px] truncate cursor-pointer"
+            className="w-full bg-white hover:bg-rose-50/70 dark:bg-zinc-900 dark:hover:bg-rose-950/30 text-zinc-700 hover:text-rose-600 dark:text-zinc-200 dark:hover:text-rose-400 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 hover:border-rose-200 dark:border-zinc-800 dark:hover:border-rose-900/60 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer"
           >
-            <Flag className="w-4 h-4 text-rose-500 shrink-0" />{' '}
+            <Flag className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
             <span className="truncate">Flag</span>
           </button>
         </div>

@@ -12,6 +12,11 @@ import {
 } from '../../src/server/services/linkService';
 import staticData from '../../src/lib/staticData.json';
 import { AdminLockoutStore } from '../../src/server/security/adminLockout';
+import {
+  parseServiceAccountFromEnv,
+  extractPkcs8Base64,
+  buildFirestore403Hint,
+} from '../../src/lib/serviceAccountParser';
 
 const EDGE_SESSION_COOKIE = '__adm_sid';
 const EDGE_SESSION_LIFETIME_MS = 55 * 60 * 1000;
@@ -830,32 +835,7 @@ export async function onRequest(context) {
   // Public APIs (/api/v1/public/*) are handled below using edgeReadDoc + staticData fallback
 
   // Helper to parse optional Service Account JSON from environment variables
-  const parseEdgeServiceAccount = () => {
-    const rawSa =
-      env?.FIREBASE_SERVICE_ACCOUNT ||
-      env?.FIREBASE_SERVICE_ACCOUNT_KEY ||
-      env?.GOOGLE_APPLICATION_CREDENTIALS_JSON ||
-      '';
-    if (rawSa && typeof rawSa === 'string') {
-      const trimmed = rawSa.trim();
-      try {
-        if (trimmed.startsWith('{')) {
-          return JSON.parse(trimmed);
-        }
-        const decoded = atob(trimmed);
-        if (decoded.trim().startsWith('{')) {
-          return JSON.parse(decoded.trim());
-        }
-      } catch (_) {}
-    }
-    const clientEmail = String(env?.FIREBASE_CLIENT_EMAIL || '').trim();
-    const privateKey = String(env?.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
-    const projectId = String(env?.FIREBASE_PROJECT_ID || env?.VITE_FIREBASE_PROJECT_ID || '').trim();
-    if (clientEmail && privateKey) {
-      return { project_id: projectId, client_email: clientEmail, private_key: privateKey };
-    }
-    return null;
-  };
+  const parseEdgeServiceAccount = () => parseServiceAccountFromEnv(env);
 
   const normalizeEdgeDbId = (rawDbId, projId) => {
     if (!rawDbId) return '(default)';
@@ -874,7 +854,8 @@ export async function onRequest(context) {
   };
 
   const getEdgeFirestoreConfig = () => {
-    const sa = parseEdgeServiceAccount();
+    const saParsed = parseEdgeServiceAccount();
+    const sa = saParsed.serviceAccount;
     const projectId = String(
       env?.VITE_FIREBASE_PROJECT_ID ||
       env?.FIREBASE_PROJECT_ID ||
@@ -893,7 +874,7 @@ export async function onRequest(context) {
       projectId
     );
     const clientEmail = String(sa?.client_email || '').trim();
-    const privateKey = String(sa?.private_key || '').replace(/\\n/g, '\n').trim();
+    const privateKey = String(sa?.private_key || '').trim();
     const hasServiceAccount = Boolean(clientEmail && privateKey);
     return {
       projectId,
@@ -901,6 +882,10 @@ export async function onRequest(context) {
       databaseId,
       clientEmail,
       privateKey,
+      saProjectId: sa?.project_id || '',
+      saStatus: saParsed.status,
+      saSourceEnvKey: saParsed.sourceEnvKey,
+      saParseError: saParsed.error,
       hasServiceAccount,
       configured: Boolean(projectId && (apiKey || hasServiceAccount)),
     };
@@ -995,24 +980,25 @@ export async function onRequest(context) {
     );
   }
 
-  // Edge Auth Token Resolver (Service Account OAuth2 + Firebase Auth REST fallback)
-  const getEdgeAuthToken = async (cfg, forceRefresh = false) => {
+  // Edge Auth Token Resolver (Service Account OAuth2 -> Browser Firebase JWT -> Admin Identity Toolkit)
+  // Cache keys are strictly isolated per auth tier to prevent fallback cache poisoning.
+  const getEdgeAuthResult = async (cfg, forceRefresh = false) => {
     if (!globalThis.__EDGE_FB_TOKEN_CACHE__) {
       globalThis.__EDGE_FB_TOKEN_CACHE__ = {};
     }
-    const cacheKey = `${cfg.projectId}_${cfg.clientEmail || 'rest'}`;
-    const cached = globalThis.__EDGE_FB_TOKEN_CACHE__[cacheKey];
-    if (!forceRefresh && cached && cached.token && Date.now() < cached.expiresAt) {
-      return cached.token;
-    }
 
-    // Tier 1: Mint Google OAuth2 Access Token from Service Account (bypasses all Firestore security rules)
+    let oauthError = '';
+
+    // Tier 1: Mint Google OAuth2 Access Token from Service Account (bypasses client Firestore rules via IAM)
     if (cfg.hasServiceAccount) {
+      const saCacheKey = `sa:${cfg.projectId}:${cfg.clientEmail}`;
+      const cachedSa = globalThis.__EDGE_FB_TOKEN_CACHE__[saCacheKey];
+      if (!forceRefresh && cachedSa && cachedSa.token && Date.now() < cachedSa.expiresAt) {
+        return { token: cachedSa.token, source: 'service_account', oauthError: '' };
+      }
+
       try {
-        const pemContents = cfg.privateKey
-          .replace(/-----BEGIN PRIVATE KEY-----/g, '')
-          .replace(/-----END PRIVATE KEY-----/g, '')
-          .replace(/\s+/g, '');
+        const pemContents = extractPkcs8Base64(cfg.privateKey);
         const binaryDerString = atob(pemContents);
         const binaryDer = new Uint8Array(binaryDerString.length);
         for (let i = 0; i < binaryDerString.length; i++) {
@@ -1062,27 +1048,46 @@ export async function onRequest(context) {
         if (tokenRes.ok) {
           const tokenJson = await tokenRes.json();
           if (tokenJson?.access_token) {
-            globalThis.__EDGE_FB_TOKEN_CACHE__[cacheKey] = {
+            globalThis.__EDGE_FB_TOKEN_CACHE__[saCacheKey] = {
               token: tokenJson.access_token,
               expiresAt: Date.now() + 50 * 60 * 1000,
             };
-            return tokenJson.access_token;
+            return { token: tokenJson.access_token, source: 'service_account', oauthError: '' };
           }
+          oauthError = 'empty access_token in OAuth2 response';
+        } else {
+          const errJson = await tokenRes.json().catch(() => null);
+          oauthError = errJson?.error_description || errJson?.error || `HTTP ${tokenRes.status}`;
         }
-      } catch (_) {}
+      } catch (err) {
+        oauthError = err?.message ? String(err.message).slice(0, 120) : 'private_key import/sign error';
+      }
     }
 
-    // Tier 2: Check incoming request Authorization header if it's already a Firebase JWT (eyJ...)
+    // Tier 2: Forward verified browser Firebase Auth ID token (X-Firebase-Id-Token or Bearer eyJ...)
+    const headerFbToken = (
+      request.headers.get('X-Firebase-Id-Token') ||
+      request.headers.get('x-firebase-id-token') ||
+      ''
+    ).trim();
+    if (headerFbToken.startsWith('eyJ') && headerFbToken.split('.').length === 3) {
+      return { token: headerFbToken, source: 'firebase_header', oauthError };
+    }
     const reqAuth = request.headers.get('Authorization') || request.headers.get('authorization') || '';
     const rawBearer = reqAuth.startsWith('Bearer ') ? reqAuth.slice(7).trim() : '';
-    if (rawBearer.startsWith('eyJ')) {
-      return rawBearer;
+    if (rawBearer.startsWith('eyJ') && rawBearer.split('.').length === 3) {
+      return { token: rawBearer, source: 'firebase_header', oauthError };
     }
 
-    // Tier 3: Obtain Firebase Auth ID token via Identity Toolkit REST API (admin email/password or anonymous)
+    // Tier 3: Obtain Firebase Auth ID token via Identity Toolkit REST API (admin email/password)
     if (cfg.apiKey) {
       const { configuredEmail, configuredPassword } = parseAdminConfig(env);
       if (configuredEmail && configuredPassword) {
+        const idkitCacheKey = `idkit:${cfg.projectId}:${configuredEmail}`;
+        const cachedIdkit = globalThis.__EDGE_FB_TOKEN_CACHE__[idkitCacheKey];
+        if (!forceRefresh && cachedIdkit && cachedIdkit.token && Date.now() < cachedIdkit.expiresAt) {
+          return { token: cachedIdkit.token, source: 'idkit_email', uid: cachedIdkit.uid, oauthError };
+        }
         try {
           const signInRes = await fetch(
             `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`,
@@ -1095,60 +1100,24 @@ export async function onRequest(context) {
           if (signInRes.ok) {
             const signInData = await signInRes.json();
             if (signInData?.idToken) {
-              globalThis.__EDGE_FB_TOKEN_CACHE__[cacheKey] = {
+              globalThis.__EDGE_FB_TOKEN_CACHE__[idkitCacheKey] = {
                 token: signInData.idToken,
+                uid: signInData.localId || '',
                 expiresAt: Date.now() + 50 * 60 * 1000,
               };
-              return signInData.idToken;
-            }
-          } else {
-            // Try creating the admin account in Firebase Auth if it doesn't exist yet
-            const signUpRes = await fetch(
-              `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(cfg.apiKey)}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: configuredEmail, password: configuredPassword, returnSecureToken: true }),
-              }
-            );
-            if (signUpRes.ok) {
-              const signUpData = await signUpRes.json();
-              if (signUpData?.idToken) {
-                globalThis.__EDGE_FB_TOKEN_CACHE__[cacheKey] = {
-                  token: signUpData.idToken,
-                  expiresAt: Date.now() + 50 * 60 * 1000,
-                };
-                return signUpData.idToken;
-              }
+              return { token: signInData.idToken, source: 'idkit_email', uid: signInData.localId || '', oauthError };
             }
           }
         } catch (_) {}
       }
-
-      // Anonymous Auth fallback (satisfies rules requiring request.auth != null)
-      try {
-        const anonRes = await fetch(
-          `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(cfg.apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ returnSecureToken: true }),
-          }
-        );
-        if (anonRes.ok) {
-          const anonData = await anonRes.json();
-          if (anonData?.idToken) {
-            globalThis.__EDGE_FB_TOKEN_CACHE__[cacheKey] = {
-              token: anonData.idToken,
-              expiresAt: Date.now() + 50 * 60 * 1000,
-            };
-            return anonData.idToken;
-          }
-        }
-      } catch (_) {}
     }
 
-    return null;
+    return { token: null, source: 'none', oauthError };
+  };
+
+  const getEdgeAuthToken = async (cfg, forceRefresh = false) => {
+    const res = await getEdgeAuthResult(cfg, forceRefresh);
+    return res.token;
   };
 
   const toEdgeRestValue = (val) => {
@@ -1197,26 +1166,31 @@ export async function onRequest(context) {
   const edgeReadDoc = async (collectionName, docId) => {
     const cfg = getEdgeFirestoreConfig();
     if (!cfg.configured) return { exists: false, data: null };
-    const buildReadUrl = (dbId) => {
+    const buildReadUrl = (dbId, includeApiKey) => {
       const u = new URL(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(dbId)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`);
-      if (cfg.apiKey) u.searchParams.set('key', cfg.apiKey);
+      if (includeApiKey && cfg.apiKey) u.searchParams.set('key', cfg.apiKey);
       return u.toString();
     };
     const headers = { Accept: 'application/json' };
+    let usingServiceAccount = false;
     if (cfg.hasServiceAccount) {
-      const saTok = await getEdgeAuthToken(cfg, false);
-      if (saTok) headers['Authorization'] = `Bearer ${saTok}`;
+      const saAuth = await getEdgeAuthResult(cfg, false);
+      if (saAuth.token && saAuth.source === 'service_account') {
+        headers['Authorization'] = `Bearer ${saAuth.token}`;
+        usingServiceAccount = true;
+      }
     }
-    let res = await fetch(buildReadUrl(cfg.databaseId), { headers });
+    let res = await fetch(buildReadUrl(cfg.databaseId, !usingServiceAccount), { headers });
     if (res.status === 404 && cfg.databaseId !== '(default)') {
-      const defRes = await fetch(buildReadUrl('(default)'), { headers });
+      const defRes = await fetch(buildReadUrl('(default)', !usingServiceAccount), { headers });
       if (defRes.ok) res = defRes;
     }
     if ((res.status === 401 || res.status === 403) && !headers['Authorization']) {
-      const tok = await getEdgeAuthToken(cfg, false);
-      if (tok) {
-        res = await fetch(buildReadUrl(cfg.databaseId), {
-          headers: { ...headers, Authorization: `Bearer ${tok}` },
+      const authRes = await getEdgeAuthResult(cfg, false);
+      if (authRes.token) {
+        const useKey = authRes.source !== 'service_account';
+        res = await fetch(buildReadUrl(cfg.databaseId, useKey), {
+          headers: { ...headers, Authorization: `Bearer ${authRes.token}` },
         });
       }
     }
@@ -1504,9 +1478,9 @@ export async function onRequest(context) {
     for (const [k, v] of Object.entries(payload)) {
       if (v !== undefined) fields[k] = toEdgeRestValue(v);
     }
-    const buildWriteUrl = (dbId) => {
+    const buildWriteUrl = (dbId, includeApiKey) => {
       const docUrl = new URL(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(dbId)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`);
-      if (cfg.apiKey && !cfg.hasServiceAccount) docUrl.searchParams.set('key', cfg.apiKey);
+      if (includeApiKey && cfg.apiKey) docUrl.searchParams.set('key', cfg.apiKey);
       if (merge) {
         for (const k of Object.keys(payload)) {
           if (payload[k] !== undefined) docUrl.searchParams.append('updateMask.fieldPaths', k);
@@ -1516,30 +1490,56 @@ export async function onRequest(context) {
     };
 
     const bodyStr = JSON.stringify({ fields });
-    const headers = { 'Content-Type': 'application/json' };
-    const authToken = await getEdgeAuthToken(cfg, false);
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`;
-    }
-
-    let targetDbId = cfg.databaseId;
-    let res = await fetch(buildWriteUrl(targetDbId), {
-      method: 'PATCH',
-      headers,
-      body: bodyStr,
-    });
-
-    if ((res.status === 404 || res.status === 400) && targetDbId !== '(default)') {
-      targetDbId = '(default)';
-      res = await fetch(buildWriteUrl(targetDbId), {
+    const executeWrite = async (authRes) => {
+      const writeHeaders = { 'Content-Type': 'application/json' };
+      if (authRes.token) {
+        writeHeaders['Authorization'] = `Bearer ${authRes.token}`;
+      }
+      const includeApiKey = authRes.source !== 'service_account';
+      let targetDbId = cfg.databaseId;
+      let res = await fetch(buildWriteUrl(targetDbId, includeApiKey), {
         method: 'PATCH',
-        headers,
+        headers: writeHeaders,
         body: bodyStr,
       });
+      if ((res.status === 404 || res.status === 400) && targetDbId !== '(default)') {
+        targetDbId = '(default)';
+        res = await fetch(buildWriteUrl(targetDbId, includeApiKey), {
+          method: 'PATCH',
+          headers: writeHeaders,
+          body: bodyStr,
+        });
+      }
+      return res;
+    };
+
+    let authRes = await getEdgeAuthResult(cfg, false);
+    let res = await executeWrite(authRes);
+
+    // Retry once with a freshly minted token if the cached token expired (401)
+    if (res.status === 401) {
+      authRes = await getEdgeAuthResult(cfg, true);
+      if (authRes.token) {
+        res = await executeWrite(authRes);
+      }
     }
 
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
+      if (res.status === 403) {
+        const hint = buildFirestore403Hint({
+          targetProjectId: cfg.projectId,
+          saStatus: cfg.saStatus,
+          saSourceEnvKey: cfg.saSourceEnvKey,
+          saParseError: cfg.saParseError,
+          saProjectId: cfg.saProjectId,
+          saClientEmail: cfg.clientEmail,
+          authSource: authRes.source,
+          oauthError: authRes.oauthError,
+          idkitUid: authRes.uid,
+        });
+        throw new Error(`Edge Firestore write failed (403) on project "${cfg.projectId}". ${hint}`);
+      }
       throw new Error(`Edge Firestore write failed (${res.status}) on project "${cfg.projectId}": ${txt.slice(0, 220)}`);
     }
     return true;
@@ -1548,12 +1548,12 @@ export async function onRequest(context) {
   const edgeDeleteDoc = async (collectionName, docId) => {
     const cfg = getEdgeFirestoreConfig();
     if (!cfg.configured) return false;
+    const authRes = await getEdgeAuthResult(cfg, false);
     const docUrl = new URL(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(cfg.databaseId)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`);
-    if (cfg.apiKey) docUrl.searchParams.set('key', cfg.apiKey);
-    const headers = {};
-    const authToken = await getEdgeAuthToken(cfg, false);
-    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-    const res = await fetch(docUrl.toString(), { method: 'DELETE', headers }).catch(() => null);
+    if (cfg.apiKey && authRes.source !== 'service_account') docUrl.searchParams.set('key', cfg.apiKey);
+    const delHeaders = {};
+    if (authRes.token) delHeaders['Authorization'] = `Bearer ${authRes.token}`;
+    const res = await fetch(docUrl.toString(), { method: 'DELETE', headers: delHeaders }).catch(() => null);
     if (!res || (!res.ok && res.status !== 404)) {
       await edgeWriteDoc(collectionName, docId, { items: [], count: 0, deleted: true }, false).catch(() => {});
     }

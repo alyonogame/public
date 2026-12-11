@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef } from 'react';
 import { useSearchParams, useLocation, useNavigate, useNavigationType, useParams, Link } from 'react-router-dom';
-import { ChevronRight, FolderOpen } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useData } from '../contexts/DataContextPublic';
 import Meta from '../components/Meta';
 import {
@@ -585,12 +585,12 @@ export default function Home() {
             </span>
           </nav>
 
-          <div className="rounded-xl sm:rounded-2xl bg-white dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800 px-3.5 sm:px-5 py-3.5 sm:py-4">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 px-4 sm:px-5 py-3.5 sm:py-4">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap">
               <h1 className="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">
                 {categoryHeading}
               </h1>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 tabular-nums shrink-0">
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
                 {tabFilteredApps.length} {tabFilteredApps.length === 1 ? 'App' : 'Apps'}
               </span>
             </div>
@@ -607,7 +607,7 @@ export default function Home() {
       {isCategoriesView && (
         <header className="mb-3 sm:mb-4 pt-1">
           <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
-            <Link to="/" className="hover:text-blue-600 dark:hover:text-blue-400 no-underline transition-colors">
+            <Link to="/" className="hover:text-zinc-900 dark:hover:text-zinc-100 no-underline transition-colors">
               Home
             </Link>
             <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" aria-hidden="true" />
@@ -615,11 +615,11 @@ export default function Home() {
               Categories
             </span>
           </nav>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
             <h1 className="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">
               Categories
             </h1>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 tabular-nums">
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
               {publicCategories.length} {publicCategories.length === 1 ? 'Category' : 'Categories'}
             </span>
           </div>
@@ -659,9 +659,9 @@ export default function Home() {
             <TopChartItem key={app.id || app.slug || index} rank={index + 1} app={app} />
           ))}
           {mockApps.length === 0 && (
-            <div className="p-8 text-center bg-zinc-50 dark:bg-zinc-900 rounded-2xl mx-4 mt-8 border border-zinc-200 dark:border-zinc-800">
-              <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-2">No apps available</h3>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            <div className="py-10 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-4 border border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">No apps available</h3>
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                 The database might be temporarily unavailable. Please check back later.
               </p>
             </div>
@@ -671,13 +671,13 @@ export default function Home() {
 
       {!deferredSearchTerm && isHomeTab && (
         <div className="px-0 sm:px-1">
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />
             ))}
             {tabFilteredApps.length === 0 && (
-              <div className="p-8 text-center bg-zinc-50 dark:bg-zinc-900/60 rounded-2xl mx-1 mt-4 border border-zinc-200/80 dark:border-zinc-800">
-                <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1.5">No apps available</h3>
+              <div className="py-10 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">No apps available</h3>
                 <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                   The application catalog is currently being updated. Please check back shortly.
                 </p>
@@ -697,20 +697,20 @@ export default function Home() {
       )}
 
       {isSpecificCategoryView && (
-        <div className="animate-fade-in space-y-2 px-0 sm:px-1">
+        <div className="animate-fade-in space-y-1.5 px-0 sm:px-1">
           {tabFilteredApps.length > 0 ? (
             tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />
             ))
           ) : (
-            <div className="text-center py-12 px-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800">
-              <p className="text-base font-semibold text-zinc-700 dark:text-zinc-200 mb-3">
+            <div className="text-center py-12 px-4 rounded-xl bg-zinc-50/70 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800">
+              <p className="text-sm sm:text-base font-semibold text-zinc-800 dark:text-zinc-200 mb-3">
                 No apps found in {deferredActiveTab}
               </p>
               <button
                 type="button"
                 onClick={() => handleTabSelect('All Apps')}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors cursor-pointer"
               >
                 Browse All Apps
               </button>
@@ -810,21 +810,16 @@ export default function Home() {
           aria-labelledby="home-categories-heading"
           className="mt-7 sm:mt-10 pt-6 sm:pt-8 border-t border-zinc-200/80 dark:border-zinc-800/80"
         >
-          <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <FolderOpen className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <h2
-                id="home-categories-heading"
-                className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight truncate m-0"
-              >
-                Browse by Category
-              </h2>
-            </div>
+          <div className="flex items-baseline justify-between gap-3 mb-3.5 sm:mb-4">
+            <h2
+              id="home-categories-heading"
+              className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight truncate m-0"
+            >
+              Browse by Category
+            </h2>
             <Link
               to="/categories"
-              className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline no-underline shrink-0"
+              className="inline-flex items-center gap-0.5 text-xs sm:text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 no-underline shrink-0 transition-colors"
             >
               <span>All Categories</span>
               <ChevronRight className="w-4 h-4" />

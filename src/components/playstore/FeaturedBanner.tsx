@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/utilsPublic';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../seo/utils';
@@ -118,7 +118,7 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
       onTouchCancel={handleTouchEnd}
       onClickCapture={handleClickCapture}
     >
-      <div className="w-full overflow-hidden rounded-2xl ml:rounded-[20px] sm:rounded-[24px] shadow-sm border border-black/[0.08] dark:border-white/[0.1] bg-zinc-900 relative h-[152px] xxs:h-[162px] xs:h-[176px] ml:h-[192px] sm:h-[224px] md:h-[252px] lg:h-[272px] touch-pan-y">
+      <div className="w-full overflow-hidden rounded-xl sm:rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-900 relative h-[152px] xxs:h-[162px] xs:h-[176px] ml:h-[192px] sm:h-[224px] md:h-[252px] lg:h-[272px] touch-pan-y">
         <div 
           className={cn(
             "flex h-full w-full",
@@ -164,19 +164,18 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
                   />
                 )}
                 
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                 
-                <div className="absolute inset-x-0 bottom-0 p-3.5 pb-6 ml:p-4 ml:pb-7 sm:p-5 sm:pb-8 flex flex-col justify-end">
-                  <div className="flex items-center gap-1.5 mb-1.5 bg-black/45 px-2.5 py-0.5 rounded-full border border-white/15 w-fit">
-                    <Sparkles className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-                    <span className="text-white text-[10px] font-bold uppercase tracking-wider">Featured</span>
-                  </div>
+                <div className="absolute inset-x-0 bottom-0 p-4 pb-6 sm:p-5 sm:pb-8 flex flex-col justify-end">
+                  <span className="text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-white/75 mb-1 block text-left">
+                    Featured
+                  </span>
                   <div>
-                    <h3 className="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-black tracking-tight leading-snug mb-0.5 text-left line-clamp-1">
+                    <h3 className="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-snug mb-0.5 text-left line-clamp-1">
                       {item.title}
                     </h3>
                     {item.subtitle && (
-                      <p className="text-white/85 text-[11px] xs:text-xs sm:text-sm font-medium leading-tight line-clamp-1 text-left">
+                      <p className="text-white/80 text-[11px] xs:text-xs sm:text-sm font-normal leading-tight line-clamp-1 text-left">
                         {item.subtitle}
                       </p>
                     )}

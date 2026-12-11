@@ -61,34 +61,34 @@ export default function AppHeader({ app }: AppHeaderProps) {
       </div>
       
       <div className="flex flex-col justify-center flex-1 min-w-0">
-        <h1 className="text-[19px] xxs:text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-4xl font-black sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-tight mb-0.5 xs:mb-1 break-words">
+        <h1 className="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
           {app.name}
         </h1>
-        <div className="text-[13px] xs:text-sm ml:text-[15px] sm:text-base font-semibold text-blue-600 dark:text-blue-400 mb-1 truncate">
+        <div className="text-[13px] xs:text-sm sm:text-[15px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 truncate">
           {app.developer || "Developer"}
         </div>
-        <div className="text-[11px] ml:text-xs sm:text-[13px] text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2 xs:gap-x-2.5 gap-y-1 mt-0.5 font-medium">
+        <div className="text-[11.5px] sm:text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
           {app.is_hot && app.is_new ? (
-            <span className="inline-flex items-center rounded overflow-hidden shadow-xs font-black uppercase tracking-wider text-[9px] xs:text-[10px]">
-              <span className="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span>
-              <span className="bg-[#008738] text-white px-1.5 py-0.5">NEW</span>
+            <span className="inline-flex items-center rounded-[5px] overflow-hidden font-bold uppercase tracking-wider text-[9px] xs:text-[10px]">
+              <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
+              <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
             </span>
           ) : app.is_hot ? (
-            <span className="bg-[#d32f2f] text-white px-1.5 py-0.5 rounded uppercase font-black tracking-wider text-[9px] xs:text-[10px] shadow-xs">
+            <span className="bg-red-600 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
               HOT
             </span>
           ) : app.is_new ? (
-            <span className="bg-[#008738] text-white px-1.5 py-0.5 rounded uppercase font-black tracking-wider text-[9px] xs:text-[10px] shadow-xs">
+            <span className="bg-emerald-700 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
               NEW
             </span>
           ) : null}
           {app.safety_status === 'Verified' ? (
-            <span className="flex items-center text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-emerald-500" /> Verified
+            <span className="flex items-center text-emerald-700 dark:text-emerald-400 gap-1 font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Verified
             </span>
           ) : (
-            <span className="flex items-center text-orange-500 gap-1 font-semibold">
-              <ShieldAlert className="w-3.5 h-3.5 xs:w-4 xs:h-4 text-orange-500" /> {app.safety_status}
+            <span className="flex items-center text-amber-600 dark:text-amber-400 gap-1 font-medium">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" /> {app.safety_status}
             </span>
           )}
         </div>

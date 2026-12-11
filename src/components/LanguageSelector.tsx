@@ -56,18 +56,18 @@ export default function LanguageSelector() {
         aria-haspopup="listbox"
         aria-label={`Select language, current language ${currentLang.name}`}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-xl bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200/70 dark:hover:bg-zinc-700/80 border border-black/5 dark:border-white/10 text-zinc-800 dark:text-zinc-200 transition-colors w-full cursor-pointer"
+        className="flex items-center gap-2 px-2.5 h-10 sm:h-9 rounded-lg bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 transition-colors w-full cursor-pointer"
       >
-        <Globe className="w-4 h-4 text-blue-500 shrink-0" aria-hidden="true" />
-        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 flex-1 text-left truncate">{currentLang.name}</span>
-        <ChevronDown className={`w-4 h-4 text-zinc-500 dark:text-zinc-400 transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <Globe className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
+        <span className="text-[13px] font-medium text-zinc-700 dark:text-zinc-200 flex-1 text-left truncate">{currentLang.name}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {isOpen && (
         <div
           role="listbox"
           aria-label="Available languages"
-          className="absolute top-full left-0 mt-2 w-full min-w-[120px] bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden z-[9999] animate-in fade-in slide-in-from-top-2"
+          className="absolute top-full left-0 mt-1.5 w-full min-w-[132px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-lg overflow-hidden py-1 z-[9999]"
         >
           {languages.map(lang => {
             const selected = activeLangCode.startsWith(lang.code);
@@ -78,10 +78,10 @@ export default function LanguageSelector() {
                 role="option"
                 aria-selected={selected}
                 onClick={() => changeLanguage(lang.code)}
-                className={`block w-full text-left px-4 min-h-[44px] py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                className={`block w-full text-left px-3.5 min-h-[40px] py-2 text-[13px] transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' 
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'
+                    ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-white font-semibold' 
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 font-medium'
                 }`}
               >
                 {lang.name}

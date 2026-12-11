@@ -138,17 +138,17 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
   };
 
   return (
-    <div className="p-3.5 xs:p-4 sm:p-6 bg-white dark:bg-zinc-900 border border-black/5 dark:border-white/10 rounded-xl xs:rounded-2xl shadow-sm">
-      <div className="flex items-center justify-between gap-2 mb-3 xs:mb-4">
-        <h3 className="text-sm xs:text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+    <div className="p-4 sm:p-5 bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 rounded-xl">
+      <div className="flex items-center justify-between gap-2 mb-3.5">
+        <h3 className="text-sm sm:text-[15px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
           Write a review
         </h3>
-        <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">
+        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
           {RATING_LABELS[activeStarValue] || '5 — Excellent'}
         </span>
       </div>
 
-      <form onSubmit={handleReviewSubmit} className="space-y-3.5 xs:space-y-4">
+      <form onSubmit={handleReviewSubmit} className="space-y-3.5">
         {/* Invisible CSS Honeypot - Bots auto-fill, humans never see */}
         <div style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', left: '-9999px', height: 0, width: 0, overflow: 'hidden' }} aria-hidden="true">
           <label htmlFor="website_url_confirm">Leave this empty</label>
@@ -164,7 +164,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Your rating</span>
+          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Your rating</span>
           <div className="flex items-center gap-0.5" role="group" aria-label="Star rating selector">
             {[1, 2, 3, 4, 5].map((s) => (
               <button
@@ -175,11 +175,11 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
                 onMouseEnter={() => setHoveredRating(s)}
                 onMouseLeave={() => setHoveredRating(null)}
                 onClick={() => setRating(s)}
-                className="w-11 h-11 inline-flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer hover:bg-amber-500/10 active:scale-95 transition-all"
+                className="w-11 h-11 inline-flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer hover:bg-amber-500/10 transition-colors"
               >
                 <Star 
                   aria-hidden="true"
-                  className={`w-5 h-5 xs:w-[22px] xs:h-[22px] transition-colors duration-150 ${
+                  className={`w-5 h-5 transition-colors duration-150 ${
                     s <= activeStarValue
                       ? 'fill-amber-400 text-amber-400' 
                       : 'text-zinc-300 dark:text-zinc-700'
@@ -192,7 +192,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-1">
-            <label htmlFor="reviewer-name" className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+            <label htmlFor="reviewer-name" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
               Your name
             </label>
             <input
@@ -204,16 +204,16 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
               placeholder="Display name"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full text-base sm:text-sm font-medium px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 transition-all min-h-[44px]"
+              className="w-full text-base sm:text-sm font-normal px-3 py-2 bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 rounded-lg outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/20 focus:border-zinc-400 dark:focus:border-zinc-600 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 transition-colors min-h-[44px]"
             />
           </div>
           
           <div className="sm:col-span-2">
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="comment" className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <label htmlFor="comment" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                 Review comment
               </label>
-              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
+              <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
                 {comment.length}/1000
               </span>
             </div>
@@ -226,7 +226,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               rows={2}
-              className="w-full bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700/80 rounded-xl p-3 text-base sm:text-sm font-medium text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none min-h-[44px]"
+              className="w-full bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 text-base sm:text-sm font-normal text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-zinc-100/20 focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors resize-none min-h-[44px]"
             />
           </div>
         </div>
@@ -234,7 +234,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <div className="flex-1">
             {errorText && (
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorText}</span>
               </div>
@@ -242,10 +242,10 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
 
             {success && (
               <div 
-                className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 animate-fade-in transition-all"
+                className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 animate-fade-in"
                 role="status"
               >
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Review published! Visible in community reviews below.</span>
               </div>
             )}
@@ -254,7 +254,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
           <button
             type="submit"
             disabled={submitting}
-            className="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-bold text-sm rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98] shrink-0 w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
           >
             {submitting ? (
               <Loader2 className="w-4 h-4 animate-spin" />

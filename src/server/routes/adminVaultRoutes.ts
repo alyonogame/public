@@ -10,6 +10,7 @@ import { generateAllSitemaps } from '../../lib/sitemapGenerator';
 import { cleanSettingsMetaTitles, isPublicReadyApp, isPublicReadyNews } from '../../lib/seoUtils';
 import { getAllSiteIconUrls } from '../../seo/utils';
 import { clearIconCache } from './seoRoutes';
+import { parseServiceAccountFromEnv } from '../../lib/serviceAccountParser';
 
 export const adminVaultRouter = Router();
 
@@ -64,40 +65,8 @@ interface MasterFirebaseServerConfig {
   serviceAccount: { client_email: string; private_key: string; project_id?: string } | null;
 }
 
-function parseServiceAccountJson(raw: string | undefined): { client_email: string; private_key: string; project_id?: string } | null {
-  if (!raw || typeof raw !== 'string') return null;
-  let cleaned = raw.trim();
-  if (!cleaned) return null;
-  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
-    cleaned = cleaned.slice(1, -1).trim();
-  }
-  const tryParse = (str: string) => {
-    try {
-      const parsed = JSON.parse(str);
-      if (parsed && typeof parsed.client_email === 'string' && typeof parsed.private_key === 'string') {
-        return {
-          client_email: parsed.client_email.trim(),
-          private_key: parsed.private_key.replace(/\\n/g, '\n'),
-          project_id: typeof parsed.project_id === 'string' ? parsed.project_id.trim() : undefined,
-        };
-      }
-    } catch (_) {}
-    return null;
-  };
-  const direct = tryParse(cleaned);
-  if (direct) return direct;
-  try {
-    const decoded = Buffer.from(cleaned, 'base64').toString('utf8');
-    return tryParse(decoded);
-  } catch (_) {
-    return null;
-  }
-}
-
 function getMasterFirebaseServerConfig(): MasterFirebaseServerConfig {
-  const serviceAccount = parseServiceAccountJson(
-    process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY
-  );
+  const { serviceAccount } = parseServiceAccountFromEnv(process.env);
   // Strictly read Database A (Master Catalog) credentials only—never fall back to Community Firebase.
   const projectId = (
     process.env.VITE_FIREBASE_PROJECT_ID ||
@@ -119,7 +88,7 @@ function getMasterFirebaseServerConfig(): MasterFirebaseServerConfig {
   return { projectId, apiKey, databaseId, serviceAccount };
 }
 
-let serverAuthTokenCache: { token: string; expiresAt: number; cacheKey: string } | null = null;
+const serverAuthTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
 function base64UrlEncode(input: string | Buffer): string {
   return Buffer.from(input)
@@ -130,13 +99,13 @@ function base64UrlEncode(input: string | Buffer): string {
 }
 
 async function getServerFirestoreAuthToken(cfg: MasterFirebaseServerConfig): Promise<string | null> {
-  const cacheKey = `${cfg.projectId}:${cfg.serviceAccount?.client_email || 'idkit'}`;
-  if (serverAuthTokenCache && serverAuthTokenCache.cacheKey === cacheKey && Date.now() < serverAuthTokenCache.expiresAt) {
-    return serverAuthTokenCache.token;
-  }
-
   // Tier 1: Server-side Service Account OAuth2 JWT (authoritative IAM access, bypasses client rules natively)
   if (cfg.serviceAccount) {
+    const saKey = `sa:${cfg.projectId}:${cfg.serviceAccount.client_email}`;
+    const cachedSa = serverAuthTokenCache.get(saKey);
+    if (cachedSa && Date.now() < cachedSa.expiresAt) {
+      return cachedSa.token;
+    }
     try {
       const nowSec = Math.floor(Date.now() / 1000);
       const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -168,11 +137,10 @@ async function getServerFirestoreAuthToken(cfg: MasterFirebaseServerConfig): Pro
         if (tokenRes.ok) {
           const tokenJson: any = await tokenRes.json();
           if (tokenJson?.access_token) {
-            serverAuthTokenCache = {
+            serverAuthTokenCache.set(saKey, {
               token: tokenJson.access_token,
               expiresAt: Date.now() + 50 * 60 * 1000,
-              cacheKey,
-            };
+            });
             return tokenJson.access_token;
           }
         }
@@ -188,6 +156,11 @@ async function getServerFirestoreAuthToken(cfg: MasterFirebaseServerConfig): Pro
   const adminPassword = (process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD || '').trim();
 
   if (adminEmail && adminPassword) {
+    const idkitKey = `idkit:${cfg.projectId}:${adminEmail.toLowerCase()}`;
+    const cachedIdkit = serverAuthTokenCache.get(idkitKey);
+    if (cachedIdkit && Date.now() < cachedIdkit.expiresAt) {
+      return cachedIdkit.token;
+    }
     try {
       const signInRes = await fetch(
         `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`,
@@ -200,7 +173,7 @@ async function getServerFirestoreAuthToken(cfg: MasterFirebaseServerConfig): Pro
       if (signInRes.ok) {
         const data: any = await signInRes.json();
         if (data?.idToken) {
-          serverAuthTokenCache = { token: data.idToken, expiresAt: Date.now() + 50 * 60 * 1000, cacheKey };
+          serverAuthTokenCache.set(idkitKey, { token: data.idToken, expiresAt: Date.now() + 50 * 60 * 1000 });
           return data.idToken;
         }
       }

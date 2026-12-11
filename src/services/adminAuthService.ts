@@ -538,7 +538,20 @@ export async function adminFetch(
   url: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  let token = loadSession()?.idToken || null;
+  const currentSession = loadSession();
+  let token = currentSession?.idToken || null;
+  let firebaseIdToken = currentSession?.firebaseIdToken || null;
+  if (!firebaseIdToken && typeof window !== "undefined") {
+    try {
+      const { getAuth } = await import("firebase/auth");
+      const fbAuth = getAuth();
+      if (fbAuth?.currentUser) {
+        firebaseIdToken = await fbAuth.currentUser.getIdToken(false).catch(() => null);
+      }
+    } catch {
+      // ignore if firebase/auth is not initialized
+    }
+  }
   const rawExistingAuth =
     (options.headers as any)?.Authorization || (options.headers as any)?.authorization;
   const existingAuth =
@@ -564,6 +577,9 @@ export async function adminFetch(
     finalHeaders.Authorization = `Bearer ${token}`;
   } else if (existingAuth) {
     finalHeaders.Authorization = existingAuth;
+  }
+  if (firebaseIdToken && firebaseIdToken.startsWith("eyJ") && !finalHeaders["X-Firebase-Id-Token"]) {
+    finalHeaders["X-Firebase-Id-Token"] = firebaseIdToken;
   }
 
   const fetchWithSignal = async (

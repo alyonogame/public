@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Star, ShieldCheck, MessageSquare } from 'lucide-react';
+import React from 'react';
+import { Star, ShieldCheck } from 'lucide-react';
 import { useLiveAppStats } from '../../hooks/useReviews';
 
 interface ReviewScoreSummaryProps {
@@ -53,35 +53,34 @@ export function ReviewScoreSummary({
 
   return (
     <div className="w-full">
-      <h2 className="text-lg xs:text-xl font-bold mb-3 xs:mb-4 text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5 xs:gap-2">
-        <MessageSquare className="w-4 h-4 xs:w-5 xs:h-5 text-blue-500" />
-        <span>Ratings and reviews</span>
+      <h2 className="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
+        Ratings and reviews
       </h2>
-      <div className="flex items-center gap-2.5 xs:gap-4 sm:gap-6 p-3 xs:p-4 sm:p-6 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl xs:rounded-2xl border border-black/5 dark:border-white/10">
-        <div className="text-center shrink-0">
-          <div className="text-3xl xs:text-4xl sm:text-5xl font-black text-zinc-900 dark:text-white tracking-tighter leading-none mb-1">
+      <div className="flex items-center gap-4 sm:gap-6 p-4 sm:p-5 bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <div className="text-center shrink-0 min-w-[76px]">
+          <div className="text-3xl xs:text-4xl sm:text-5xl font-bold tabular-nums text-zinc-900 dark:text-white tracking-tight leading-none mb-1.5">
             {averageValue}
           </div>
-          <div className="flex justify-center gap-0.5 mb-1 text-amber-500">
+          <div className="flex justify-center gap-0.5 mb-1.5 text-amber-400">
             {[1, 2, 3, 4, 5].map((s) => (
               <Star 
                 key={`score-star-${s}`} 
-                className={`w-2.5 h-2.5 xs:w-3.5 xs:h-3.5 ${s <= Math.round(Number(ratingVal)) ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}`} 
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${s <= Math.round(Number(ratingVal)) ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}`} 
               />
             ))}
           </div>
-          <div className="text-[10px] xs:text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
             {typeof totalCount === 'number' ? totalCount.toLocaleString() : totalCount} ratings
           </div>
         </div>
         {/* Distribution bars */}
         <div className="flex-1 space-y-1.5 text-xs min-w-0">
           {[5, 4, 3, 2, 1].map((star, idx) => (
-            <div key={`dist-bar-${star}-${idx}`} className="flex items-center gap-2">
-              <span className="w-2.5 font-bold text-zinc-500 text-right">{star}</span>
-              <div className="flex-1 h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+            <div key={`dist-bar-${star}-${idx}`} className="flex items-center gap-2.5">
+              <span className="w-2.5 font-medium text-zinc-500 dark:text-zinc-400 text-right tabular-nums">{star}</span>
+              <div className="flex-1 h-2 bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-blue-500 rounded-full transition-all duration-500" 
+                  className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full transition-all duration-500" 
                   style={{ width: getPercentage(star) }}
                 />
               </div>
@@ -89,13 +88,13 @@ export function ReviewScoreSummary({
           ))}
         </div>
       </div>
-      {/* Moderation & Transparency Badge */}
-      <div className="mt-4 p-3 bg-green-500/5 border border-green-500/10 rounded-xl flex items-start gap-2.5">
-        <ShieldCheck className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-        <span className="text-xs font-semibold text-green-700 dark:text-green-400 leading-relaxed">
+      {/* Moderation & Transparency Note */}
+      <p className="mt-3 flex items-start gap-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+        <span>
           Ratings and reviews are contributed by players and moderated for safety and constructive gameplay feedback.
         </span>
-      </div>
+      </p>
     </div>
   );
 }

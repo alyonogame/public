@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { useTranslation } from '../../i18n';
-import { Menu, ShieldCheck, Info, Send, MoreHorizontal, Search, Video, Users, Trash2, HelpCircle, Sparkles } from 'lucide-react';
+import { Menu, ShieldCheck, Info, Send, ChevronDown, Search, Video, Users, Trash2, HelpCircle, Clock } from 'lucide-react';
 import { useData } from '../../contexts/DataContextPublic';
 import { resolveSiteLogoUrl, getSizedLogoUrl } from '../../seo/utils';
 import LanguageSelector from '../LanguageSelector';
@@ -98,27 +98,27 @@ export function PublicHeader() {
         suppressHydrationWarning={true}
         className={`sticky top-0 z-50 h-14 sm:h-16 flex items-center transition-shadow duration-200 ${
           scrolled 
-            ? 'bg-white dark:bg-[#090d16] sm:bg-white/95 sm:dark:bg-[#090d16]/95 border-b border-black/10 dark:border-white/10 shadow-sm' 
-            : 'bg-white dark:bg-[#090d16] sm:bg-white/90 sm:dark:bg-[#090d16]/90 border-b border-black/5 dark:border-white/10'
+            ? 'bg-white dark:bg-[#090d16] sm:bg-white/95 sm:dark:bg-[#090d16]/95 border-b border-zinc-200/90 dark:border-zinc-800/90 shadow-xs' 
+            : 'bg-white dark:bg-[#090d16] sm:bg-white/95 sm:dark:bg-[#090d16]/95 border-b border-zinc-200/70 dark:border-zinc-800/70'
         }`}
       >
-        <div className="w-full max-w-7xl px-2.5 xs:px-3 ml:px-4 sm:px-6 lg:px-8 mx-auto relative flex justify-between items-center gap-1.5 sm:gap-2">
+        <div className="w-full max-w-7xl px-3 xs:px-3.5 sm:px-6 lg:px-8 mx-auto relative flex justify-between items-center gap-3 sm:gap-6">
           <Link
             to="/"
             onClick={triggerHaptic}
             aria-label={`${settings.site_title || 'Home'} — Homepage`}
-            className="flex items-center gap-2 sm:gap-3 group min-w-0 min-h-[44px]"
+            className="flex items-center gap-2.5 group min-w-0 min-h-[44px] shrink-0"
           >
-            <div className="p-0 transition-transform group-hover:scale-[1.03] duration-300 shrink-0">
+            <div className="shrink-0">
               {activeLogoSrc && logoErrorStage < 2 ? (
                 <img 
                   src={activeLogoSrc} 
-                  width={40} 
-                  height={40} 
+                  width={36} 
+                  height={36} 
                   loading="eager" 
                   fetchPriority="high" 
                   decoding="async" 
-                  className="w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow-sm" 
+                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain" 
                   alt=""
                   aria-hidden="true"
                   onError={() => {
@@ -126,30 +126,30 @@ export function PublicHeader() {
                   }}
                 />
               ) : (
-                <div aria-hidden="true" className="w-9 h-9 sm:w-10 sm:h-10 bg-blue-500 rounded-xl flex items-center justify-center text-white font-semibold text-sm sm:text-base">
+                <div aria-hidden="true" className="w-8 h-8 sm:w-9 sm:h-9 bg-zinc-900 dark:bg-zinc-100 rounded-lg flex items-center justify-center text-white dark:text-zinc-900 font-bold text-sm tracking-tight">
                   {(settings.site_title || 'A').substring(0, 1).toUpperCase()}
                 </div>
               )}
             </div>
-            <div className="flex flex-col leading-none min-w-0">
-              <span className="text-[15px] xs:text-base sm:text-xl md:text-2xl font-bold tracking-tight text-zinc-900 dark:text-white truncate max-w-[130px] xxs:max-w-[155px] xs:max-w-[180px] sm:max-w-none">
+            {settings.site_title && (
+              <span className="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none whitespace-nowrap">
                 {settings.site_title}
               </span>
-            </div>
+            )}
           </Link>
           
-          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-4 lg:gap-8 text-sm font-medium">
-            <Link to="/" onClick={triggerHaptic} aria-current={pathname === '/' ? 'page' : undefined} className={`transition-all p-2 tracking-wide relative ${pathname === '/' ? 'text-blue-600' : 'text-zinc-600 hover:text-blue-500 dark:text-zinc-300'}`}>
+          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
+            <Link to="/" onClick={triggerHaptic} aria-current={pathname === '/' ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${pathname === '/' ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
               {t('Home')}
-              {pathname === '/' && <div className="absolute -bottom-1 left-2 right-2 h-[2px] bg-blue-600 rounded-t-full transition-all duration-300" aria-hidden="true" />}
+              {pathname === '/' && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
             </Link>
-            <Link to="/news" onClick={triggerHaptic} aria-current={pathname.startsWith('/news') ? 'page' : undefined} className={`transition-all p-2 tracking-wide relative ${pathname.startsWith('/news') ? 'text-blue-600' : 'text-zinc-600 hover:text-blue-500 dark:text-zinc-300'}`}>
+            <Link to="/news" onClick={triggerHaptic} aria-current={pathname.startsWith('/news') ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${pathname.startsWith('/news') ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
               {t('News')}
-              {pathname.startsWith('/news') && <div className="absolute -bottom-1 left-2 right-2 h-[2px] bg-blue-600 rounded-t-full transition-all duration-300" aria-hidden="true" />}
+              {pathname.startsWith('/news') && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
             </Link>
             <div
               ref={moreMenuRef}
-              className="relative group/more"
+              className="relative"
               onMouseEnter={() => setMoreOpen(true)}
               onMouseLeave={() => setMoreOpen(false)}
             >
@@ -158,21 +158,22 @@ export function PublicHeader() {
                 aria-expanded={moreOpen}
                 aria-haspopup="true"
                 aria-label="More navigation links"
-                className={`transition-all p-2 tracking-wide flex items-center gap-1 relative cursor-pointer ${['/new-apps', '/videos', '/faq', '/developers', '/contact', '/privacy', '/report-removal', '/terms', '/about', '/responsibility', '/notice', '/ethics', '/disclaimer'].includes(pathname) ? 'text-blue-600' : 'text-zinc-600 hover:text-blue-500 dark:text-zinc-300'}`}
+                className={`py-2 whitespace-nowrap shrink-0 transition-colors flex items-center gap-1 relative cursor-pointer ${['/new-apps', '/videos', '/faq', '/developers', '/contact', '/privacy', '/report-removal', '/terms', '/about', '/responsibility', '/notice', '/ethics', '/disclaimer'].includes(pathname) ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}
                 onClick={() => {
                   triggerHaptic();
                   setMoreOpen(prev => !prev);
                 }}
               >
-                More <MoreHorizontal className="w-4 h-4 ml-1" />
+                <span>More</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-150 ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               
               {moreOpen && (
                 <div 
-                  className="absolute top-full right-0 mt-1 w-52 bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 rounded-2xl shadow-lg overflow-hidden py-1.5 z-50 transition-all duration-200 animate-in fade-in slide-in-from-top-1"
+                  className="absolute top-full right-0 mt-1.5 w-52 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-lg overflow-hidden py-1 z-50"
                 >
                   {[
-                    { to: '/new-apps', label: 'New Releases', icon: Sparkles },
+                    { to: '/new-apps', label: 'New Releases', icon: Clock },
                     { to: '/videos', label: 'Videos', icon: Video },
                     { to: '/about', label: 'About Us', icon: Info },
                     { to: '/developers', label: 'Our Team', icon: Users },
@@ -186,48 +187,37 @@ export function PublicHeader() {
                     { to: '/ethics', label: 'Ethics', icon: ShieldCheck },
                     { to: '/disclaimer', label: 'Disclaimer', icon: ShieldCheck },
                   ].map((item: any, idx: number) => (
-                    item.to ? (
-                      <Link 
-                        key={`more-link-${item.to}-${idx}`}
-                        to={item.to} 
-                        onClick={() => { setMoreOpen(false); triggerHaptic(); }}
-                        className={`flex items-center gap-3 px-4 py-2 text-[13px] font-medium transition-colors ${pathname === item.to ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' : 'text-zinc-700 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/5'}`}
-                      >
-                        <item.icon className="w-4 h-4 opacity-70 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    ) : (
-                      <button 
-                        key={`more-btn-${item.label}-${idx}`}
-                        onClick={() => { setMoreOpen(false); triggerHaptic(); if (item.action) item.action(); }}
-                        className="w-full flex items-center gap-3 px-4 py-2 text-[13px] font-medium transition-colors text-zinc-700 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/5"
-                      >
-                        <item.icon className="w-4 h-4 opacity-70 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    )
+                    <Link 
+                      key={`more-link-${item.to}-${idx}`}
+                      to={item.to} 
+                      onClick={() => { setMoreOpen(false); triggerHaptic(); }}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium transition-colors ${pathname === item.to ? 'text-zinc-950 dark:text-white bg-zinc-100 dark:bg-zinc-800 font-semibold' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'}`}
+                    >
+                      <item.icon className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-3 ml-4 border-l border-zinc-200 dark:border-zinc-800 pl-4 h-6">
+            <div className="flex items-center gap-2 ml-2 border-l border-zinc-200 dark:border-zinc-800 pl-4">
               <button 
                 type="button"
                 onClick={handleOpenSearch}
-                className="flex items-center justify-between gap-2 bg-zinc-100/70 dark:bg-zinc-800/60 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-all text-left px-3.5 py-1.5 w-44 lg:w-56 rounded-full group outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer border border-black/5 dark:border-white/5"
+                className="flex items-center justify-between gap-2 h-9 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left px-3 w-44 lg:w-52 rounded-lg group outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 cursor-pointer border border-zinc-200 dark:border-zinc-800"
                 aria-label="Search Store"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <Search className="w-3.5 h-3.5 text-zinc-400 group-hover:text-blue-500 transition-colors shrink-0" />
-                  <span className="text-[13px] text-zinc-500 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors truncate">{t('Search')}</span>
+                  <Search className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200 transition-colors shrink-0" aria-hidden="true" />
+                  <span className="text-[13px] text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-800 dark:group-hover:text-zinc-200 transition-colors truncate">{t('Search')}</span>
                 </span>
-                <kbd className="hidden lg:inline-block text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 bg-white/80 dark:bg-zinc-900/80 px-1.5 py-0.5 rounded border border-black/5 dark:border-white/5 shrink-0">
+                <kbd className="hidden lg:inline-block text-[10px] font-medium text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-950 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 shrink-0">
                   ⌘K
                 </kbd>
               </button>
 
-              <div className="w-40">
+              <div className="w-36">
                 <LanguageSelector />
               </div>
 
@@ -236,21 +226,21 @@ export function PublicHeader() {
                   href={settings.helpline_telegram.startsWith('http') ? settings.helpline_telegram : `https://t.me/${settings.helpline_telegram.replace('@', '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center w-8 h-8 bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
+                  className="flex items-center justify-center w-9 h-9 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white transition-colors"
                   aria-label="Telegram"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               )}
               <SupportWidget />
             </div>
           </nav>
 
-          <div className="md:hidden flex items-center gap-1 xs:gap-1.5 shrink-0">
+          <div className="md:hidden flex items-center gap-1.5 shrink-0">
             <button 
               type="button"
               onClick={handleOpenSearch}
-              className="flex items-center justify-center w-11 h-11 bg-zinc-100 dark:bg-zinc-800 rounded-full active:scale-95 transition-all text-zinc-700 dark:text-zinc-200 cursor-pointer"
+              className="flex items-center justify-center w-11 h-11 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg active:bg-zinc-100 dark:active:bg-zinc-800 transition-colors text-zinc-700 dark:text-zinc-200 cursor-pointer"
               aria-label="Search"
             >
               <Search className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -261,7 +251,7 @@ export function PublicHeader() {
                 href={settings.helpline_telegram.startsWith('http') ? settings.helpline_telegram : `https://t.me/${settings.helpline_telegram.replace('@', '')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden xs:flex items-center justify-center w-11 h-11 bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-full active:scale-95 transition-transform"
+                className="hidden xs:flex items-center justify-center w-11 h-11 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-lg active:bg-zinc-100 dark:active:bg-zinc-800 transition-colors"
                 aria-label="Telegram"
               >
                 <Send className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -272,7 +262,7 @@ export function PublicHeader() {
               type="button"
               aria-expanded={menuOpen}
               aria-controls="mobile-navigation-modal"
-              className="flex items-center justify-center w-11 h-11 bg-zinc-900 dark:bg-white rounded-full active:scale-95 transition-transform cursor-pointer"
+              className="flex items-center justify-center w-11 h-11 bg-zinc-900 dark:bg-zinc-100 rounded-lg active:opacity-90 transition-opacity cursor-pointer"
               onClick={() => { triggerHaptic(); setMenuOpen(true); }}
               aria-label="Open menu"
             >

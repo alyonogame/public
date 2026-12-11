@@ -27,13 +27,13 @@
 }
 
 :root {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --bg-primary: #ffffff;
   --text-primary: #09090b;
-  --text-secondary: #71717a;
-  --card-bg: rgba(255, 255, 255, 0.85);
+  --text-secondary: #52525b;
+  --card-bg: rgba(255, 255, 255, 0.92);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --ticker-bg: rgba(255, 255, 255, 0.92);
+  --ticker-bg: rgba(255, 255, 255, 0.94);
   color-scheme: light;
 }
 
@@ -42,21 +42,21 @@
     --bg-primary: #090d16;
     --text-primary: #f8fafc;
     --text-secondary: #a1a1aa;
-    --card-bg: rgba(17, 23, 38, 0.85);
+    --card-bg: rgba(17, 23, 38, 0.9);
     --glass-border: rgba(255, 255, 255, 0.08);
-    --ticker-bg: rgba(9, 13, 22, 0.92);
+    --ticker-bg: rgba(9, 13, 22, 0.94);
     color-scheme: dark;
   }
 }
 
 .dark, [data-theme="dark"] {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --bg-primary: #090d16;
   --text-primary: #f8fafc;
   --text-secondary: #a1a1aa;
-  --card-bg: rgba(17, 23, 38, 0.85);
+  --card-bg: rgba(17, 23, 38, 0.9);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --ticker-bg: rgba(9, 13, 22, 0.92);
+  --ticker-bg: rgba(9, 13, 22, 0.94);
   color-scheme: dark;
 }
 
@@ -107,11 +107,10 @@ body {
 
 @media (hover: hover) {
   .glass-panel:hover {
-    transform: translateY(-2px) scale(1.005);
-    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.1);
   }
   .dark .glass-panel:hover {
-    box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -614,97 +613,41 @@ body {
 }
 
 .premium-action-btn {
-  background: linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%) !important;
-  background-size: 200% auto !important;
-  /* animation removed for perf */
+  background: #047857 !important;
   position: relative;
-  overflow: visible !important; /* Allow the soft outer glow to bleed beautifully */
-  border: none !important;
-  border-radius: 12px !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2) !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(4, 120, 87, 0.9) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
   cursor: pointer;
   z-index: 1;
-  transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.25s ease !important;
+  transition: background-color 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s ease !important;
 }
 
-/* Force bright, highly legible white text & icons under all circumstances */
 .premium-action-btn,
 .premium-action-btn *,
 .premium-action-btn span,
 .premium-action-btn svg {
   color: #ffffff !important;
-  fill: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.12) !important;
-}
-
-/* Inner Container to clip the shimmer effect while letting the outer glow bleed */
-.premium-action-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  pointer-events: none;
-  z-index: 2;
-  /* will-change removed for perf */
-  animation: hw-shimmer 4s infinite cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Highly performant ambient glow that pulses on the GPU without triggering layout/paint recalculations */
-.premium-action-btn-pulse::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: inherit;
-  background: linear-gradient(135deg, #10b981 0%, #0d9488 100%) !important;
-  filter: blur(10px);
-  pointer-events: none;
-  /* will-change removed for perf */
-  animation: hw-glow-pulse 3s infinite ease-in-out;
-}
-
-/* On smartphones/budget devices, disable continuous shimmer & blur-pulse GPU loops to keep scrolling smooth and save battery */
-@media (max-width: 768px), (prefers-reduced-motion: reduce) {
-  .premium-action-btn::before {
-    animation: none !important;
-    display: none !important;
-  }
-  .premium-action-btn-pulse::after {
-    animation: none !important;
-    filter: none !important;
-    background: transparent !important;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35) !important;
-  }
+  fill: none !important;
+  text-shadow: none !important;
 }
 
 .premium-action-btn:hover {
-  transform: translateY(-1.5px) scale(1.015) !important;
-  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35) !important;
+  background: #065f46 !important;
+  box-shadow: 0 2px 8px rgba(4, 120, 87, 0.22) !important;
 }
 
 .premium-action-btn:active {
-  transform: translateY(0.5px) scale(0.985) !important;
+  transform: scale(0.99) !important;
 }
 
 .arrow-icon {
-  transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
-  /* will-change removed for perf */
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .premium-action-btn:hover .arrow-icon {
-  transform: translate3d(3px, 0, 0) scale(1.1);
+  transform: translate3d(2px, 0, 0);
 }
 
 /* Highly performant gentle vibration for the App Icon */
@@ -1199,23 +1142,23 @@ a, button, input, select, textarea, summary {
   margin-top: 0.4rem;
 }
 
-/* Blockquotes, Callouts & Categorized Cards */
+/* Blockquotes & Editorial Callouts */
 .rich-html-boundary blockquote,
 .prose blockquote,
 .markdown-body blockquote {
-  border-left: 4px solid #3b82f6;
-  padding: 0.65rem 1rem;
+  border: 1px solid rgba(161, 161, 170, 0.28);
+  padding: 0.75rem 1rem;
   margin: 1rem 0;
-  background-color: rgba(59, 130, 246, 0.06);
-  border-radius: 0 0.75rem 0.75rem 0;
-  font-style: italic;
+  background-color: rgba(244, 244, 245, 0.6);
+  border-radius: 0.75rem;
+  font-style: normal;
 }
 
 .dark .rich-html-boundary blockquote,
 .dark .prose blockquote,
 .dark .markdown-body blockquote {
-  background-color: rgba(30, 58, 138, 0.22);
-  border-left-color: #60a5fa;
+  background-color: rgba(24, 24, 27, 0.65);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .rich-html-boundary section,

@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck } from 'lucide-react';
 import { AppConfig } from '../../types';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../seo/utils';
 import { preloadAppDetails } from '../../lib/preloadHelper';
@@ -17,8 +16,8 @@ export default React.memo(function NewAdditions({ apps }: NewAdditionsProps) {
 
   return (
     <aside data-nosnippet className="px-0 animate-fade-in">
-      <h2 className="text-base xs:text-lg sm:text-xl font-bold mb-2 xs:mb-3 mt-1.5 xs:mt-3 sm:mt-4 text-zinc-900 dark:text-zinc-100 flex items-center px-0">
-        New Additions <BadgeCheck className="w-4 h-4 xs:w-5 xs:h-5 text-blue-500 fill-blue-500/20 ml-1.5" />
+      <h2 className="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-2 xs:mb-3 mt-1.5 xs:mt-3 sm:mt-4 text-zinc-900 dark:text-zinc-100 px-0">
+        New Additions
       </h2>
       <div className="flex overflow-x-auto gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 md:gap-5 px-2.5 xs:px-3 ml:px-4 sm:px-1 pt-2 pb-2 mb-1.5 scrollbar-none snap-x snap-mandatory -mx-2.5 xs:-mx-3 ml:-mx-4 sm:mx-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {newApps.slice(0, 10).map((app, index) => (
@@ -58,27 +57,27 @@ export default React.memo(function NewAdditions({ apps }: NewAdditionsProps) {
                       }}
                     />
                   ) : (
-                    <span className="text-lg font-black text-blue-600 dark:text-blue-400">
+                    <span className="text-lg font-bold text-zinc-600 dark:text-zinc-300">
                       {(app.name || 'A').substring(0, 1).toUpperCase()}
                     </span>
                   )}
                 </div>
                 {app.is_hot && app.is_new ? (
-                  <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-                    <span className="inline-flex items-center rounded-[7px] overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.18)] font-black text-[8px] sm:text-[9px] uppercase tracking-wider">
-                      <span className="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span>
-                      <span className="bg-[#008738] text-white px-1.5 py-0.5">NEW</span>
+                  <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+                    <span className="inline-flex items-center rounded-[5px] overflow-hidden ring-1 ring-white/20 font-bold text-[8px] sm:text-[9px] uppercase tracking-wider">
+                      <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
+                      <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
                     </span>
                   </div>
                 ) : app.is_hot ? (
-                  <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-                    <span className="bg-[#d32f2f] text-white text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-[7px] shadow-[0_2px_8px_rgba(0,0,0,0.15)] uppercase tracking-wider block">
+                  <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+                    <span className="bg-red-600 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">
                       HOT
                     </span>
                   </div>
                 ) : app.is_new ? (
-                  <div className="absolute -top-1.5 -right-1.5 z-20 pointer-events-none">
-                    <span className="bg-[#008738] text-white text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-[7px] shadow-[0_2px_8px_rgba(0,0,0,0.15)] uppercase tracking-wider block">
+                  <div className="absolute -top-1 -right-1 z-20 pointer-events-none">
+                    <span className="bg-emerald-700 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">
                       NEW
                     </span>
                   </div>

@@ -1,4 +1,4 @@
-import { FolderOpen, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
   appMatchesCategory,
   categoryToSlug,
@@ -64,31 +64,26 @@ export default function HomeCategoryGrid({
                 setActiveTab(cat);
               }
             }}
-            className="group flex items-start justify-between gap-2.5 sm:gap-3 p-3.5 sm:p-4 min-h-[64px] rounded-xl sm:rounded-2xl bg-white dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800 hover:border-blue-400/70 dark:hover:border-blue-500/50 hover:shadow-sm text-left active:scale-[0.99] transition-all duration-200 cursor-pointer no-underline"
+            className="group flex items-center justify-between gap-3 px-4 py-3.5 min-h-[60px] rounded-xl bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 text-left transition-colors duration-150 cursor-pointer no-underline"
           >
-            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 dark:bg-blue-900/25 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
-                <FolderOpen className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold text-[13.5px] sm:text-[15px] text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate transition-colors">
-                    {cat}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 min-w-0">
+                <span className="font-semibold text-[14px] sm:text-[15px] text-zinc-900 dark:text-zinc-100 truncate">
+                  {cat}
+                </span>
+                {apps.length > 0 && (
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
+                    {appCount} {appCount === 1 ? 'app' : 'apps'}
                   </span>
-                  {apps.length > 0 && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 tabular-nums shrink-0">
-                      {appCount}
-                    </span>
-                  )}
-                </div>
-                {descPreview && (
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                    {descPreview}
-                  </p>
                 )}
               </div>
+              {descPreview && (
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                  {descPreview}
+                </p>
+              )}
             </div>
-            <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 group-hover:text-blue-500 shrink-0 mt-2.5 transition-colors" />
+            <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 shrink-0 transition-colors" />
           </a>
         );
       })}
