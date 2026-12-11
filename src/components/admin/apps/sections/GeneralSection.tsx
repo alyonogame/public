@@ -93,7 +93,7 @@ export const GeneralSection = ({ formFields, handleFieldChange, categories }: Ge
               value={formFields.icon_url} 
               onChange={(val) => handleFieldChange('icon_url', val)} 
               className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus-within:ring-2 focus-within:ring-blue-500 font-mono overflow-hidden" 
-              placeholder="https://res.cloudinary.com/veqj16xh/image/upload/..."
+              placeholder="https://..."
             />
             {formFields.icon_url && (
               <img 

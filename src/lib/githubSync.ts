@@ -893,6 +893,7 @@ export async function commitTreeToGitHub({
   token,
   branch = 'main',
   tree,
+  deletePaths = [],
   message
 }: {
   owner: string;
@@ -900,6 +901,7 @@ export async function commitTreeToGitHub({
   token?: string;
   branch: string;
   tree: Array<{ path: string; sha: string }>;
+  deletePaths?: string[];
   message: string;
 }) {
   const cleanOwner = owner.trim();
@@ -1013,8 +1015,13 @@ export async function commitTreeToGitHub({
         if (baseTreeDetailsRes.ok) {
           const baseTreeDetails = await baseTreeDetailsRes.json() as any;
           if (Array.isArray(baseTreeDetails?.tree)) {
+            const explicitDeletes = new Set(
+              (deletePaths || []).map((p) => String(p || '').replace(/^\/+/g, '')).filter(Boolean)
+            );
+            const committedPaths = new Set(treeEntries.map((e) => e.path));
             const dataEntries = baseTreeDetails.tree.filter((t: any) => 
-              t.path && t.type === 'blob' && (
+              t.path && t.type === 'blob' && !committedPaths.has(t.path) && (
+                explicitDeletes.has(t.path) ||
                 t.path === 'src/lib/public_backup.json' ||
                 t.path === 'src/sync-meta.json' ||
                 t.path === 'bun.lock' ||
@@ -1034,7 +1041,7 @@ export async function commitTreeToGitHub({
               });
             });
             if (dataEntries.length > 0) {
-              console.log(`[GitHub Sync] Pruned ${dataEntries.length} unnecessary/screenshot file(s) from remote git tree.`);
+              console.log(`[GitHub Sync] Pruned ${dataEntries.length} unnecessary/stale file(s) from remote git tree.`);
             }
           }
         }
@@ -1160,6 +1167,7 @@ export async function commitTreeToGitHub({
       token,
       branch,
       tree,
+      deletePaths,
       message
     })
   });
@@ -1188,6 +1196,7 @@ export async function commitMultiFilesToGitHub({
   token,
   branch = 'main',
   files,
+  deletePaths = [],
   message,
   onProgress
 }: {
@@ -1196,6 +1205,7 @@ export async function commitMultiFilesToGitHub({
   token?: string;
   branch: string;
   files: Array<{ path: string; content: string; encoding?: 'utf-8' | 'base64' }>;
+  deletePaths?: string[];
   message: string;
   onProgress?: (msg: string) => void;
 }) {
@@ -1244,6 +1254,7 @@ export async function commitMultiFilesToGitHub({
     token,
     branch,
     tree,
+    deletePaths,
     message
   });
 

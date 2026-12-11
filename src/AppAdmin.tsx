@@ -103,8 +103,8 @@ function AppContent() {
 
     // Dynamically synchronize favicon with firebase database changes live
     const targetUrl = settings.favicon_url || settings.logo_url || "";
+    const allIcons = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"], link[rel*="apple-touch-icon"]'));
     if (targetUrl) {
-      const allIcons = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"], link[rel*="apple-touch-icon"]'));
       if (allIcons.length > 0) {
         allIcons.forEach((link) => {
           link.href = targetUrl;
@@ -116,6 +116,12 @@ function AppContent() {
         newLink.href = targetUrl;
         document.head.appendChild(newLink);
       }
+    } else {
+      allIcons.forEach((link) => link.remove());
+      const blankLink = document.createElement('link');
+      blankLink.rel = 'icon';
+      blankLink.href = 'data:,';
+      document.head.appendChild(blankLink);
     }
   }, [settings]);
 

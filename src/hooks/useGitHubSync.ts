@@ -983,6 +983,7 @@ export function useGitHubSync(
         });
 
         const icons = getAllSiteIconUrls(finalSettings, publicDomain);
+        const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
         const siteTitle = String(finalSettings?.site_title || (import.meta as any).env?.VITE_SITE_NAME || '').trim();
         const manifestContent = JSON.stringify({
           id: '/',
@@ -993,50 +994,52 @@ export function useGitHubSync(
           display: 'standalone',
           orientation: 'portrait',
           lang: 'en-IN',
-          icons: [
-            {
-              src: '/favicon-48x48.png',
-              sizes: '48x48',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/favicon-96x96.png',
-              sizes: '96x96',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/favicon-144x144.png',
-              sizes: '144x144',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/android-chrome-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/android-chrome-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'maskable'
-            },
-            {
-              src: '/android-chrome-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/android-chrome-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable'
-            }
-          ],
+          icons: hasCustomBrand
+            ? [
+                {
+                  src: '/favicon-48x48.png',
+                  sizes: '48x48',
+                  type: 'image/png',
+                  purpose: 'any'
+                },
+                {
+                  src: '/favicon-96x96.png',
+                  sizes: '96x96',
+                  type: 'image/png',
+                  purpose: 'any'
+                },
+                {
+                  src: '/favicon-144x144.png',
+                  sizes: '144x144',
+                  type: 'image/png',
+                  purpose: 'any'
+                },
+                {
+                  src: '/android-chrome-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                  purpose: 'any'
+                },
+                {
+                  src: '/android-chrome-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                  purpose: 'maskable'
+                },
+                {
+                  src: '/android-chrome-512x512.png',
+                  sizes: '512x512',
+                  type: 'image/png',
+                  purpose: 'any'
+                },
+                {
+                  src: '/android-chrome-512x512.png',
+                  sizes: '512x512',
+                  type: 'image/png',
+                  purpose: 'maskable'
+                }
+              ]
+            : [],
           theme_color: '#2563eb',
           background_color: '#ffffff',
           shortcuts: [
@@ -1053,21 +1056,23 @@ export function useGitHubSync(
 
         const openSearchTitle = (siteTitle || 'Search').replace(/[<>&'"]/g, '');
         const escapedHost = (publicDomain || '').replace(/&/g, '&amp;');
-        const openSearchIcons = [
-          `  <Image width="16" height="16" type="image/x-icon">${escapedHost}/favicon.ico</Image>`,
-          `  <Image width="16" height="16" type="image/png">${escapedHost}/favicon-16x16.png</Image>`,
-          `  <Image width="32" height="32" type="image/png">${escapedHost}/favicon-32x32.png</Image>`,
-          `  <Image width="48" height="48" type="image/png">${escapedHost}/favicon-48x48.png</Image>`,
-          `  <Image width="512" height="512" type="image/png">${escapedHost}/logo.png</Image>`
-        ].join('\n');
-        const openSearchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n  <ShortName>${openSearchTitle}</ShortName>\n  <Description>Search applications</Description>\n  <InputEncoding>UTF-8</InputEncoding>\n${openSearchIcons}\n  <Url type="text/html" template="${publicDomain || ''}/?s={searchTerms}"/>\n</OpenSearchDescription>\n`;
+        const openSearchIcons = hasCustomBrand
+          ? [
+              `  <Image width="16" height="16" type="image/x-icon">${escapedHost}/favicon.ico</Image>`,
+              `  <Image width="16" height="16" type="image/png">${escapedHost}/favicon-16x16.png</Image>`,
+              `  <Image width="32" height="32" type="image/png">${escapedHost}/favicon-32x32.png</Image>`,
+              `  <Image width="48" height="48" type="image/png">${escapedHost}/favicon-48x48.png</Image>`,
+              `  <Image width="512" height="512" type="image/png">${escapedHost}/logo.png</Image>`
+            ].join('\n') + '\n'
+          : '';
+        const openSearchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n  <ShortName>${openSearchTitle}</ShortName>\n  <Description>Search applications</Description>\n  <InputEncoding>UTF-8</InputEncoding>\n${openSearchIcons}  <Url type="text/html" template="${publicDomain || ''}/?q={searchTerms}"/>\n</OpenSearchDescription>\n`;
         primaryBatchFiles.push({
           path: 'public/opensearch.xml',
           content: openSearchXml
         });
 
         // Materialize binary brand icons into public/ (prefer server-side CORS-free proxy, fallback to browser fetch)
-        if (icons.masterFavicon || icons.masterLogo) {
+        if (hasCustomBrand) {
           const materializedIconMap = new Map<string, string>();
           try {
             const idToken = await getAdminToken();
@@ -1165,12 +1170,33 @@ export function useGitHubSync(
       }
 
       // 3. Push ALL primary files together in 1 SINGLE ATOMIC COMMIT to Public Website Repo
+      const hasBrandForDeleteCheck = Boolean(
+        String(finalSettings?.logo_url || '').trim() ||
+        String(finalSettings?.favicon_url || '').trim()
+      );
+      const staleBrandIconPaths = hasBrandForDeleteCheck
+        ? []
+        : [
+            'public/favicon.ico',
+            'public/favicon.png',
+            'public/favicon-16x16.png',
+            'public/favicon-32x32.png',
+            'public/favicon-48x48.png',
+            'public/favicon-96x96.png',
+            'public/favicon-144x144.png',
+            'public/apple-touch-icon.png',
+            'public/apple-touch-icon-precomposed.png',
+            'public/android-chrome-192x192.png',
+            'public/android-chrome-512x512.png',
+            'public/logo.png'
+          ];
       await commitMultiFilesToGitHub({
         owner: configToUse.owner,
         repo: targetRepo,
         token: configToUse.token,
         branch: configToUse.branch || 'main',
         files: primaryBatchFiles,
+        deletePaths: staleBrandIconPaths,
         message: `Public Release: Complete Catalog, Community Data & Secure Vault Synchronization`,
         onProgress: (m) => log(m)
       });

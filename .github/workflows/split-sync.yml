@@ -251,12 +251,14 @@ jobs:
                   cp -f src/lib/communityStaticReviews.json /tmp/public_catalog_preserve/communityStaticReviews.json 2>/dev/null || true
                   cp -f public/sitemap*.xml* /tmp/public_catalog_preserve/sitemaps/ 2>/dev/null || true
                   cp -f public/robots.txt /tmp/public_catalog_preserve/sitemaps/robots.txt 2>/dev/null || true
-                  cp -f public/site.webmanifest /tmp/public_catalog_preserve/sitemaps/site.webmanifest 2>/dev/null || true
-                  cp -f public/opensearch.xml /tmp/public_catalog_preserve/sitemaps/opensearch.xml 2>/dev/null || true
-                  cp -f public/favicon* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
-                  cp -f public/apple-touch-icon* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
-                  cp -f public/android-chrome-* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
-                  cp -f public/logo.png /tmp/public_catalog_preserve/icons/logo.png 2>/dev/null || true
+                  if node -e 'const d=JSON.parse(require("fs").readFileSync("src/lib/staticData.json","utf8")); process.exit((String(d?.settings?.logo_url||"").trim()||String(d?.settings?.favicon_url||"").trim())?0:1)' 2>/dev/null; then
+                    cp -f public/site.webmanifest /tmp/public_catalog_preserve/sitemaps/site.webmanifest 2>/dev/null || true
+                    cp -f public/opensearch.xml /tmp/public_catalog_preserve/sitemaps/opensearch.xml 2>/dev/null || true
+                    cp -f public/favicon* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
+                    cp -f public/apple-touch-icon* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
+                    cp -f public/android-chrome-* /tmp/public_catalog_preserve/icons/ 2>/dev/null || true
+                    cp -f public/logo.png /tmp/public_catalog_preserve/icons/logo.png 2>/dev/null || true
+                  fi
                 fi
               fi
 

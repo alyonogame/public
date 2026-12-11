@@ -129,8 +129,12 @@ const Meta: React.FC<MetaProps> = ({
     const hasBrandIcon = Boolean(iconSet.masterFavicon || iconSet.masterLogo);
     if (!hasBrandIcon) {
       document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(el => el.remove());
+      const blankIcon = document.createElement('link');
+      blankIcon.setAttribute('rel', 'icon');
+      blankIcon.setAttribute('href', 'data:,');
+      document.head.appendChild(blankIcon);
     } else {
-      document.head.querySelectorAll('link[rel="icon"][type="image/svg+xml"], link[rel="icon"]:not([sizes])').forEach(el => el.remove());
+      document.head.querySelectorAll('link[rel="icon"][href="data:,"], link[rel="icon"][type="image/svg+xml"], link[rel="icon"]:not([sizes])').forEach(el => el.remove());
       const upsertIconLink = (rel: string, sizes: string | null, type: string | null, href: string) => {
         if (!href) return;
         const selector = sizes

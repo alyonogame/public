@@ -184,7 +184,7 @@ seoRouter.get('/site.webmanifest', async (req, res) => {
   const icons = getAllSiteIconUrls(settings, host);
   const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
 
-  res.setHeader('Cache-Control', hasCustomBrand ? 'public, max-age=3600, s-maxage=3600' : 'public, max-age=60, s-maxage=60');
+  res.setHeader('Cache-Control', hasCustomBrand ? 'public, max-age=3600, s-maxage=3600' : 'no-cache, no-store, must-revalidate');
   res.type('application/manifest+json');
   res.json({
     id: '/',

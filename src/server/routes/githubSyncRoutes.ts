@@ -379,7 +379,7 @@ githubSyncRouter.post('/api/github-sync/create-blob', async (req, res) => {
 // POST /api/github-sync/commit-tree
 githubSyncRouter.post('/api/github-sync/commit-tree', async (req, res) => {
   try {
-    const { owner, repo, token, branch = 'main', tree, message } = req.body || {};
+    const { owner, repo, token, branch = 'main', tree, deletePaths = [], message } = req.body || {};
     const cleanOwner = String(owner || '').trim();
     const cleanRepo = String(repo || '').trim();
     const cleanToken = String(token || '').trim();
@@ -455,12 +455,46 @@ githubSyncRouter.post('/api/github-sync/commit-tree', async (req, res) => {
     const baseTreeSha = parentCommitData.tree?.sha;
 
     // Step C: Format tree entries
-    const treeEntries = (tree || []).map((entry: any) => ({
+    const treeEntries: any[] = (tree || []).map((entry: any) => ({
       path: String(entry.path).replace(/^\/+/g, ''),
       mode: entry.mode || '100644',
       type: 'blob',
       sha: entry.sha
     }));
+
+    if (Array.isArray(deletePaths) && deletePaths.length > 0 && baseTreeSha) {
+      try {
+        const baseTreeDetailsRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}/git/trees/${baseTreeSha}?recursive=1`,
+          {
+            headers: {
+              'Authorization': authHeader,
+              'Accept': 'application/vnd.github.v3+json',
+              'User-Agent': 'Master-Sync-Backend/1.0'
+            }
+          }
+        );
+        if (baseTreeDetailsRes.ok) {
+          const baseTreeDetails: any = await baseTreeDetailsRes.json();
+          const deleteSet = new Set(
+            deletePaths.map((p: any) => String(p || '').replace(/^\/+/g, '')).filter(Boolean)
+          );
+          const committedPaths = new Set(treeEntries.map((e: any) => e.path));
+          if (Array.isArray(baseTreeDetails?.tree)) {
+            for (const item of baseTreeDetails.tree) {
+              if (item?.path && item?.type === 'blob' && deleteSet.has(item.path) && !committedPaths.has(item.path)) {
+                treeEntries.push({
+                  path: item.path,
+                  mode: '100644',
+                  type: 'blob',
+                  sha: null
+                });
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
 
     // Step D: Create tree
     const treeRes = await fetch(

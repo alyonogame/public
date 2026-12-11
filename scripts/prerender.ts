@@ -344,52 +344,76 @@ async function syncStaticDataAndSitemaps() {
         fs.writeFileSync(path.join(distPath, 'opensearch.xml'), openSearchXml, 'utf-8');
       }
 
-      // Download and materialize remote Cloudinary/brand icons into public/ and dist/ root icon files only when Admin configured a brand logo
-      const iconDownloadTargets: Array<{ size: number; url: string; files: string[] }> = [
-        { size: 16, url: icons.favicon16, files: ['favicon-16x16.png'] },
-        { size: 32, url: icons.favicon32, files: ['favicon-32x32.png'] },
-        { size: 48, url: icons.favicon48, files: ['favicon-48x48.png'] },
-        { size: 96, url: icons.favicon96, files: ['favicon-96x96.png'] },
-        { size: 144, url: icons.favicon144, files: ['favicon-144x144.png'] },
-        { size: 180, url: icons.appleTouch180, files: ['apple-touch-icon.png', 'apple-touch-icon-precomposed.png'] },
-        { size: 192, url: icons.pwa192, files: ['android-chrome-192x192.png', 'favicon.png'] },
-        { size: 512, url: icons.pwa512, files: ['android-chrome-512x512.png', 'logo.png'] }
+      // Download and materialize remote Cloudinary/brand icons into public/ and dist/ root icon files only when Admin configured a brand logo;
+      // otherwise remove any leftover legacy static icon files so stale baked-in logos can never ship.
+      const legacyBrandIconFiles = [
+        'favicon.ico',
+        'favicon.png',
+        'favicon-16x16.png',
+        'favicon-32x32.png',
+        'favicon-48x48.png',
+        'favicon-96x96.png',
+        'favicon-144x144.png',
+        'apple-touch-icon.png',
+        'apple-touch-icon-precomposed.png',
+        'android-chrome-192x192.png',
+        'android-chrome-512x512.png',
+        'logo.png'
       ];
-      const downloadedPngBySize = new Map<number, Uint8Array>();
-      await Promise.all(
-        iconDownloadTargets.map(async ({ size, url, files }) => {
-          if (!url || (!url.startsWith('https://') && !url.startsWith('http://'))) return;
-          try {
-            const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-            if (!res.ok) return;
-            const buf = Buffer.from(await res.arrayBuffer());
-            if (buf.length < 64) return;
-            const u8 = new Uint8Array(buf);
-            if (isPngBytes(u8)) {
-              downloadedPngBySize.set(size, u8);
-            }
-            for (const fName of files) {
-              fs.writeFileSync(path.join(publicPath, fName), buf);
-              if (fs.existsSync(distPath)) {
-                fs.writeFileSync(path.join(distPath, fName), buf);
-              }
-            }
-          } catch (_) {}
-        })
-      );
-
-      // Build spec-compliant Microsoft .ICO container wrapping 48x48, 32x32, and 16x16 PNGs
-      const icoEntries: Array<{ size: number; png: Uint8Array }> = [];
-      for (const sz of [48, 32, 16]) {
-        const pngBytes = downloadedPngBySize.get(sz);
-        if (pngBytes) icoEntries.push({ size: sz, png: pngBytes });
-      }
-      if (icoEntries.length > 0) {
-        const icoBuf = Buffer.from(wrapPngsInIco(icoEntries));
-        if (icoBuf.length > 100) {
-          fs.writeFileSync(path.join(publicPath, 'favicon.ico'), icoBuf);
+      if (!hasCustomBrand) {
+        for (const fName of legacyBrandIconFiles) {
+          try { fs.rmSync(path.join(publicPath, fName), { force: true }); } catch (_) {}
           if (fs.existsSync(distPath)) {
-            fs.writeFileSync(path.join(distPath, 'favicon.ico'), icoBuf);
+            try { fs.rmSync(path.join(distPath, fName), { force: true }); } catch (_) {}
+          }
+        }
+      } else {
+        const iconDownloadTargets: Array<{ size: number; url: string; files: string[] }> = [
+          { size: 16, url: icons.favicon16, files: ['favicon-16x16.png'] },
+          { size: 32, url: icons.favicon32, files: ['favicon-32x32.png'] },
+          { size: 48, url: icons.favicon48, files: ['favicon-48x48.png'] },
+          { size: 96, url: icons.favicon96, files: ['favicon-96x96.png'] },
+          { size: 144, url: icons.favicon144, files: ['favicon-144x144.png'] },
+          { size: 180, url: icons.appleTouch180, files: ['apple-touch-icon.png', 'apple-touch-icon-precomposed.png'] },
+          { size: 192, url: icons.pwa192, files: ['android-chrome-192x192.png', 'favicon.png'] },
+          { size: 512, url: icons.pwa512, files: ['android-chrome-512x512.png', 'logo.png'] }
+        ];
+        const downloadedPngBySize = new Map<number, Uint8Array>();
+        await Promise.all(
+          iconDownloadTargets.map(async ({ size, url, files }) => {
+            if (!url || (!url.startsWith('https://') && !url.startsWith('http://'))) return;
+            try {
+              const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+              if (!res.ok) return;
+              const buf = Buffer.from(await res.arrayBuffer());
+              if (buf.length < 64) return;
+              const u8 = new Uint8Array(buf);
+              if (isPngBytes(u8)) {
+                downloadedPngBySize.set(size, u8);
+              }
+              for (const fName of files) {
+                fs.writeFileSync(path.join(publicPath, fName), buf);
+                if (fs.existsSync(distPath)) {
+                  fs.writeFileSync(path.join(distPath, fName), buf);
+                }
+              }
+            } catch (_) {}
+          })
+        );
+
+        // Build spec-compliant Microsoft .ICO container wrapping 48x48, 32x32, and 16x16 PNGs
+        const icoEntries: Array<{ size: number; png: Uint8Array }> = [];
+        for (const sz of [48, 32, 16]) {
+          const pngBytes = downloadedPngBySize.get(sz);
+          if (pngBytes) icoEntries.push({ size: sz, png: pngBytes });
+        }
+        if (icoEntries.length > 0) {
+          const icoBuf = Buffer.from(wrapPngsInIco(icoEntries));
+          if (icoBuf.length > 100) {
+            fs.writeFileSync(path.join(publicPath, 'favicon.ico'), icoBuf);
+            if (fs.existsSync(distPath)) {
+              fs.writeFileSync(path.join(distPath, 'favicon.ico'), icoBuf);
+            }
           }
         }
       }
@@ -602,7 +626,7 @@ async function prerender() {
     <title>404 - Page Not Found</title>
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="description" content="The requested page could not be found." />
-    ${(data.settings?.favicon_url || data.settings?.logo_url) ? '<link rel="icon" type="image/x-icon" href="/favicon.ico" />' : ''}
+    ${(data.settings?.favicon_url || data.settings?.logo_url) ? '<link rel="icon" type="image/x-icon" href="/favicon.ico" />' : '<link rel="icon" href="data:," />'}
     <style>
       :root{color-scheme:light dark}
       body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafafa;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}
@@ -702,9 +726,12 @@ async function prerender() {
 
     // 5. Copy updated site.webmanifest, opensearch.xml, and materialized brand icon files from public/ to dist/
     // (Do NOT copy public/robots.txt or sitemap*.xml* here—they were just generated and host-normalized above.)
-    const syncedStaticAssets = [
-      'site.webmanifest',
-      'opensearch.xml',
+    const hasConfiguredBrand = Boolean(
+      String(data.settings?.favicon_url || '').trim() ||
+      String(data.settings?.logo_url || '').trim()
+    );
+    const syncedStaticAssets = ['site.webmanifest', 'opensearch.xml'];
+    const brandIconAssets = [
       'favicon.ico',
       'favicon.png',
       'favicon-16x16.png',
@@ -724,6 +751,17 @@ async function prerender() {
         try {
           fs.copyFileSync(srcAsset, path.join(distPath, assetName));
         } catch (_) {}
+      }
+    }
+    for (const iconAsset of brandIconAssets) {
+      const srcAsset = path.join(publicPath, iconAsset);
+      const dstAsset = path.join(distPath, iconAsset);
+      if (hasConfiguredBrand && fs.existsSync(srcAsset)) {
+        try {
+          fs.copyFileSync(srcAsset, dstAsset);
+        } catch (_) {}
+      } else {
+        try { fs.rmSync(dstAsset, { force: true }); } catch (_) {}
       }
     }
 

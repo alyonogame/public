@@ -206,7 +206,8 @@ test('master clone emits zero built-in logos or favicons when Admin logo is unco
     videos: []
   };
   const emptyHome = await injectSeoTags(BASE_TEMPLATE, '/', 'https://example.com', '', emptyDataset);
-  assert.ok(!/rel=["'](?:shortcut )?icon["']/i.test(emptyHome.html), 'SSR head must not emit favicon link when Admin logo is unconfigured');
+  assert.ok(emptyHome.html.includes('rel="icon" href="data:,"'), 'SSR head must emit blank data-URI icon to suppress cached /favicon.ico when Admin logo is unconfigured');
+  assert.ok(!emptyHome.html.includes('/favicon.ico'), 'SSR head must not emit /favicon.ico when Admin logo is unconfigured');
   assert.ok(!/rel=["']apple-touch-icon["']/i.test(emptyHome.html), 'SSR head must not emit apple-touch-icon when Admin logo is unconfigured');
   assert.ok(!emptyHome.html.includes('/logo.png'), 'SSR output must not contain hardcoded /logo.png fallback');
 
@@ -228,6 +229,7 @@ test('master clone emits zero built-in logos or favicons when Admin logo is unco
     ...emptyDataset,
     settings: adminSettings
   });
-  assert.ok(/rel=["']icon["']/i.test(adminHome.html), 'SSR head must emit favicon links once Admin configures logo_url');
+  assert.ok(!adminHome.html.includes('href="data:,"'), 'SSR head must remove blank data-URI icon once Admin configures logo_url');
+  assert.ok(adminHome.html.includes('/favicon.ico'), 'SSR head must emit /favicon.ico once Admin configures logo_url');
   assert.ok(/rel=["']apple-touch-icon["']/i.test(adminHome.html), 'SSR head must emit apple-touch-icon once Admin configures logo_url');
 });

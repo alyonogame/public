@@ -125,6 +125,7 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     <link data-rh="true" rel="apple-touch-icon" type="image/png" sizes="180x180" href="${escapeHtml(resolvedFavicon180)}">
     <link data-rh="true" rel="manifest" href="/site.webmanifest">`
     : `
+    <link data-rh="true" rel="icon" href="data:,">
     <link data-rh="true" rel="manifest" href="/site.webmanifest">`;
 
   if (pageType === 'gateway') {

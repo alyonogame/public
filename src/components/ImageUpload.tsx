@@ -421,7 +421,7 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
           value={internalValue || ''}
           onChange={(e) => handleChange(e.target.value)}
           className="flex-1 bg-transparent border-none outline-none focus:ring-0 px-3 py-2 text-[inherit] w-full min-w-0 font-mono text-xs"
-          placeholder={placeholder || "https://res.cloudinary.com/veqj16xh/image/upload/..."}
+          placeholder={placeholder || "https://..."}
         />
 
         <div className="shrink-0 flex items-center gap-1.5 pr-2">
