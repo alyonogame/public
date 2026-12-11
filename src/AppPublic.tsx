@@ -142,7 +142,6 @@ import TopProgressBar from './components/public/TopProgressBar';
 import { setupInteractionPreloader, startIdleRoutePreloader } from './lib/routePreloader';
 
 import { useSEO } from './hooks/useSEO';
-import { useFavicon } from './hooks/useFavicon';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -170,7 +169,6 @@ function AppContent() {
 
   // Use the extracted hooks
   useSEO(settings, apps, news, videos, isAdminPath);
-  useFavicon(settings, apps);
 
   // Ensure full catalog, news, videos, and settings are hydrated when navigating between routes from a trimmed SSR slice
   useEffect(() => {

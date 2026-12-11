@@ -92,8 +92,9 @@ seoRouter.get(
       const settings = data?.settings || {};
       const icons = getAllSiteIconUrls(settings, host);
       const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
-      if (!hasCustomBrand && req.path !== '/favicon.svg') {
-        return next();
+      if (!hasCustomBrand) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(204).end();
       }
 
       const p = req.path.toLowerCase();
@@ -176,11 +177,14 @@ seoRouter.get(
 );
 
 seoRouter.get('/site.webmanifest', async (req, res) => {
+  const host = resolveHost(req);
   const data = await getLiveData();
   const settings = data?.settings || {};
   const siteTitle = String(settings.site_title || process.env.VITE_SITE_NAME || '').trim();
+  const icons = getAllSiteIconUrls(settings, host);
+  const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
 
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+  res.setHeader('Cache-Control', hasCustomBrand ? 'public, max-age=3600, s-maxage=3600' : 'public, max-age=60, s-maxage=60');
   res.type('application/manifest+json');
   res.json({
     id: '/',
@@ -191,50 +195,52 @@ seoRouter.get('/site.webmanifest', async (req, res) => {
     display: 'standalone',
     orientation: 'portrait',
     lang: 'en-IN',
-    icons: [
-      {
-        src: '/favicon-48x48.png',
-        sizes: '48x48',
-        type: 'image/png',
-        purpose: 'any'
-      },
-      {
-        src: '/favicon-96x96.png',
-        sizes: '96x96',
-        type: 'image/png',
-        purpose: 'any'
-      },
-      {
-        src: '/favicon-144x144.png',
-        sizes: '144x144',
-        type: 'image/png',
-        purpose: 'any'
-      },
-      {
-        src: '/android-chrome-192x192.png',
-        sizes: '192x192',
-        type: 'image/png',
-        purpose: 'any'
-      },
-      {
-        src: '/android-chrome-192x192.png',
-        sizes: '192x192',
-        type: 'image/png',
-        purpose: 'maskable'
-      },
-      {
-        src: '/android-chrome-512x512.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'any'
-      },
-      {
-        src: '/android-chrome-512x512.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'maskable'
-      }
-    ],
+    icons: hasCustomBrand
+      ? [
+          {
+            src: '/favicon-48x48.png',
+            sizes: '48x48',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/favicon-96x96.png',
+            sizes: '96x96',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/favicon-144x144.png',
+            sizes: '144x144',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/android-chrome-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/android-chrome-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable'
+          },
+          {
+            src: '/android-chrome-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: '/android-chrome-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
+          }
+        ]
+      : [],
     theme_color: '#2563eb',
     background_color: '#ffffff',
     shortcuts: [
@@ -251,21 +257,24 @@ seoRouter.get('/opensearch.xml', async (req, res) => {
   const data = await getLiveData();
   const settings = data?.settings || {};
   const siteTitle = String(settings.site_title || process.env.VITE_SITE_NAME || 'Search').trim() || 'Search';
-  const iconTags = [
-    `  <Image width="16" height="16" type="image/x-icon">${escapeXml(host)}/favicon.ico</Image>`,
-    `  <Image width="16" height="16" type="image/png">${escapeXml(host)}/favicon-16x16.png</Image>`,
-    `  <Image width="32" height="32" type="image/png">${escapeXml(host)}/favicon-32x32.png</Image>`,
-    `  <Image width="48" height="48" type="image/png">${escapeXml(host)}/favicon-48x48.png</Image>`,
-    `  <Image width="512" height="512" type="image/png">${escapeXml(host)}/logo.png</Image>`
-  ].join('\n');
+  const icons = getAllSiteIconUrls(settings, host);
+  const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
+  const iconTags = hasCustomBrand
+    ? [
+        `  <Image width="16" height="16" type="image/x-icon">${escapeXml(host)}/favicon.ico</Image>`,
+        `  <Image width="16" height="16" type="image/png">${escapeXml(host)}/favicon-16x16.png</Image>`,
+        `  <Image width="32" height="32" type="image/png">${escapeXml(host)}/favicon-32x32.png</Image>`,
+        `  <Image width="48" height="48" type="image/png">${escapeXml(host)}/favicon-48x48.png</Image>`,
+        `  <Image width="512" height="512" type="image/png">${escapeXml(host)}/logo.png</Image>`
+      ].join('\n') + '\n'
+    : '';
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>${siteTitle.replace(/[<>&'"]/g, '')}</ShortName>
   <Description>Search applications</Description>
   <InputEncoding>UTF-8</InputEncoding>
-${iconTags}
-  <Url type="text/html" template="${host}/?q={searchTerms}"/>
+${iconTags}  <Url type="text/html" template="${host}/?q={searchTerms}"/>
 </OpenSearchDescription>`;
   sendXmlOrGzip(req, res, xml, 3600);
 });
@@ -420,7 +429,7 @@ seoRouter.get('/rss.xml', async (req, res) => {
   const siteTitle = (settings.site_title || process.env.VITE_SITE_NAME || '').trim();
   const feedTitle = siteTitle ? `${siteTitle} News Feed` : 'News Feed';
   const icons = getAllSiteIconUrls(settings, host);
-  const feedLogoUrl = icons.favicon144 || icons.searchLogo512 || `${host}/logo.png`;
+  const feedLogoUrl = icons.favicon144 || icons.searchLogo512 || '';
   const channelImageXml = feedLogoUrl
     ? `    <image>\n      <url>${escapeXml(feedLogoUrl)}</url>\n      <title><![CDATA[${feedTitle}]]></title>\n      <link>${host}/news</link>\n    </image>\n`
     : '';

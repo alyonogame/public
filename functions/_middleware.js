@@ -200,6 +200,11 @@ export async function onRequest(context) {
         rawLogo
     ).trim();
 
+    const hasCustomBrand = Boolean(
+      (rawFavicon && (rawFavicon.startsWith('http://') || rawFavicon.startsWith('https://'))) ||
+      (rawLogo && (rawLogo.startsWith('http://') || rawLogo.startsWith('https://')))
+    );
+
     if (lowerPath === '/site.webmanifest') {
       const siteTitle = String(settings.site_title || envObj.VITE_SITE_NAME || '').trim();
       const manifestJson = JSON.stringify(
@@ -212,15 +217,17 @@ export async function onRequest(context) {
           display: 'standalone',
           orientation: 'portrait',
           lang: 'en-IN',
-          icons: [
-            { src: '/favicon-48x48.png', sizes: '48x48', type: 'image/png', purpose: 'any' },
-            { src: '/favicon-96x96.png', sizes: '96x96', type: 'image/png', purpose: 'any' },
-            { src: '/favicon-144x144.png', sizes: '144x144', type: 'image/png', purpose: 'any' },
-            { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-            { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-            { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-          ],
+          icons: hasCustomBrand
+            ? [
+                { src: '/favicon-48x48.png', sizes: '48x48', type: 'image/png', purpose: 'any' },
+                { src: '/favicon-96x96.png', sizes: '96x96', type: 'image/png', purpose: 'any' },
+                { src: '/favicon-144x144.png', sizes: '144x144', type: 'image/png', purpose: 'any' },
+                { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+                { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+                { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+                { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+              ]
+            : [],
           theme_color: '#2563eb',
           background_color: '#ffffff',
           shortcuts: [{ name: 'News', url: '/news' }]
@@ -232,7 +239,17 @@ export async function onRequest(context) {
         status: 200,
         headers: {
           'Content-Type': 'application/manifest+json; charset=utf-8',
-          'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+          'Cache-Control': hasCustomBrand ? 'public, max-age=3600, s-maxage=3600' : 'public, max-age=60, s-maxage=60',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
+    }
+
+    if (!hasCustomBrand) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Cache-Control': 'no-store',
           'Access-Control-Allow-Origin': '*'
         }
       });
@@ -492,18 +509,20 @@ export async function onRequest(context) {
       } else if (lowerPath === '/sitemap-apps.xml') {
         const urlEntries = apps.map(a => {
           const s = a.slug || a.id;
-          const img = a.og_image_url || a.icon_url || `${canonicalOrigin}/logo.png`;
+          const img = a.og_image_url || a.icon_url || '';
           const title = (a.seo_title || a.name || '').replace(/[<>&'"]/g, '');
-          return `  <url>\n    <loc>${canonicalOrigin}/app/${s}</loc>\n    <lastmod>${a.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>\n  </url>`;
+          const imgTag = img ? `\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
+          return `  <url>\n    <loc>${canonicalOrigin}/app/${s}</loc>\n    <lastmod>${a.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>${imgTag}\n  </url>`;
         }).join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>`;
         status = 200;
       } else if (lowerPath === '/sitemap-news.xml') {
         const urlEntries = news.map(n => {
           const s = n.slug || n.id;
-          const img = n.og_image_url || n.image_url || n.logo_url || `${canonicalOrigin}/logo.png`;
+          const img = n.og_image_url || n.image_url || n.logo_url || '';
           const title = (n.title || '').replace(/[<>&'"]/g, '');
-          return `  <url>\n    <loc>${canonicalOrigin}/news/${s}</loc>\n    <lastmod>${n.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>\n  </url>`;
+          const imgTag = img ? `\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
+          return `  <url>\n    <loc>${canonicalOrigin}/news/${s}</loc>\n    <lastmod>${n.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
         }).join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>`;
         status = 200;

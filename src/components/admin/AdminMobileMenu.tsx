@@ -129,12 +129,13 @@ export const AdminMobileMenu: React.FC<AdminMobileMenuProps> = ({
 
   const getTransformedUrl = (url?: string) => {
     const trimmed = (url || '').trim();
-    if (!trimmed) return '/logo.png';
+    if (!trimmed) return '';
     if (trimmed.includes('res.cloudinary.com')) {
-      return getSizedLogoUrl(trimmed, 160, 'auto', 'c_fit') || '/logo.png';
+      return getSizedLogoUrl(trimmed, 160, 'auto', 'c_fit') || trimmed;
     }
     return trimmed;
   };
+  const resolvedLogoSrc = getTransformedUrl(logoUrl);
 
   const handleSelectTab = (tabId: string) => {
     safeVibrate(20);
@@ -152,16 +153,18 @@ export const AdminMobileMenu: React.FC<AdminMobileMenuProps> = ({
       {/* 1. TOP HEADER BAR: Full-Width Branding + Session Pill + Close */}
       <div className="w-full px-4 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/90 backdrop-blur-xl flex items-center justify-between shrink-0 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 p-0.5 flex items-center justify-center shrink-0 shadow-xs">
-            <img 
-              src={getTransformedUrl(logoUrl)} 
-              alt="Logo" 
-              className="w-full h-full object-contain rounded-lg"
-              loading="lazy" 
-              width={36} 
-              height={36} 
-            />
-          </div>
+          {resolvedLogoSrc && (
+            <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 p-0.5 flex items-center justify-center shrink-0 shadow-xs">
+              <img 
+                src={resolvedLogoSrc} 
+                alt="Logo" 
+                className="w-full h-full object-contain rounded-lg"
+                loading="lazy" 
+                width={36} 
+                height={36} 
+              />
+            </div>
+          )}
           <div>
             <div className="text-sm font-black tracking-tight flex items-center gap-1.5 leading-none text-slate-900 dark:text-white">
               <span>{siteTitle}</span>

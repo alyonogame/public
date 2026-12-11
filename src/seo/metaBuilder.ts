@@ -57,16 +57,17 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     } catch (_) {}
   }
   const iconSet = getAllSiteIconUrls(settings, origin);
+  const hasBrandIcon = Boolean(iconSet.masterFavicon || iconSet.masterLogo);
   const sameOriginPrefix = origin || '';
-  const resolvedFaviconIco = `${sameOriginPrefix}/favicon.ico`;
-  const resolvedFavicon16 = `${sameOriginPrefix}/favicon-16x16.png`;
-  const resolvedFavicon32 = `${sameOriginPrefix}/favicon-32x32.png`;
-  const resolvedFavicon48 = `${sameOriginPrefix}/favicon-48x48.png`;
-  const resolvedFavicon96 = `${sameOriginPrefix}/favicon-96x96.png`;
-  const resolvedFavicon144 = `${sameOriginPrefix}/favicon-144x144.png`;
-  const resolvedFavicon180 = `${sameOriginPrefix}/apple-touch-icon.png`;
-  const resolvedFavicon192 = `${sameOriginPrefix}/android-chrome-192x192.png`;
-  const resolvedFavicon512 = `${sameOriginPrefix}/android-chrome-512x512.png`;
+  const resolvedFaviconIco = hasBrandIcon ? `${sameOriginPrefix}/favicon.ico` : '';
+  const resolvedFavicon16 = hasBrandIcon ? `${sameOriginPrefix}/favicon-16x16.png` : '';
+  const resolvedFavicon32 = hasBrandIcon ? `${sameOriginPrefix}/favicon-32x32.png` : '';
+  const resolvedFavicon48 = hasBrandIcon ? `${sameOriginPrefix}/favicon-48x48.png` : '';
+  const resolvedFavicon96 = hasBrandIcon ? `${sameOriginPrefix}/favicon-96x96.png` : '';
+  const resolvedFavicon144 = hasBrandIcon ? `${sameOriginPrefix}/favicon-144x144.png` : '';
+  const resolvedFavicon180 = hasBrandIcon ? `${sameOriginPrefix}/apple-touch-icon.png` : '';
+  const resolvedFavicon192 = hasBrandIcon ? `${sameOriginPrefix}/android-chrome-192x192.png` : '';
+  const resolvedFavicon512 = hasBrandIcon ? `${sameOriginPrefix}/android-chrome-512x512.png` : '';
 
   const escapedTitle = escapeHtml(title);
   const escapedDesc = escapeHtml(description);
@@ -110,7 +111,8 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     ].filter(Boolean).join('\n    ');
   })();
 
-  const iconLinksHtml = `
+  const iconLinksHtml = hasBrandIcon
+    ? `
     <link data-rh="true" rel="icon" type="image/x-icon" sizes="48x48" href="${escapeHtml(resolvedFaviconIco)}">
     <link data-rh="true" rel="icon" type="image/png" sizes="48x48" href="${escapeHtml(resolvedFavicon48)}">
     <link data-rh="true" rel="icon" type="image/png" sizes="96x96" href="${escapeHtml(resolvedFavicon96)}">
@@ -121,6 +123,8 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     <link data-rh="true" rel="icon" type="image/png" sizes="16x16" href="${escapeHtml(resolvedFavicon16)}">
     <link data-rh="true" rel="shortcut icon" type="image/x-icon" href="${escapeHtml(resolvedFaviconIco)}">
     <link data-rh="true" rel="apple-touch-icon" type="image/png" sizes="180x180" href="${escapeHtml(resolvedFavicon180)}">
+    <link data-rh="true" rel="manifest" href="/site.webmanifest">`
+    : `
     <link data-rh="true" rel="manifest" href="/site.webmanifest">`;
 
   if (pageType === 'gateway') {
@@ -161,12 +165,12 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     <meta data-rh="true" property="og:description" content="${escapedDesc}">
     <meta data-rh="true" property="og:type" content="${ogType}">
     ${canonicalUrl ? `<meta data-rh="true" property="og:url" content="${canonicalUrl}">` : ''}
-    <meta data-rh="true" property="og:image" content="${pageOgImage}">
+    ${pageOgImage ? `<meta data-rh="true" property="og:image" content="${pageOgImage}">
     <meta data-rh="true" property="og:image:secure_url" content="${pageOgImage}">
     <meta data-rh="true" property="og:image:type" content="image/jpeg">
     <meta data-rh="true" property="og:image:width" content="${ogImageWidth}">
     <meta data-rh="true" property="og:image:height" content="${ogImageHeight}">
-    <meta data-rh="true" property="og:image:alt" content="${escapedTitle}">
+    <meta data-rh="true" property="og:image:alt" content="${escapedTitle}">` : ''}
     ${ogSquareImage && ogSquareImage !== pageOgImage ? `
     <meta data-rh="true" property="og:image" content="${ogSquareImage}">
     <meta data-rh="true" property="og:image:secure_url" content="${ogSquareImage}">
@@ -179,11 +183,11 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     ${canonicalUrl ? `<meta data-rh="true" name="twitter:url" content="${canonicalUrl}">` : ''}
     <meta data-rh="true" name="twitter:title" content="${escapedTitle}">
     <meta data-rh="true" name="twitter:description" content="${escapedDesc}">
-    <meta data-rh="true" name="twitter:image" content="${pageOgImage}">
-    <meta data-rh="true" name="thumbnail" content="${searchThumbnail}">
-    <meta data-rh="true" itemprop="image" content="${pageOgImage}">
-    <meta data-rh="true" itemprop="thumbnailUrl" content="${searchThumbnail}">
-    <link data-rh="true" rel="image_src" href="${pageOgImage}">
+    ${pageOgImage ? `<meta data-rh="true" name="twitter:image" content="${pageOgImage}">` : ''}
+    ${searchThumbnail ? `<meta data-rh="true" name="thumbnail" content="${searchThumbnail}">` : ''}
+    ${pageOgImage ? `<meta data-rh="true" itemprop="image" content="${pageOgImage}">` : ''}
+    ${searchThumbnail ? `<meta data-rh="true" itemprop="thumbnailUrl" content="${searchThumbnail}">` : ''}
+    ${pageOgImage ? `<link data-rh="true" rel="image_src" href="${pageOgImage}">` : ''}
     ${!hideIndex && canonicalUrl ? `<link data-rh="true" rel="canonical" href="${canonicalUrl}">` : ''}
     ${iconLinksHtml}
     ${(() => {

@@ -297,6 +297,7 @@ async function syncStaticDataAndSitemaps() {
     // Sync site.webmanifest, opensearch.xml, and binary brand icons into public/ and dist/ so static builds and XML sitemaps always serve the real brand logo
     try {
       const icons = getAllSiteIconUrls(publicSettings, host);
+      const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
       const siteTitle = String(publicSettings?.site_title || process.env.VITE_SITE_NAME || '').trim();
       const manifestObj = {
         id: '/',
@@ -307,15 +308,17 @@ async function syncStaticDataAndSitemaps() {
         display: 'standalone',
         orientation: 'portrait',
         lang: 'en-IN',
-        icons: [
-          { src: '/favicon-48x48.png', sizes: '48x48', type: 'image/png', purpose: 'any' },
-          { src: '/favicon-96x96.png', sizes: '96x96', type: 'image/png', purpose: 'any' },
-          { src: '/favicon-144x144.png', sizes: '144x144', type: 'image/png', purpose: 'any' },
-          { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-          { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-        ],
+        icons: hasCustomBrand
+          ? [
+              { src: '/favicon-48x48.png', sizes: '48x48', type: 'image/png', purpose: 'any' },
+              { src: '/favicon-96x96.png', sizes: '96x96', type: 'image/png', purpose: 'any' },
+              { src: '/favicon-144x144.png', sizes: '144x144', type: 'image/png', purpose: 'any' },
+              { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+              { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+              { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+            ]
+          : [],
         theme_color: '#2563eb',
         background_color: '#ffffff',
         shortcuts: [{ name: 'News', url: '/news' }]
@@ -326,20 +329,22 @@ async function syncStaticDataAndSitemaps() {
       }
 
       const openSearchTitle = (siteTitle || 'Search').replace(/[<>&'"]/g, '');
-      const openSearchIcons = [
-        `  <Image width="16" height="16" type="image/x-icon">${escapeXml(host)}/favicon.ico</Image>`,
-        `  <Image width="16" height="16" type="image/png">${escapeXml(host)}/favicon-16x16.png</Image>`,
-        `  <Image width="32" height="32" type="image/png">${escapeXml(host)}/favicon-32x32.png</Image>`,
-        `  <Image width="48" height="48" type="image/png">${escapeXml(host)}/favicon-48x48.png</Image>`,
-        `  <Image width="512" height="512" type="image/png">${escapeXml(host)}/logo.png</Image>`
-      ].join('\n');
-      const openSearchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n  <ShortName>${openSearchTitle}</ShortName>\n  <Description>Search applications</Description>\n  <InputEncoding>UTF-8</InputEncoding>\n${openSearchIcons}\n  <Url type="text/html" template="${host}/?s={searchTerms}"/>\n</OpenSearchDescription>\n`;
+      const openSearchIcons = hasCustomBrand
+        ? [
+            `  <Image width="16" height="16" type="image/x-icon">${escapeXml(host)}/favicon.ico</Image>`,
+            `  <Image width="16" height="16" type="image/png">${escapeXml(host)}/favicon-16x16.png</Image>`,
+            `  <Image width="32" height="32" type="image/png">${escapeXml(host)}/favicon-32x32.png</Image>`,
+            `  <Image width="48" height="48" type="image/png">${escapeXml(host)}/favicon-48x48.png</Image>`,
+            `  <Image width="512" height="512" type="image/png">${escapeXml(host)}/logo.png</Image>`
+          ].join('\n') + '\n'
+        : '';
+      const openSearchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n  <ShortName>${openSearchTitle}</ShortName>\n  <Description>Search applications</Description>\n  <InputEncoding>UTF-8</InputEncoding>\n${openSearchIcons}  <Url type="text/html" template="${host}/?q={searchTerms}"/>\n</OpenSearchDescription>\n`;
       fs.writeFileSync(path.join(publicPath, 'opensearch.xml'), openSearchXml, 'utf-8');
       if (fs.existsSync(distPath)) {
         fs.writeFileSync(path.join(distPath, 'opensearch.xml'), openSearchXml, 'utf-8');
       }
 
-      // Download and materialize remote Cloudinary/brand icons into public/ and dist/ root icon files so /favicon.ico on XML sitemaps and Google Search renders the real logo
+      // Download and materialize remote Cloudinary/brand icons into public/ and dist/ root icon files only when Admin configured a brand logo
       const iconDownloadTargets: Array<{ size: number; url: string; files: string[] }> = [
         { size: 16, url: icons.favicon16, files: ['favicon-16x16.png'] },
         { size: 32, url: icons.favicon32, files: ['favicon-32x32.png'] },
@@ -597,7 +602,7 @@ async function prerender() {
     <title>404 - Page Not Found</title>
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="description" content="The requested page could not be found." />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    ${(data.settings?.favicon_url || data.settings?.logo_url) ? '<link rel="icon" type="image/x-icon" href="/favicon.ico" />' : ''}
     <style>
       :root{color-scheme:light dark}
       body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafafa;color:#18181b;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}

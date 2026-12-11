@@ -24,16 +24,18 @@ export function buildSoftwareSchema(app: any, desc: string, hasLiveReviews: bool
     "@id": `${appUrl}#software`,
     "name": app.name,
     "url": appUrl,
-    "description": desc,
+    ...(desc ? { "description": desc } : {}),
     "applicationCategory": normalizeSchemaCategory(app.category),
     "operatingSystem": "Android",
-    "softwareVersion": app.version || '1.0',
-    "fileSize": app.file_size || '45 MB',
-    "image": optimizedImg,
-    "author": {
-      "@type": "Organization",
-      "name": app.developer || app.name || 'Official'
-    },
+    ...(app.version ? { "softwareVersion": app.version } : {}),
+    ...(app.file_size ? { "fileSize": app.file_size } : {}),
+    ...(optimizedImg ? { "image": optimizedImg } : {}),
+    ...(app.developer || app.name ? {
+      "author": {
+        "@type": "Organization",
+        "name": app.developer || app.name
+      }
+    } : {}),
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -41,7 +43,7 @@ export function buildSoftwareSchema(app: any, desc: string, hasLiveReviews: bool
     }
   };
 
-  if (validCount > 0) {
+  if (validCount > 0 && ratingValue > 0) {
     schema["aggregateRating"] = {
       "@type": "AggregateRating",
       "ratingValue": ratingValue,

@@ -51,17 +51,15 @@ export default function AppAboutSection({ app, isFetching }: AppAboutSectionProp
     [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_pre]:overflow-x-auto
   `.trim().replace(/\s+/g, ' ');
 
-  const defaultDescription = `<p>Comprehensive application profile and details for <strong>${app.name}</strong>.</p>`;
-
   const sanitizedAdminBoxHtml = React.useMemo(
     () => (app.custom_admin_box_html ? { __html: safeHtml(app.custom_admin_box_html) } : null),
     [app.custom_admin_box_html]
   );
 
-  const sanitizedDescriptionHtml = React.useMemo(
-    () => ({ __html: safeHtml(app.description_html, defaultDescription) }),
-    [app.description_html, defaultDescription]
-  );
+  const sanitizedDescriptionHtml = React.useMemo(() => {
+    const clean = app.description_html ? safeHtml(app.description_html).trim() : '';
+    return clean ? { __html: clean } : null;
+  }, [app.description_html]);
 
   const sanitizedFeaturesHtml = React.useMemo(() => {
     if (!app.features_html) return null;
@@ -70,6 +68,16 @@ export default function AppAboutSection({ app, isFetching }: AppAboutSectionProp
     if (!cleanFeat || cleanFeat === cleanDesc) return null;
     return { __html: safeHtml(app.features_html) };
   }, [app.features_html, app.description_html]);
+
+  const hasAnyContent = Boolean(
+    isFetching ||
+    sanitizedAdminBoxHtml ||
+    sanitizedDescriptionHtml ||
+    sanitizedFeaturesHtml ||
+    app.release_notes
+  );
+
+  if (!hasAnyContent) return null;
 
   return (
     <section aria-labelledby="app-overview-heading" className="w-full my-3 px-0 sm:px-4 md:px-6 text-left">
@@ -100,21 +108,21 @@ export default function AppAboutSection({ app, isFetching }: AppAboutSectionProp
             )}
 
             {/* Main Description */}
-            {isFetching && !app.description_html ? (
+            {isFetching && !sanitizedDescriptionHtml ? (
               <div className="space-y-3 py-2 animate-pulse" aria-busy="true">
                 <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-5/6"></div>
                 <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-full"></div>
                 <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-4/6"></div>
                 <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-3/4"></div>
               </div>
-            ) : (
+            ) : sanitizedDescriptionHtml ? (
               <div>
                 <div 
                   className={richHtmlContentStyle}
                   dangerouslySetInnerHTML={sanitizedDescriptionHtml}
                 />
               </div>
-            )}
+            ) : null}
 
             {/* Key Features */}
             {sanitizedFeaturesHtml && (

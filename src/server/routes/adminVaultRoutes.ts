@@ -406,6 +406,10 @@ function writeMergedData(data: any) {
       }
 
       const manifestSiteTitle = String(publicSettings?.site_title || process.env.VITE_SITE_NAME || '').trim();
+      const hasCustomBrand = Boolean(
+        String(publicSettings?.logo_url || '').trim() ||
+        String(publicSettings?.favicon_url || '').trim()
+      );
       const manifestObj = {
         id: '/',
         start_url: '/',
@@ -415,50 +419,52 @@ function writeMergedData(data: any) {
         display: 'standalone',
         orientation: 'portrait',
         lang: 'en-IN',
-        icons: [
-          {
-            src: '/favicon-48x48.png',
-            sizes: '48x48',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/favicon-96x96.png',
-            sizes: '96x96',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/favicon-144x144.png',
-            sizes: '144x144',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/android-chrome-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/android-chrome-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'maskable'
-          },
-          {
-            src: '/android-chrome-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any'
-          },
-          {
-            src: '/android-chrome-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable'
-          }
-        ],
+        icons: hasCustomBrand
+          ? [
+              {
+                src: '/favicon-48x48.png',
+                sizes: '48x48',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: '/favicon-96x96.png',
+                sizes: '96x96',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: '/favicon-144x144.png',
+                sizes: '144x144',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: '/android-chrome-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: '/android-chrome-192x192.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'maskable'
+              },
+              {
+                src: '/android-chrome-512x512.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'any'
+              },
+              {
+                src: '/android-chrome-512x512.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'maskable'
+              }
+            ]
+          : [],
         theme_color: '#2563eb',
         background_color: '#ffffff',
         shortcuts: [

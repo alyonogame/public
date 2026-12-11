@@ -123,14 +123,20 @@ export const AppInspector = ({
         </div>
 
         <div className="flex items-center gap-3.5 w-full">
-          <img 
-            src={getOptimizedImageUrl(selectedApp.icon_url || '/logo.png', 112)} 
-            loading="lazy"
-            width={56}
-            height={56}
-            className="w-14 h-14 object-cover rounded-2xl shadow-xs border border-slate-200/60 dark:border-slate-800 bg-slate-100 shrink-0" 
-            alt="" 
-          />
+          {selectedApp.icon_url ? (
+            <img 
+              src={getOptimizedImageUrl(selectedApp.icon_url, 112)} 
+              loading="lazy"
+              width={56}
+              height={56}
+              className="w-14 h-14 object-cover rounded-2xl shadow-xs border border-slate-200/60 dark:border-slate-800 bg-slate-100 shrink-0" 
+              alt="" 
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-2xl shadow-xs border border-slate-200/60 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-lg font-bold text-slate-400 shrink-0">
+              {(selectedApp.name || 'A').charAt(0).toUpperCase()}
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">

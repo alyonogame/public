@@ -278,25 +278,25 @@ export function getAllSiteIconUrls(settings?: any, origin = getDefaultOrigin()):
   const absLogo = rawLogo ? ensureAbsoluteUrl(rawLogo, origin) : '';
   const absFavicon = rawFavicon ? ensureAbsoluteUrl(rawFavicon, origin) : absLogo;
 
-  const pwa512Url = absFavicon ? getSizedLogoUrl(absFavicon, 512, 'png', 'c_pad') : ensureAbsoluteUrl('/android-chrome-512x512.png', origin);
-  const pwa192Url = absFavicon ? getSizedLogoUrl(absFavicon, 192, 'png', 'c_pad') : ensureAbsoluteUrl('/android-chrome-192x192.png', origin);
+  const pwa512Url = absFavicon ? getSizedLogoUrl(absFavicon, 512, 'png', 'c_pad') : '';
+  const pwa192Url = absFavicon ? getSizedLogoUrl(absFavicon, 192, 'png', 'c_pad') : '';
 
   return {
     masterLogo: absLogo ? getSizedLogoUrl(absLogo, 0, 'auto', 'c_fit') : '',
     masterFavicon: absFavicon ? getSizedLogoUrl(absFavicon, 0, 'png', 'c_pad') : '',
     headerLogo: absLogo ? getSizedLogoUrl(absLogo, 240, 'auto', 'c_fit') : '',
-    searchLogo512: absFavicon ? getSizedLogoUrl(absFavicon, 512, 'png', 'c_pad') : ensureAbsoluteUrl('/logo.png', origin),
+    searchLogo512: absFavicon ? getSizedLogoUrl(absFavicon, 512, 'png', 'c_pad') : '',
     pwa512: pwa512Url,
     pwa192: pwa192Url,
     android512: pwa512Url,
     android192: pwa192Url,
-    appleTouch180: absFavicon ? getSizedLogoUrl(absFavicon, 180, 'png', 'c_pad') : ensureAbsoluteUrl('/apple-touch-icon.png', origin),
-    favicon144: absFavicon ? getSizedLogoUrl(absFavicon, 144, 'png', 'c_pad') : ensureAbsoluteUrl('/favicon-144x144.png', origin),
-    favicon96: absFavicon ? getSizedLogoUrl(absFavicon, 96, 'png', 'c_pad') : ensureAbsoluteUrl('/favicon-96x96.png', origin),
-    favicon48: absFavicon ? getSizedLogoUrl(absFavicon, 48, 'png', 'c_pad') : ensureAbsoluteUrl('/favicon-48x48.png', origin),
-    favicon32: absFavicon ? getSizedLogoUrl(absFavicon, 32, 'png', 'c_pad') : ensureAbsoluteUrl('/favicon-32x32.png', origin),
-    favicon16: absFavicon ? getSizedLogoUrl(absFavicon, 16, 'png', 'c_pad') : ensureAbsoluteUrl('/favicon-16x16.png', origin),
-    faviconIco: ensureAbsoluteUrl('/favicon.ico', origin),
+    appleTouch180: absFavicon ? getSizedLogoUrl(absFavicon, 180, 'png', 'c_pad') : '',
+    favicon144: absFavicon ? getSizedLogoUrl(absFavicon, 144, 'png', 'c_pad') : '',
+    favicon96: absFavicon ? getSizedLogoUrl(absFavicon, 96, 'png', 'c_pad') : '',
+    favicon48: absFavicon ? getSizedLogoUrl(absFavicon, 48, 'png', 'c_pad') : '',
+    favicon32: absFavicon ? getSizedLogoUrl(absFavicon, 32, 'png', 'c_pad') : '',
+    favicon16: absFavicon ? getSizedLogoUrl(absFavicon, 16, 'png', 'c_pad') : '',
+    faviconIco: absFavicon ? ensureAbsoluteUrl('/favicon.ico', origin) : '',
     ogBanner1200: absLogo ? getOgImageUrl(absLogo, origin) : ''
   };
 }

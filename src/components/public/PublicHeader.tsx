@@ -109,30 +109,24 @@ export function PublicHeader() {
             aria-label={`${settings.site_title || 'Home'} — Homepage`}
             className="flex items-center gap-2.5 group min-w-0 min-h-[44px] shrink-0"
           >
-            <div className="shrink-0">
-              {activeLogoSrc && logoErrorStage < 2 ? (
-                <img 
-                  src={activeLogoSrc} 
-                  width={36} 
-                  height={36} 
-                  loading="eager" 
-                  fetchPriority="high" 
-                  decoding="async" 
-                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain" 
-                  alt=""
-                  aria-hidden="true"
-                  onError={() => {
-                    setLogoErrorStage(prev => (prev === 0 && optimizedLogoUrl !== resolvedLogoUrl ? 1 : 2));
-                  }}
-                />
-              ) : (
-                <div aria-hidden="true" className="w-8 h-8 sm:w-9 sm:h-9 bg-zinc-900 dark:bg-zinc-100 rounded-lg flex items-center justify-center text-white dark:text-zinc-900 font-bold text-sm tracking-tight">
-                  {(settings.site_title || 'A').substring(0, 1).toUpperCase()}
-                </div>
-              )}
-            </div>
+            {activeLogoSrc && logoErrorStage < 2 && (
+              <img 
+                src={activeLogoSrc} 
+                width={36} 
+                height={36} 
+                loading="eager" 
+                fetchPriority="high" 
+                decoding="async" 
+                className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0" 
+                alt=""
+                aria-hidden="true"
+                onError={() => {
+                  setLogoErrorStage(prev => (prev === 0 && optimizedLogoUrl !== resolvedLogoUrl ? 1 : 2));
+                }}
+              />
+            )}
             {settings.site_title && (
-              <span className="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none whitespace-nowrap">
+              <span className="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white truncate max-w-[160px] xs:max-w-[200px] sm:max-w-none whitespace-nowrap">
                 {settings.site_title}
               </span>
             )}

@@ -13,14 +13,11 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
   const { settings } = useData();
 
   const tabs = React.useMemo(() => {
-    let list = settings?.categories && settings.categories.length > 0 
-      ? settings.categories 
-      : ["All Apps", "Games", "Apps", "Entertainment"];
-      
-    if (list.length > 0 && !list.some(c => isRootAllAppsCategory(c))) {
-      list = ["All Apps", ...list];
-    }
-    return list;
+    const raw = Array.isArray(settings?.categories)
+      ? settings.categories.map((c: string) => String(c || '').trim()).filter(Boolean)
+      : [];
+    if (raw.length === 0) return [];
+    return raw.some(c => isRootAllAppsCategory(c)) ? raw : ["All Apps", ...raw];
   }, [settings?.categories]);
   
   const uniqueTabs = React.useMemo(() => {
@@ -32,6 +29,7 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
       !isRootAllAppsCategory(cleanActive) &&
       !baseList.some(t => t.toLowerCase().trim() === cleanActive.toLowerCase())
     ) {
+      if (baseList.length === 0) baseList.push('All Apps');
       baseList.push(cleanActive);
     }
     return baseList.filter(tab => {
@@ -42,7 +40,7 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
     });
   }, [tabs, activeTab]);
 
-  if (hideOnSearch) return null;
+  if (hideOnSearch || uniqueTabs.length <= 1) return null;
   
   const getTabHref = (tab: string): string => {
     const lower = tab.toLowerCase().trim();

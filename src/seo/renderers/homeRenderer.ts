@@ -71,19 +71,19 @@ export function renderHome(
     const i = startIndex + idx;
     const name = getField(app, 'name');
     const slug = getField(app, 'slug');
-    const category = getField(app, 'category', 'Game');
-    const ratingRaw = getField(app, 'rating', '5.0');
+    const category = getField(app, 'category', '');
+    const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
-    const rating = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : '5.0';
-    const rawIcon = getField(app, 'icon_url') || '/logo.png';
-    const icon = optimizeImageUrl(rawIcon, 160);
-    const iconSrcSet = getOptimizedImageSrcSet(rawIcon, [120, 168, 220]);
+    const rating = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : '';
+    const rawIcon = getField(app, 'icon_url') || '';
+    const icon = rawIcon ? optimizeImageUrl(rawIcon, 160) : '';
+    const iconSrcSet = rawIcon ? getOptimizedImageSrcSet(rawIcon, [120, 168, 220]) : '';
     const isNew = app.is_new === true || (app.is_new && app.is_new.booleanValue === true);
     const isHot = app.is_hot === true || (app.is_hot && app.is_hot.booleanValue === true);
     const isComingSoonFlag = app.is_coming_soon === true || (app.is_coming_soon && app.is_coming_soon.booleanValue === true);
     const publishDateVal = getField(app, 'publish_date');
     const isActuallyComingSoon = Boolean(isComingSoonFlag && (!publishDateVal || new Date(publishDateVal).getTime() > Date.now()));
-    const isVerified = getField(app, 'safety_status', 'Verified') === 'Verified';
+    const isVerified = getField(app, 'safety_status', '') === 'Verified';
     const isTopItem = idx < 4;
 
     appsHtml += `
@@ -94,18 +94,17 @@ export function renderHome(
           </div>
           <div class="relative w-[56px] h-[56px] xxs:w-[60px] xxs:h-[60px] xs:w-[64px] xs:h-[64px] ml:w-[68px] ml:h-[68px] sm:w-[76px] sm:h-[76px] lg:w-[82px] lg:h-[82px] shrink-0">
             <div class="w-full h-full rounded-[14px] xs:rounded-[16px] ml:rounded-[17px] sm:rounded-[19px] lg:rounded-[21px] overflow-hidden bg-zinc-100 dark:bg-zinc-800 shadow-sm border border-black/[0.08] dark:border-white/[0.12] relative z-10 transition-transform group-hover:-translate-y-0.5 duration-300 flex items-center justify-center">
-              <img src="${escapeHtml(icon)}" ${iconSrcSet ? `srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 60px, (max-width: 419px) 64px, (max-width: 639px) 68px, (max-width: 1023px) 76px, 82px"` : ''} ${isTopItem ? 'loading="eager"' : 'loading="lazy" fetchpriority="low"'} decoding="async" width="82" height="82" class="w-full h-full object-cover block" alt="${escapeHtml(name)} app icon"/>
+              ${icon ? `<img src="${escapeHtml(icon)}" ${iconSrcSet ? `srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 60px, (max-width: 419px) 64px, (max-width: 639px) 68px, (max-width: 1023px) 76px, 82px"` : ''} ${isTopItem ? 'loading="eager"' : 'loading="lazy" fetchpriority="low"'} decoding="async" width="82" height="82" class="w-full h-full object-cover block" alt="${escapeHtml(name)} app icon"/>` : ''}
             </div>
             ${isHot && isNew ? `<div class="absolute -top-1.5 -right-1.5 z-20 pointer-events-none"><span class="inline-flex items-center rounded-[6px] xs:rounded-[7px] overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.18)] font-black text-[8px] xs:text-[9px] uppercase tracking-wider"><span class="bg-[#d32f2f] text-white px-1.5 py-0.5">HOT</span><span class="bg-[#008738] text-white px-1.5 py-0.5">NEW</span></span></div>` : isHot ? `<div class="absolute -top-1.5 -right-1.5 z-20 pointer-events-none"><span class="bg-[#d32f2f] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">HOT</span></div>` : isNew ? `<div class="absolute -top-1.5 -right-1.5 z-20 pointer-events-none"><span class="bg-[#008738] text-white text-[8px] xs:text-[9px] font-black px-1.5 py-0.5 rounded-[6px] xs:rounded-[8px] shadow-[0_2px_6px_rgba(0,0,0,0.15)] uppercase tracking-wider block">NEW</span></div>` : ''}
           </div>
           <div class="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
             <h3 class="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16.5px] lg:text-[17px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">${escapeHtml(name)}</h3>
-            <div class="text-[12px] ml:text-[12.5px] sm:text-[13.5px] font-normal text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(category)}</div>
-            <div class="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[13px] font-semibold text-zinc-500 dark:text-zinc-400 mt-0.5">
-              <span>${rating}</span>
-              <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-amber-400" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            ${category ? `<div class="text-[12px] ml:text-[12.5px] sm:text-[13.5px] font-normal text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(category)}</div>` : ''}
+            ${(rating || isVerified) ? `<div class="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[13px] font-semibold text-zinc-500 dark:text-zinc-400 mt-0.5">
+              ${rating ? `<span>${rating}</span><svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-amber-400" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>` : ''}
               ${isVerified ? `<svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0 ml-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>` : ''}
-            </div>
+            </div>` : ''}
           </div>
           ${isActuallyComingSoon ? `<div class="shrink-0 pr-1"><div class="bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 text-[10px] font-black rounded-full tracking-wider">SOON</div></div>` : ''}
           <div class="absolute bottom-0 right-4 left-[94px] xxs:left-[98px] xs:left-[110px] ml:left-[118px] sm:left-[144px] lg:left-[154px] border-b border-black/[0.06] dark:border-white/[0.06] opacity-60 transition-opacity group-hover:opacity-0"></div>
@@ -539,23 +538,25 @@ export function renderCategory(categoryName: string, _categorySlug: string, cate
     const name = getField(app, 'name');
     const slug = getField(app, 'slug');
     const category = getField(app, 'category');
-    const rating = getField(app, 'rating', '5.0');
-    const rawIcon = getField(app, 'icon_url') || '/logo.png';
-    const icon = optimizeImageUrl(rawIcon, 128);
+    const ratingRaw = getField(app, 'rating', '');
+    const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
+    const rating = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : '';
+    const rawIcon = getField(app, 'icon_url') || '';
+    const icon = rawIcon ? optimizeImageUrl(rawIcon, 128) : '';
     const isNew = app.is_new === true || (app.is_new && app.is_new.booleanValue === true);
     const isTopItem = i < 4;
     
     appsHtml += `
       <a href="/app/${encodeURIComponent(slug)}" class="flex items-center gap-4 p-4 hover:bg-black/5 dark:hover:bg-white/5 rounded-2xl transition border-b border-black/5 dark:border-white/5 text-left" title="${escapeHtml(name)} review and details">
         <span class="text-sm font-bold text-zinc-400 shrink-0 w-8 text-center">${i + 1}</span>
-        <img src="${escapeHtml(icon)}" ${isTopItem ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="64" height="64" class="w-16 h-16 rounded-[18px] object-cover bg-white shadow-sm shrink-0" alt="${escapeHtml(name)} app icon"/>
+        ${icon ? `<img src="${escapeHtml(icon)}" ${isTopItem ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="64" height="64" class="w-16 h-16 rounded-[18px] object-cover bg-white shadow-sm shrink-0" alt="${escapeHtml(name)} app icon"/>` : `<div class="w-16 h-16 rounded-[18px] bg-zinc-100 dark:bg-zinc-800 shrink-0" aria-hidden="true"></div>`}
         <div class="flex-1 min-w-0">
           <h3 class="font-bold text-base text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(name)}</h3>
-          <p class="text-xs text-zinc-500 truncate">${escapeHtml(category)}</p>
-          <div class="flex items-center gap-1.5 text-xs text-zinc-500 mt-1">
-            <span>${escapeHtml(rating)}</span><span class="text-amber-500 font-bold">★</span>
+          ${category ? `<p class="text-xs text-zinc-500 truncate">${escapeHtml(category)}</p>` : ''}
+          ${(rating || isNew) ? `<div class="flex items-center gap-1.5 text-xs text-zinc-500 mt-1">
+            ${rating ? `<span>${escapeHtml(rating)}</span><span class="text-amber-500 font-bold">★</span>` : ''}
             ${isNew ? `<span class="bg-blue-500/10 text-blue-600 text-[10px] font-bold px-1.5 py-0.5 rounded">NEW</span>` : ''}
-          </div>
+          </div>` : ''}
         </div>
         <span class="bg-black/5 dark:bg-white/10 text-zinc-900 dark:text-zinc-100 px-4 py-1 text-xs font-bold rounded-full select-none">DETAILS</span>
       </a>
@@ -590,20 +591,22 @@ export function renderNewApps(newApps: any[], settings: any): string {
     const name = getField(app, 'name');
     const slug = getField(app, 'slug');
     const category = getField(app, 'category');
-    const rating = getField(app, 'rating', '5.0');
-    const rawIcon = getField(app, 'icon_url') || '/logo.png';
-    const icon = optimizeImageUrl(rawIcon, 128);
+    const ratingRaw = getField(app, 'rating', '');
+    const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
+    const rating = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : '';
+    const rawIcon = getField(app, 'icon_url') || '';
+    const icon = rawIcon ? optimizeImageUrl(rawIcon, 128) : '';
     const isTopItem = i < 4;
     
     appsHtml += `
       <a href="/app/${encodeURIComponent(slug)}" class="flex items-center gap-4 p-4 hover:bg-black/5 dark:hover:bg-white/5 rounded-2xl transition border-b border-black/5 dark:border-white/5 text-left" title="${escapeHtml(name)} review and details">
         <span class="text-sm font-bold text-zinc-400 shrink-0 w-8 text-center">${i + 1}</span>
-        <img src="${escapeHtml(icon)}" ${isTopItem ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="64" height="64" class="w-16 h-16 rounded-[18px] object-cover bg-white shadow-sm shrink-0" alt="${escapeHtml(name)} app icon"/>
+        ${icon ? `<img src="${escapeHtml(icon)}" ${isTopItem ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="64" height="64" class="w-16 h-16 rounded-[18px] object-cover bg-white shadow-sm shrink-0" alt="${escapeHtml(name)} app icon"/>` : `<div class="w-16 h-16 rounded-[18px] bg-zinc-100 dark:bg-zinc-800 shrink-0" aria-hidden="true"></div>`}
         <div class="flex-1 min-w-0">
           <h3 class="font-bold text-base text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(name)}</h3>
-          <p class="text-xs text-zinc-500 truncate">${escapeHtml(category)}</p>
+          ${category ? `<p class="text-xs text-zinc-500 truncate">${escapeHtml(category)}</p>` : ''}
           <div class="flex items-center gap-1.5 text-xs text-zinc-500 mt-1">
-            <span>${escapeHtml(rating)}</span><span class="text-amber-500 font-bold">★</span>
+            ${rating ? `<span>${escapeHtml(rating)}</span><span class="text-amber-500 font-bold">★</span>` : ''}
             <span class="bg-blue-500/10 text-blue-600 text-[10px] font-bold px-1.5 py-0.5 rounded">NEW</span>
           </div>
         </div>

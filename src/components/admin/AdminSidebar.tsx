@@ -153,12 +153,13 @@ export const AdminSidebar = ({
   const resolvedAdminLogo = resolveSiteLogoUrl(settings);
   const getTransformedUrl = (url?: string) => {
     const trimmed = (url || '').trim();
-    if (!trimmed) return '/logo.png';
+    if (!trimmed) return '';
     if (trimmed.includes('res.cloudinary.com')) {
-      return getSizedLogoUrl(trimmed, 160, 'auto', 'c_fit') || '/logo.png';
+      return getSizedLogoUrl(trimmed, 160, 'auto', 'c_fit') || trimmed;
     }
     return trimmed;
   };
+  const sidebarLogoSrc = getTransformedUrl(resolvedAdminLogo);
 
   return (
     <>
@@ -183,13 +184,15 @@ export const AdminSidebar = ({
         <div className="flex flex-col h-full">
           <div className="p-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <img src={getTransformedUrl(resolvedAdminLogo)} 
-                alt="Admin Logo" 
-                className="w-10 h-10 object-contain drop-shadow-sm" 
-                loading="lazy" 
-                width={40} 
-                height={40} 
-              />
+              {sidebarLogoSrc && (
+                <img src={sidebarLogoSrc} 
+                  alt="Admin Logo" 
+                  className="w-10 h-10 object-contain drop-shadow-sm shrink-0" 
+                  loading="lazy" 
+                  width={40} 
+                  height={40} 
+                />
+              )}
               <div>
                 <h1 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">{settings?.site_title || 'MasterWorld'}</h1>
                 <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest">Admin Portal</p>

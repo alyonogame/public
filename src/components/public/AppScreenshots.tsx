@@ -141,7 +141,7 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Screenshot preview gallery"
-          className="fixed inset-0 z-[99999] bg-white/98 dark:bg-zinc-950/98 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden overscroll-none w-screen h-[100dvh]" 
+          className="fixed inset-0 z-[99999] bg-white dark:bg-zinc-950 overflow-hidden overscroll-none w-screen h-[100dvh]" 
           style={{ position: 'fixed' }}
         >
           {/* Header */}
@@ -149,7 +149,7 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
             <span
               aria-live="polite"
               aria-atomic="true"
-              className="font-semibold text-sm px-3.5 py-1.5 rounded-full bg-black/5 dark:bg-white/10 backdrop-blur-md"
+              className="font-semibold text-sm tabular-nums px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
             >
               {currentIndex + 1} / {app.screenshots.length}
             </span>
@@ -157,7 +157,7 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
               ref={closeButtonRef}
               type="button"
               onClick={closeLightbox}
-              className="w-11 h-11 flex items-center justify-center rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 transition-colors pointer-events-auto cursor-pointer active:scale-95"
+              className="w-11 h-11 flex items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 transition-colors pointer-events-auto cursor-pointer active:scale-95"
               aria-label="Close gallery"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -170,18 +170,18 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
               <button
                 type="button"
                 onClick={() => scrollToIndex(currentIndex - 1)}
-                className="flex items-center justify-center absolute left-3 sm:left-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/10 dark:bg-white/15 hover:bg-black/20 dark:hover:bg-white/25 backdrop-blur-md text-zinc-900 dark:text-white transition-all cursor-pointer active:scale-95"
+                className="flex items-center justify-center absolute left-3 sm:left-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-20 w-11 h-11 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white transition-colors cursor-pointer active:scale-95"
                 aria-label="Previous screenshot"
               >
-                <ChevronLeft className="w-6 h-6" aria-hidden="true" />
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => scrollToIndex(currentIndex + 1)}
-                className="flex items-center justify-center absolute right-3 sm:right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/10 dark:bg-white/15 hover:bg-black/20 dark:hover:bg-white/25 backdrop-blur-md text-zinc-900 dark:text-white transition-all cursor-pointer active:scale-95"
+                className="flex items-center justify-center absolute right-3 sm:right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-20 w-11 h-11 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white transition-colors cursor-pointer active:scale-95"
                 aria-label="Next screenshot"
               >
-                <ChevronRight className="w-6 h-6" aria-hidden="true" />
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             </>
           )}

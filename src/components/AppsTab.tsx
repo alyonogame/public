@@ -220,14 +220,18 @@ const AppsTab = React.memo(({ appsList, editingAppId, setEditingAppId, handleDel
                               : 'bg-slate-50/50 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300'
                         }`}
                       >
-                        <img 
-                          src={getOptimizedImageUrl(app.icon_url || '/logo.png', 80)} 
-                          loading="lazy"
-                          width={40}
-                          height={40}
-                          className="w-10 h-10 object-cover rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0" 
-                          alt="" 
-                        />
+                        {app.icon_url ? (
+                          <img 
+                            src={getOptimizedImageUrl(app.icon_url, 80)} 
+                            loading="lazy"
+                            width={40}
+                            height={40}
+                            className="w-10 h-10 object-cover rounded-xl border border-slate-200/60 dark:border-slate-700 shrink-0" 
+                            alt="" 
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl border border-slate-200/60 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0" aria-hidden="true" />
+                        )}
                         
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5">

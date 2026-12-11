@@ -64,34 +64,38 @@ export default function AppHeader({ app }: AppHeaderProps) {
         <h1 className="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
           {app.name}
         </h1>
-        <div className="text-[13px] xs:text-sm sm:text-[15px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 truncate">
-          {app.developer || "Developer"}
-        </div>
-        <div className="text-[11.5px] sm:text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
-          {app.is_hot && app.is_new ? (
-            <span className="inline-flex items-center rounded-[5px] overflow-hidden font-bold uppercase tracking-wider text-[9px] xs:text-[10px]">
-              <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
-              <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
-            </span>
-          ) : app.is_hot ? (
-            <span className="bg-red-600 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
-              HOT
-            </span>
-          ) : app.is_new ? (
-            <span className="bg-emerald-700 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
-              NEW
-            </span>
-          ) : null}
-          {app.safety_status === 'Verified' ? (
-            <span className="flex items-center text-emerald-700 dark:text-emerald-400 gap-1 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Verified
-            </span>
-          ) : (
-            <span className="flex items-center text-amber-600 dark:text-amber-400 gap-1 font-medium">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" /> {app.safety_status}
-            </span>
-          )}
-        </div>
+        {app.developer && (
+          <div className="text-[13px] xs:text-sm sm:text-[15px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 truncate">
+            {app.developer}
+          </div>
+        )}
+        {(app.is_hot || app.is_new || app.safety_status) && (
+          <div className="text-[11.5px] sm:text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
+            {app.is_hot && app.is_new ? (
+              <span className="inline-flex items-center rounded-[5px] overflow-hidden font-bold uppercase tracking-wider text-[9px] xs:text-[10px]">
+                <span className="bg-red-600 text-white px-1.5 py-0.5">HOT</span>
+                <span className="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span>
+              </span>
+            ) : app.is_hot ? (
+              <span className="bg-red-600 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
+                HOT
+              </span>
+            ) : app.is_new ? (
+              <span className="bg-emerald-700 text-white px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider text-[9px] xs:text-[10px]">
+                NEW
+              </span>
+            ) : null}
+            {app.safety_status === 'Verified' ? (
+              <span className="flex items-center text-emerald-700 dark:text-emerald-400 gap-1 font-medium">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> Verified
+              </span>
+            ) : app.safety_status ? (
+              <span className="flex items-center text-amber-600 dark:text-amber-400 gap-1 font-medium">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" /> {app.safety_status}
+              </span>
+            ) : null}
+          </div>
+        )}
       </div>
     </div>
   );

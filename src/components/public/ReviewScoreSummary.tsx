@@ -14,7 +14,7 @@ interface ReviewScoreSummaryProps {
 export function ReviewScoreSummary({ 
   appId, 
   appSlug, 
-  overallRating = 4.8, 
+  overallRating = 0, 
   totalReviewCount,
   stats: parentStats,
   displayedReviewsCount = 0
@@ -33,8 +33,11 @@ export function ReviewScoreSummary({
   const totalCount = Math.max(rawCount, displayedReviewsCount);
   const hasRealReviews = totalCount > 0;
 
-  const ratingVal = Number(activeStats?.averageRating) || overallRating || 4.8;
-  const averageValue = ratingVal.toFixed(1);
+  const rawRatingVal = hasRealReviews
+    ? Number(activeStats?.averageRating || overallRating || 0)
+    : Number(overallRating || 0);
+  const ratingVal = !isNaN(rawRatingVal) && rawRatingVal > 0 ? rawRatingVal : 0;
+  const averageValue = ratingVal > 0 ? ratingVal.toFixed(1) : '—';
 
   // Real star distribution from actual community reviews
   const starCounts: Record<string, number> = React.useMemo(() => {
@@ -65,12 +68,13 @@ export function ReviewScoreSummary({
             {[1, 2, 3, 4, 5].map((s) => (
               <Star 
                 key={`score-star-${s}`} 
-                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${s <= Math.round(Number(ratingVal)) ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}`} 
+                aria-hidden="true"
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${ratingVal > 0 && s <= Math.round(ratingVal) ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}`} 
               />
             ))}
           </div>
           <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {typeof totalCount === 'number' ? totalCount.toLocaleString() : totalCount} ratings
+            {totalCount > 0 ? `${totalCount.toLocaleString()} ${totalCount === 1 ? 'rating' : 'ratings'}` : 'No ratings yet'}
           </div>
         </div>
         {/* Distribution bars */}

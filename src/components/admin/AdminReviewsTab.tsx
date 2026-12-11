@@ -977,12 +977,16 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <img
-                            src={getOptimizedImageUrl(app.icon_url || '/logo.png', 96)}
-                            alt={app.name}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-200/60 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
-                            loading="lazy"
-                          />
+                          {app.icon_url ? (
+                            <img
+                              src={getOptimizedImageUrl(app.icon_url, 96)}
+                              alt={app.name}
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200/60 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl border border-slate-200/60 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0" aria-hidden="true" />
+                          )}
                           <div className="min-w-0">
                             <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                               {app.name}
@@ -1085,9 +1089,9 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              {selectedAppObj && (
+              {selectedAppObj && selectedAppObj.icon_url && (
                 <img
-                  src={getOptimizedImageUrl(selectedAppObj.icon_url || '/logo.png', 120)}
+                  src={getOptimizedImageUrl(selectedAppObj.icon_url, 120)}
                   alt={selectedAppObj.name}
                   className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
                 />

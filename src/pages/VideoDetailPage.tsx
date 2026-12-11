@@ -209,18 +209,18 @@ export default function VideoDetailPage() {
     "url": canonicalVideoUrl,
     "name": videoTitle,
     "description": videoDesc,
-    "thumbnailUrl": videoThumb || `${origin}/logo.png`,
+    ...(videoThumb ? { "thumbnailUrl": videoThumb } : {}),
     "uploadDate": uploadDateIso,
     "contentUrl": videoItem.youtube_url,
     ...(videoId ? { "embedUrl": `https://www.youtube.com/embed/${videoId}` } : {}),
     "publisher": {
       "@type": "Organization",
       "name": mockSettings?.site_title || "",
-      ...(origin ? {
-        "url": origin,
+      ...(origin ? { "url": origin } : {}),
+      ...(mockSettings?.logo_url ? {
         "logo": {
           "@type": "ImageObject",
-          "url": mockSettings?.logo_url || `${origin}/logo.png`
+          "url": mockSettings.logo_url
         }
       } : {})
     }

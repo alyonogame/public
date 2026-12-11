@@ -126,41 +126,46 @@ const Meta: React.FC<MetaProps> = ({
     setMetaTag('name', 'bingbot', robotsDirective);
 
     // 2b. Synchronize Favicon, Apple Touch Icon, and Google Search Result Multi-Size Icons in <head>
-    document.head.querySelectorAll('link[rel="icon"][type="image/svg+xml"], link[rel="icon"]:not([sizes])').forEach(el => el.remove());
-    const upsertIconLink = (rel: string, sizes: string | null, type: string | null, href: string) => {
-      if (!href) return;
-      const selector = sizes
-        ? `link[rel="${rel}"][sizes="${sizes}"][type="${type || ''}"]`
-        : `link[rel="${rel}"]:not([sizes])`;
-      let linkEl = document.head.querySelector(selector) as HTMLLinkElement | null;
-      if (!linkEl) {
-        linkEl = document.createElement('link');
-        linkEl.setAttribute('rel', rel);
-        document.head.appendChild(linkEl);
-      }
-      if (sizes) {
-        linkEl.setAttribute('sizes', sizes);
-      } else {
-        linkEl.removeAttribute('sizes');
-      }
-      if (type) {
-        linkEl.setAttribute('type', type);
-      } else {
-        linkEl.removeAttribute('type');
-      }
-      linkEl.setAttribute('href', href);
-    };
-    const sameOriginPrefix = origin || '';
-    upsertIconLink('icon', '48x48', 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
-    upsertIconLink('icon', '48x48', 'image/png', `${sameOriginPrefix}/favicon-48x48.png`);
-    upsertIconLink('icon', '96x96', 'image/png', `${sameOriginPrefix}/favicon-96x96.png`);
-    upsertIconLink('icon', '144x144', 'image/png', `${sameOriginPrefix}/favicon-144x144.png`);
-    upsertIconLink('icon', '192x192', 'image/png', `${sameOriginPrefix}/android-chrome-192x192.png`);
-    upsertIconLink('icon', '512x512', 'image/png', `${sameOriginPrefix}/android-chrome-512x512.png`);
-    upsertIconLink('icon', '32x32', 'image/png', `${sameOriginPrefix}/favicon-32x32.png`);
-    upsertIconLink('icon', '16x16', 'image/png', `${sameOriginPrefix}/favicon-16x16.png`);
-    upsertIconLink('shortcut icon', null, 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
-    upsertIconLink('apple-touch-icon', '180x180', 'image/png', `${sameOriginPrefix}/apple-touch-icon.png`);
+    const hasBrandIcon = Boolean(iconSet.masterFavicon || iconSet.masterLogo);
+    if (!hasBrandIcon) {
+      document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(el => el.remove());
+    } else {
+      document.head.querySelectorAll('link[rel="icon"][type="image/svg+xml"], link[rel="icon"]:not([sizes])').forEach(el => el.remove());
+      const upsertIconLink = (rel: string, sizes: string | null, type: string | null, href: string) => {
+        if (!href) return;
+        const selector = sizes
+          ? `link[rel="${rel}"][sizes="${sizes}"][type="${type || ''}"]`
+          : `link[rel="${rel}"]:not([sizes])`;
+        let linkEl = document.head.querySelector(selector) as HTMLLinkElement | null;
+        if (!linkEl) {
+          linkEl = document.createElement('link');
+          linkEl.setAttribute('rel', rel);
+          document.head.appendChild(linkEl);
+        }
+        if (sizes) {
+          linkEl.setAttribute('sizes', sizes);
+        } else {
+          linkEl.removeAttribute('sizes');
+        }
+        if (type) {
+          linkEl.setAttribute('type', type);
+        } else {
+          linkEl.removeAttribute('type');
+        }
+        linkEl.setAttribute('href', href);
+      };
+      const sameOriginPrefix = origin || '';
+      upsertIconLink('icon', '48x48', 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
+      upsertIconLink('icon', '48x48', 'image/png', `${sameOriginPrefix}/favicon-48x48.png`);
+      upsertIconLink('icon', '96x96', 'image/png', `${sameOriginPrefix}/favicon-96x96.png`);
+      upsertIconLink('icon', '144x144', 'image/png', `${sameOriginPrefix}/favicon-144x144.png`);
+      upsertIconLink('icon', '192x192', 'image/png', `${sameOriginPrefix}/android-chrome-192x192.png`);
+      upsertIconLink('icon', '512x512', 'image/png', `${sameOriginPrefix}/android-chrome-512x512.png`);
+      upsertIconLink('icon', '32x32', 'image/png', `${sameOriginPrefix}/favicon-32x32.png`);
+      upsertIconLink('icon', '16x16', 'image/png', `${sameOriginPrefix}/favicon-16x16.png`);
+      upsertIconLink('shortcut icon', null, 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
+      upsertIconLink('apple-touch-icon', '180x180', 'image/png', `${sameOriginPrefix}/apple-touch-icon.png`);
+    }
 
     if (!isIndexable) {
       setMetaTag('name', 'slurp', robotsDirective);
@@ -229,14 +234,18 @@ const Meta: React.FC<MetaProps> = ({
     setMetaTag('property', 'og:url', metaUrl);
     setMetaTag('property', 'og:title', fullTitle);
     setMetaTag('property', 'og:description', metaDescription);
-    setMetaTag('property', 'og:image', metaImage);
-    setMetaTag('property', 'og:image:secure_url', metaImage);
-    setMetaTag('property', 'og:image:type', 'image/jpeg');
-    const ogWidth = metaImage.includes('w_600') ? '600' : '1200';
-    const ogHeight = metaImage.includes('w_600') ? '600' : '630';
-    setMetaTag('property', 'og:image:width', ogWidth);
-    setMetaTag('property', 'og:image:height', ogHeight);
-    setMetaTag('property', 'og:image:alt', fullTitle);
+    if (metaImage) {
+      setMetaTag('property', 'og:image', metaImage);
+      setMetaTag('property', 'og:image:secure_url', metaImage);
+      setMetaTag('property', 'og:image:type', 'image/jpeg');
+      const ogWidth = metaImage.includes('w_600') ? '600' : '1200';
+      const ogHeight = metaImage.includes('w_600') ? '600' : '630';
+      setMetaTag('property', 'og:image:width', ogWidth);
+      setMetaTag('property', 'og:image:height', ogHeight);
+      setMetaTag('property', 'og:image:alt', fullTitle);
+    } else {
+      document.head.querySelectorAll('meta[property^="og:image" i]').forEach(el => el.remove());
+    }
     if (resolvedSiteName && (cleanPathLower === '/' || cleanPathLower === '')) {
       setMetaTag('property', 'og:site_name', resolvedSiteName);
       setMetaTag('name', 'application-name', resolvedSiteName);
@@ -275,10 +284,18 @@ const Meta: React.FC<MetaProps> = ({
     setMetaTag('name', 'twitter:url', metaUrl);
     setMetaTag('name', 'twitter:title', fullTitle);
     setMetaTag('name', 'twitter:description', metaDescription);
-    setMetaTag('name', 'twitter:image', metaImage);
-    setMetaTag('name', 'thumbnail', squareThumbnail);
-    setMetaTag('itemprop' as any, 'image', squareThumbnail);
-    setMetaTag('itemprop' as any, 'thumbnailUrl', squareThumbnail);
+    if (metaImage) {
+      setMetaTag('name', 'twitter:image', metaImage);
+    } else {
+      document.head.querySelectorAll('meta[name="twitter:image" i]').forEach(el => el.remove());
+    }
+    if (squareThumbnail) {
+      setMetaTag('name', 'thumbnail', squareThumbnail);
+      setMetaTag('itemprop' as any, 'image', squareThumbnail);
+      setMetaTag('itemprop' as any, 'thumbnailUrl', squareThumbnail);
+    } else {
+      document.head.querySelectorAll('meta[name="thumbnail" i], meta[itemprop="image"], meta[itemprop="thumbnailUrl"]').forEach(el => el.remove());
+    }
 
     // 8. Schema.org JSON-LD Structured Data in <head>
     const schemasToInject: any[] = [];
@@ -290,6 +307,14 @@ const Meta: React.FC<MetaProps> = ({
     if (videoSchema) schemasToInject.push(videoSchema);
 
     if (currentPath === '/' && !schema) {
+      const orgLogoObj = iconSet.searchLogo512
+        ? {
+            "@type": "ImageObject",
+            "url": iconSet.searchLogo512,
+            "width": 512,
+            "height": 512
+          }
+        : undefined;
       schemasToInject.push({
         "@context": "https://schema.org",
         "@type": "WebSite",
@@ -307,12 +332,7 @@ const Meta: React.FC<MetaProps> = ({
           "@id": `${origin}/#organization`,
           "name": siteTitle,
           "url": origin,
-          "logo": {
-            "@type": "ImageObject",
-            "url": iconSet.searchLogo512,
-            "width": 512,
-            "height": 512
-          }
+          ...(orgLogoObj ? { "logo": orgLogoObj } : {})
         }
       });
       schemasToInject.push({
@@ -321,13 +341,8 @@ const Meta: React.FC<MetaProps> = ({
         "@id": `${origin}/#organization`,
         "name": siteTitle,
         "url": origin,
-        "image": iconSet.searchLogo512,
-        "logo": {
-          "@type": "ImageObject",
-          "url": iconSet.searchLogo512,
-          "width": 512,
-          "height": 512
-        },
+        ...(iconSet.searchLogo512 ? { "image": iconSet.searchLogo512 } : {}),
+        ...(orgLogoObj ? { "logo": orgLogoObj } : {}),
         "description": metaDescription
       });
     }
@@ -390,6 +405,8 @@ const Meta: React.FC<MetaProps> = ({
     tags, 
     metaImage, 
     squareThumbnail,
+    iconSet.masterLogo,
+    iconSet.masterFavicon,
     iconSet.faviconIco,
     iconSet.searchLogo512,
     siteTitle, 

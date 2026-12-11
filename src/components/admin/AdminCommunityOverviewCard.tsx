@@ -448,14 +448,20 @@ export const AdminCommunityOverviewCard: React.FC<AdminCommunityOverviewCardProp
                 className="bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 p-3 rounded-2xl hover:border-blue-400 dark:hover:border-blue-500 transition-all cursor-pointer group flex flex-col justify-between"
               >
                 <div className="flex items-center gap-2.5">
-                  <img
-                    src={getOptimizedImageUrl(app.icon_url || '/logo.png', 80) || '/logo.png'}
-                    alt={app.name}
-                    className="w-10 h-10 rounded-xl object-cover bg-slate-200 dark:bg-slate-700 shadow-sm flex-shrink-0"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLElement).style.display = 'none';
-                    }}
-                  />
+                  {app.icon_url ? (
+                    <img
+                      src={getOptimizedImageUrl(app.icon_url, 80)}
+                      alt={app.name}
+                      className="w-10 h-10 rounded-xl object-cover bg-slate-200 dark:bg-slate-700 shadow-sm flex-shrink-0"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-500 dark:text-slate-400 flex-shrink-0">
+                      {(app.name || 'A').charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-black text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                       {app.name}

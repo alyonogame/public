@@ -63,7 +63,7 @@ export function sanitizeAppForPublicClient(app: any, keepRichDetails: boolean): 
     review_count: app.review_count,
     downloads: app.downloads,
     size: app.size || app.file_size,
-    file_size: app.file_size || app.size || '45 MB',
+    file_size: app.file_size || app.size || '',
     version: app.version,
     developer: app.developer,
     safety_status: app.safety_status,

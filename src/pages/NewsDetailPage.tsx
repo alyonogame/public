@@ -312,12 +312,14 @@ export default function NewsDetailPage() {
       "@type": "Organization",
       "name": mockSettings?.site_title || "",
       "url": origin,
-      "logo": {
-        "@type": "ImageObject",
-        "url": getAllSiteIconUrls(mockSettings, origin).searchLogo512 || mockSettings?.logo_url || `${origin}/logo.png`,
-        "width": 512,
-        "height": 512
-      }
+      ...((getAllSiteIconUrls(mockSettings, origin).searchLogo512 || mockSettings?.logo_url) ? {
+        "logo": {
+          "@type": "ImageObject",
+          "url": getAllSiteIconUrls(mockSettings, origin).searchLogo512 || mockSettings?.logo_url,
+          "width": 512,
+          "height": 512
+        }
+      } : {})
     }
   };
 

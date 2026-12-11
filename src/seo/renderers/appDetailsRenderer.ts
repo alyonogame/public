@@ -51,10 +51,10 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   if (!app) return `<div class="py-12 text-center"><h1 class="text-2xl font-bold mb-4 text-zinc-900 dark:text-zinc-100">App Not Found</h1><a href="/" class="text-blue-600 dark:text-blue-400 font-semibold hover:underline">Go Home</a></div>`;
 
   const name = getField(app, 'name');
-  const cat = getField(app, 'category', 'Card Game');
-  const version = getField(app, 'version', '1.0');
-  const size = getField(app, 'file_size', '45 MB');
-  const developer = getField(app, 'developer', 'Developer');
+  const cat = getField(app, 'category', '');
+  const version = getField(app, 'version', '');
+  const size = getField(app, 'file_size', '');
+  const developer = getField(app, 'developer', '');
   const cleanId = String(getField(app, 'id')).toLowerCase().trim();
 
   // Compute relatedNewsArticles identically to AppDetails.tsx & initialDataOptimizer.ts
@@ -69,7 +69,8 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   const catStats = (communityCatalogStats as any)?.appCounts || {};
   const hit = (cleanId && catStats[cleanId]) || (cleanSlug && catStats[cleanSlug]);
 
-  const rawRating = parseFloat(getField(app, 'rating')) || 4.5;
+  const parsedRawRating = parseFloat(getField(app, 'rating'));
+  const rawRating = !isNaN(parsedRawRating) && parsedRawRating > 0 ? parsedRawRating : 0;
   const rawCount = parseInt(String(getField(app, 'review_count') || getField(app, 'reviews') || '0').replace(/[^0-9]/g, ''), 10) || 0;
 
   let finalRating = rawRating;
@@ -101,8 +102,8 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   const totalCount = Math.max(finalCount, validReviews.length);
   const hasRealReviews = totalCount > 0;
-  const ratingVal = finalRating || 4.5;
-  const rating = ratingVal.toFixed(1);
+  const ratingVal = finalRating > 0 ? finalRating : 0;
+  const rating = ratingVal > 0 ? ratingVal.toFixed(1) : '—';
 
   const starCounts: Record<string, number> = rawStarCounts || (hasRealReviews ? generateNaturalStarDistribution(ratingVal, totalCount) : { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 });
   const getPercentage = (starNum: number) => {
@@ -112,14 +113,14 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
     return `${pct}%`;
   };
 
-  const rawIcon = getField(app, 'icon_url') || '/logo.png';
-  const icon = optimizeImageUrl(rawIcon, 256);
-  const iconSrcSet = getOptimizedImageSrcSet(rawIcon, [160, 240, 320]);
+  const rawIcon = getField(app, 'icon_url');
+  const icon = rawIcon ? optimizeImageUrl(rawIcon, 256) : '';
+  const iconSrcSet = rawIcon ? getOptimizedImageSrcSet(rawIcon, [160, 240, 320]) : '';
 
-  const rawDesc = app.description_html ? sanitizeHtml(app.description_html) : `<p>Comprehensive application profile and details for <strong>${escapeHtml(name)}</strong>.</p>`;
+  const rawDesc = app.description_html ? sanitizeHtml(app.description_html) : '';
   const desc = rawDesc;
   const rawFeatures = app.features_html ? sanitizeHtml(app.features_html) : '';
-  const features = (rawFeatures && stripHtml(rawFeatures).toLowerCase() !== stripHtml(desc).toLowerCase()) ? rawFeatures : '';
+  const features = (rawFeatures && (!desc || stripHtml(rawFeatures).toLowerCase() !== stripHtml(desc).toLowerCase())) ? rawFeatures : '';
 
   // Breadcrumbs category
   const mainCat = extractPrimaryCategory(cat);
@@ -548,7 +549,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
     </aside>
   ` : '';
 
-  const safetyStatus = getField(app, 'safety_status', 'Verified') || 'Verified';
+  const safetyStatus = getField(app, 'safety_status', '') || '';
 
   // 1:1 Layout Match with AppDetails.tsx
   return `
@@ -576,17 +577,17 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         <!-- 2.1 AppHeader -->
         <div class="flex w-full items-center gap-3.5 xs:gap-4 ml:gap-4.5 sm:gap-6 mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6 mt-1 sm:mt-2 text-left">
           <div class="relative w-[72px] h-[72px] xxs:w-[76px] xxs:h-[76px] xs:w-[84px] xs:h-[84px] ml:w-[92px] ml:h-[92px] sm:w-[112px] sm:h-[112px] md:w-[124px] md:h-[124px] lg:w-[132px] lg:h-[132px] shrink-0">
-            <div class="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative">
-              <img src="${escapeHtml(icon)}"${iconSrcSet ? ` srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} alt="${escapeHtml(name)} app icon" itemprop="image" loading="eager" fetchpriority="high" decoding="async" width="132" height="132" class="w-full h-full object-cover block relative z-10" />
+            <div class="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative flex items-center justify-center">
+              ${icon
+                ? `<img src="${escapeHtml(icon)}"${iconSrcSet ? ` srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} alt="${escapeHtml(name)} app icon" itemprop="image" loading="eager" fetchpriority="high" decoding="async" width="132" height="132" class="w-full h-full object-cover block relative z-10" />`
+                : `<span class="text-2xl sm:text-4xl font-bold text-zinc-400 dark:text-zinc-500 select-none">${escapeHtml((name || 'A').charAt(0).toUpperCase())}</span>`}
             </div>
           </div>
           <div class="flex flex-col justify-center flex-1 min-w-0">
             <h1 class="text-[19px] xxs:text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-4xl font-black sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-snug sm:leading-tight mb-0.5 xs:mb-1 break-words">
               ${escapeHtml(name)}
             </h1>
-            <div class="text-[13px] xs:text-sm ml:text-[15px] sm:text-base font-semibold text-blue-600 dark:text-blue-400 mb-1 truncate">
-              ${escapeHtml(developer)}
-            </div>
+            ${developer ? `<div class="text-[13px] xs:text-sm ml:text-[15px] sm:text-base font-semibold text-emerald-700 dark:text-emerald-400 mb-1 truncate">${escapeHtml(developer)}</div>` : ''}
             <div class="text-[11px] ml:text-xs sm:text-[13px] text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2 xs:gap-x-2.5 gap-y-1 mt-0.5 font-medium">
               ${(() => {
                 const isAppHot = app.is_hot === true || (app.is_hot && app.is_hot.booleanValue === true);
@@ -606,37 +607,57 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 <span class="flex items-center text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
                   <svg class="w-3.5 h-3.5 xs:w-4 xs:h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> Verified
                 </span>
-              ` : `
+              ` : safetyStatus ? `
                 <span class="flex items-center text-orange-500 gap-1 font-semibold">
                   <svg class="w-3.5 h-3.5 xs:w-4 xs:h-4 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg> ${escapeHtml(safetyStatus)}
                 </span>
-              `}
+              ` : ''}
             </div>
           </div>
         </div>
 
         <!-- 2.2 AppSpecsBar -->
-        <div class="w-full grid grid-cols-4 py-3 xs:py-3.5 ml:py-4 sm:py-4.5 mb-4 ml:mb-5 sm:mb-6 border-y border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50/20 dark:bg-zinc-900/15">
-          <div class="flex flex-col items-center justify-center px-1 xs:px-2 text-center min-w-0">
-            <div class="min-h-[26px] flex items-center justify-center gap-0.5 font-extrabold tabular-nums text-[13px] xs:text-sm ml:text-[15px] sm:text-base lg:text-[17px] text-zinc-900 dark:text-zinc-100">
-              <span>${isRated ? escapeHtml(rating) : '--'}</span>
-              <svg class="w-3 h-3 ml:w-3.5 ml:h-3.5 sm:w-4 sm:h-4 ${isRated ? 'fill-current text-orange-500' : 'text-zinc-300 dark:text-zinc-600'}" viewBox="0 0 24 24" fill="${isRated ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            </div>
-            <div class="text-[10px] xs:text-[11px] ml:text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-1 truncate max-w-full">${isRated ? 'Rating' : 'Unrated'}</div>
-          </div>
-          <div class="flex flex-col items-center justify-center px-1 xs:px-2 text-center border-l border-zinc-200 dark:border-zinc-800/80 min-w-0">
-            <div class="min-h-[26px] flex items-center justify-center font-extrabold tabular-nums text-[13px] xs:text-sm ml:text-[15px] sm:text-base lg:text-[17px] text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(size)}</div>
-            <div class="text-[10px] xs:text-[11px] ml:text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-1">Size</div>
-          </div>
-          <div class="flex flex-col items-center justify-center px-1 xs:px-2 text-center border-l border-zinc-200 dark:border-zinc-800/80 min-w-0">
-            <a href="${mainCatHref}" class="inline-flex items-center justify-center min-h-[26px] font-extrabold text-[11px] xs:text-xs ml:text-[12.5px] sm:text-sm text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 xs:px-2.5 sm:px-3 py-1 rounded-full leading-none truncate max-w-full transition-colors no-underline" title="View all ${escapeHtml(mainCat)} apps">${escapeHtml(mainCat)}</a>
-            <div class="text-[10px] xs:text-[11px] ml:text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-1">Type</div>
-          </div>
-          <div class="flex flex-col items-center justify-center px-1 xs:px-2 text-center border-l border-zinc-200 dark:border-zinc-800/80 min-w-0">
-            <div class="min-h-[26px] flex items-center justify-center font-extrabold tabular-nums text-[13px] xs:text-sm ml:text-[15px] sm:text-base lg:text-[17px] text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(version)}</div>
-            <div class="text-[10px] xs:text-[11px] ml:text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mt-1">Version</div>
-          </div>
-        </div>
+        ${(() => {
+          const specCols: string[] = [];
+          if (isRated) {
+            specCols.push(`
+              <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
+                <div class="min-h-[26px] flex items-center justify-center gap-1 font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
+                  <span>${escapeHtml(rating)}</span>
+                  <svg class="w-3.5 h-3.5 fill-current text-amber-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </div>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">Rating</div>
+              </div>
+            `);
+          }
+          if (size) {
+            specCols.push(`
+              <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
+                <div class="min-h-[26px] flex items-center justify-center font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(size)}</div>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Size</div>
+              </div>
+            `);
+          }
+          if (mainCat) {
+            specCols.push(`
+              <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
+                <a href="${mainCatHref}" class="min-h-[26px] inline-flex items-center justify-center font-bold text-[13px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 hover:text-emerald-700 dark:hover:text-emerald-400 leading-none truncate max-w-full transition-colors no-underline" title="View all ${escapeHtml(mainCat)} apps">${escapeHtml(mainCat)}</a>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Category</div>
+              </div>
+            `);
+          }
+          if (version) {
+            specCols.push(`
+              <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
+                <div class="min-h-[26px] flex items-center justify-center font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(version)}</div>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Version</div>
+              </div>
+            `);
+          }
+          if (specCols.length === 0) return '';
+          const colsClass = specCols.length === 1 ? 'grid-cols-1' : specCols.length === 2 ? 'grid-cols-2' : specCols.length === 3 ? 'grid-cols-3' : 'grid-cols-4';
+          return `<div class="w-full grid ${colsClass} py-3.5 sm:py-4 mb-5 sm:mb-6 border-y border-zinc-200 dark:border-zinc-800">${specCols.join('')}</div>`;
+        })()}
 
         <!-- 2.3 AppActionButtons -->
         <div class="flex flex-col sm:flex-row w-full justify-center items-center gap-2 xs:gap-2.5 select-none mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6">
@@ -681,19 +702,12 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         </div>
 
         <!-- 2.6 AppAboutSection -->
+        ${(app.custom_admin_box_html || desc || features || app.release_notes) ? `
         <div>
           <section aria-labelledby="app-overview-heading" class="w-full my-3 px-0 sm:px-4 md:px-6 text-left">
-            <div class="py-4 sm:py-6 border-t border-black/5 dark:border-white/5">
-              <div class="w-full pb-3 xs:pb-3.5 sm:pb-4 mb-3 xs:mb-4 sm:mb-5 flex items-center justify-between text-left select-none group border-b border-black/5 dark:border-white/5">
-                <div class="flex items-center gap-2.5 sm:gap-3 flex-1 pr-2 sm:pr-3">
-                  <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                  </div>
-                  <div>
-                    <h2 id="app-overview-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">About this app</h2>
-                    <p class="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Overview &amp; features</p>
-                  </div>
-                </div>
+            <div class="py-4 sm:py-6 border-t border-zinc-200/80 dark:border-zinc-800">
+              <div class="w-full pb-3 mb-4 border-b border-zinc-200/70 dark:border-zinc-800/80 text-left select-none">
+                <h2 id="app-overview-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">About this app</h2>
               </div>
               <div class="space-y-4 xs:space-y-5 sm:space-y-6 select-text">
                 ${app.custom_admin_box_html ? `
@@ -702,25 +716,24 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                     <div class="${RICH_HTML_CONTENT_STYLE}">${sanitizeHtml(app.custom_admin_box_html)}</div>
                   </div>
                 ` : ''}
-                <div>
-                  <div class="${RICH_HTML_CONTENT_STYLE}">${desc}</div>
-                </div>
+                ${desc ? `<div><div class="${RICH_HTML_CONTENT_STYLE}">${desc}</div></div>` : ''}
                 ${features ? `
-                  <div class="pt-4 sm:pt-5 border-t border-black/5 dark:border-white/5">
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2 sm:mb-3">Key App Features</h3>
+                  <div class="pt-4 sm:pt-5 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2.5">Key App Features</h3>
                     <div class="${RICH_HTML_CONTENT_STYLE}">${features}</div>
                   </div>
                 ` : ''}
                 ${app.release_notes ? `
-                  <div class="pt-4 sm:pt-5 border-t border-black/5 dark:border-white/5">
-                    <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2 sm:mb-3">What's New in Version ${escapeHtml(version)}</h3>
-                    <div class="bg-slate-50 dark:bg-zinc-900 rounded-xl p-3.5 sm:p-4 text-[14px] sm:text-[15px] text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap border border-black/5 dark:border-white/5">${escapeHtml(app.release_notes)}</div>
+                  <div class="pt-4 sm:pt-5 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2.5">What's New${version ? ` in Version ${escapeHtml(version)}` : ''}</h3>
+                    <div class="bg-zinc-50 dark:bg-zinc-900/60 rounded-xl p-4 text-[14px] sm:text-[15px] text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap border border-zinc-200 dark:border-zinc-800">${escapeHtml(app.release_notes)}</div>
                   </div>
                 ` : ''}
               </div>
             </div>
           </section>
         </div>
+        ` : ''}
 
         <!-- 2.7 AppSafetyBoxes -->
         <div>

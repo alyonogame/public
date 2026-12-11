@@ -637,14 +637,16 @@ export default function Home() {
       <div ref={tabBarRef} className="h-0 w-full" aria-hidden="true" />
       <PlayStoreTabs activeTab={activeTab} onTabChange={handleTabSelect} hideOnSearch={!!deferredSearchTerm} />
 
-      <HomeFilterBar
-        ratingFilter={ratingFilter}
-        setRatingFilter={setRatingFilter}
-        sortBy={sortBy}
-        setSortBy={setSortBy}
-        searchTerm={deferredSearchTerm}
-        activeTab={deferredActiveTab}
-      />
+      {(tabFilteredApps.length > 0 || ratingFilter !== 'all' || sortBy !== 'default' || Boolean(deferredSearchTerm)) && (
+        <HomeFilterBar
+          ratingFilter={ratingFilter}
+          setRatingFilter={setRatingFilter}
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          searchTerm={deferredSearchTerm}
+          activeTab={deferredActiveTab}
+        />
+      )}
 
       <HomeSearchResults
         searchTerm={deferredSearchTerm}
@@ -659,11 +661,8 @@ export default function Home() {
             <TopChartItem key={app.id || app.slug || index} rank={index + 1} app={app} />
           ))}
           {mockApps.length === 0 && (
-            <div className="py-10 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-4 border border-zinc-200 dark:border-zinc-800">
-              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">No apps available</h3>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                The database might be temporarily unavailable. Please check back later.
-              </p>
+            <div className="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-4 border border-zinc-200 dark:border-zinc-800">
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h3>
             </div>
           )}
         </div>
@@ -676,11 +675,22 @@ export default function Home() {
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />
             ))}
             {tabFilteredApps.length === 0 && (
-              <div className="py-10 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
-                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">No apps available</h3>
-                <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-                  The application catalog is currently being updated. Please check back shortly.
-                </p>
+              <div className="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                  {ratingFilter !== 'all' ? 'No matching applications' : 'No applications available yet'}
+                </h3>
+                {ratingFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRatingFilter('all');
+                      setSortBy('default');
+                    }}
+                    className="mt-3 min-h-[40px] px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Reset Filters
+                  </button>
+                )}
               </div>
             )}
           </div>

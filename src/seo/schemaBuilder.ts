@@ -62,14 +62,14 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     
     // Align live rating and count with community reviews and AppDetails
     const appIdentifier = getField(app, 'slug') || getField(app, 'id');
-    const seoFeed = await fetchSEOReviewsForApp(appIdentifier, getField(app, 'slug'), !isNaN(configuredRating) && configuredRating > 0 ? configuredRating : 4.5, name);
+    const seoFeed = await fetchSEOReviewsForApp(appIdentifier, getField(app, 'slug'), !isNaN(configuredRating) && configuredRating > 0 ? configuredRating : 0, name);
     const liveStats = seoFeed?.stats || null;
     
     const hasLiveReviews = Boolean(liveStats && Number(liveStats.totalReviews) > 0);
     const finalRating = hasLiveReviews
       ? Math.max(1.0, Math.min(5.0, Number(liveStats.averageRating)))
-      : (!isNaN(configuredRating) && configuredRating > 0 ? Math.max(1.0, Math.min(5.0, configuredRating)) : 4.5);
-    const clampedRating = Math.max(1.0, Math.min(5.0, finalRating));
+      : (!isNaN(configuredRating) && configuredRating > 0 ? Math.max(1.0, Math.min(5.0, configuredRating)) : 0);
+    const clampedRating = finalRating > 0 ? Math.max(1.0, Math.min(5.0, finalRating)) : 0;
 
     // Strictly real count of reviews present in Firebase / catalog
     const finalCount = hasLiveReviews 
@@ -82,12 +82,12 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
 
     const rawCat = getField(app, 'category');
     const specificCat = rawCat ? rawCat.split(',').map((c: string) => c.trim()).filter((c: string) => c && c.toLowerCase() !== 'all apps' && c.toLowerCase() !== 'all' && c.toLowerCase() !== 'apps' && c.toLowerCase() !== 'general')[0] : '';
-    const developer = getField(app, 'developer') || name || 'Official';
-    const fileSize = getField(app, 'file_size') || '45 MB';
-    const version = getField(app, 'version') || '1.0';
+    const developer = getField(app, 'developer') || name || '';
+    const fileSize = getField(app, 'file_size') || '';
+    const version = getField(app, 'version') || '';
 
     const appPageUrl = params.url || `${hostOrigin}/app/${getField(app, 'slug')}`;
-    const ratingValue = parseFloat(clampedRating.toFixed(1));
+    const ratingValue = clampedRating > 0 ? parseFloat(clampedRating.toFixed(1)) : 0;
 
     // Sample reviews for Rich Snippet compliance
     let validReviews: any[] = [];
@@ -130,14 +130,16 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       "url": appPageUrl,
       "operatingSystem": "Android",
       "applicationCategory": category,
-      "image": appSquareIcon,
-      "description": desc,
-      "fileSize": fileSize,
-      "softwareVersion": version,
-      "author": {
-        "@type": "Organization",
-        "name": developer
-      },
+      ...(appSquareIcon ? { "image": appSquareIcon } : {}),
+      ...(desc ? { "description": desc } : {}),
+      ...(fileSize ? { "fileSize": fileSize } : {}),
+      ...(version ? { "softwareVersion": version } : {}),
+      ...(developer ? {
+        "author": {
+          "@type": "Organization",
+          "name": developer
+        }
+      } : {}),
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -145,7 +147,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       }
     };
 
-    if (validCount > 0) {
+    if (validCount > 0 && ratingValue > 0) {
       softwareAppSchema["aggregateRating"] = {
         "@type": "AggregateRating",
         "ratingValue": ratingValue,
@@ -328,7 +330,17 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       getField(v, 'image_url') ||
       getYoutubeThumbnail(youtubeUrl) ||
       params.logoUrl;
-    const sameOriginLogo = params.logoUrl || (hostOrigin ? `${hostOrigin}/logo.png` : '/logo.png');
+    const sameOriginLogo = params.logoUrl || '';
+    const publisherLogo = sameOriginLogo
+      ? {
+          "logo": {
+            "@type": "ImageObject",
+            "url": sameOriginLogo,
+            "width": 512,
+            "height": 512
+          }
+        }
+      : {};
 
     schemas.push({
       "@context": "https://schema.org",
@@ -336,7 +348,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       "@id": `${videoUrl}#video`,
       "name": videoTitle,
       "description": videoDesc,
-      "thumbnailUrl": thumb,
+      ...(thumb ? { "thumbnailUrl": thumb } : {}),
       "uploadDate": uploadDate,
       "url": videoUrl,
       ...(youtubeUrl ? { "contentUrl": youtubeUrl } : {}),
@@ -346,12 +358,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle,
         "url": hostOrigin,
-        "logo": {
-          "@type": "ImageObject",
-          "url": sameOriginLogo,
-          "width": 512,
-          "height": 512
-        }
+        ...publisherLogo
       }
     });
     schemas.push({
@@ -392,7 +399,17 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       ]
     });
   } else if (params.pageType === 'collection') {
-    const sameOriginLogo = params.logoUrl || (hostOrigin ? `${hostOrigin}/logo.png` : '/logo.png');
+    const sameOriginLogo = params.logoUrl || '';
+    const publisherLogo = sameOriginLogo
+      ? {
+          "logo": {
+            "@type": "ImageObject",
+            "url": sameOriginLogo,
+            "width": 512,
+            "height": 512
+          }
+        }
+      : {};
     const collectionSchema: any = {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
@@ -412,12 +429,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle,
         "url": hostOrigin,
-        "logo": {
-          "@type": "ImageObject",
-          "url": sameOriginLogo,
-          "width": 512,
-          "height": 512
-        }
+        ...publisherLogo
       }
     };
 
@@ -452,7 +464,17 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       });
     }
   } else if (params.pageType === 'home') {
-    const sameOriginLogo = params.logoUrl || (hostOrigin ? `${hostOrigin}/logo.png` : '/logo.png');
+    const sameOriginLogo = params.logoUrl || '';
+    const publisherLogo = sameOriginLogo
+      ? {
+          "logo": {
+            "@type": "ImageObject",
+            "url": sameOriginLogo,
+            "width": 512,
+            "height": 512
+          }
+        }
+      : {};
     schemas.push({
       "@context": "https://schema.org",
       "@type": "WebSite",
@@ -470,12 +492,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle,
         "url": hostOrigin,
-        "logo": {
-          "@type": "ImageObject",
-          "url": sameOriginLogo,
-          "width": 512,
-          "height": 512
-        }
+        ...publisherLogo
       }
     });
 
@@ -486,19 +503,23 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       "@id": `${hostOrigin}/#organization`,
       "name": params.siteTitle || '',
       "url": hostOrigin,
-      "image": sameOriginLogo,
-      "logo": {
-        "@type": "ImageObject",
-        "url": sameOriginLogo,
-        "width": 512,
-        "height": 512
-      },
+      ...(sameOriginLogo ? { "image": sameOriginLogo } : {}),
+      ...publisherLogo,
       "description": params.description || ''
     });
   } else {
     // Static pages (/about, /contact, /terms, /privacy, /faq, /developers, /videos, etc.):
-    // Emit WebPage schema linked to WebSite and Organization so Google Search associates site name and brand logo
-    const sameOriginLogo = params.logoUrl || (hostOrigin ? `${hostOrigin}/logo.png` : '/logo.png');
+    const sameOriginLogo = params.logoUrl || '';
+    const publisherLogo = sameOriginLogo
+      ? {
+          "logo": {
+            "@type": "ImageObject",
+            "url": sameOriginLogo,
+            "width": 512,
+            "height": 512
+          }
+        }
+      : {};
     schemas.push({
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -519,12 +540,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle,
         "url": hostOrigin,
-        "logo": {
-          "@type": "ImageObject",
-          "url": sameOriginLogo,
-          "width": 512,
-          "height": 512
-        }
+        ...publisherLogo
       }
     });
 
@@ -536,13 +552,8 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle || '',
         "url": hostOrigin,
-        "image": sameOriginLogo,
-        "logo": {
-          "@type": "ImageObject",
-          "url": sameOriginLogo,
-          "width": 512,
-          "height": 512
-        },
+        ...(sameOriginLogo ? { "image": sameOriginLogo } : {}),
+        ...publisherLogo,
         "description": params.description || ''
       });
     }

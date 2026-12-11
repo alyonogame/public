@@ -708,10 +708,10 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
   } catch (e) {}
   
   if (!pageOgImage) {
-    pageOgImage = logoUrl || `${domain}/logo.png`;
+    pageOgImage = logoUrl || '';
   }
   
-  pageOgImage = getOgImageUrl(pageOgImage, domain, pageType === 'news');
+  pageOgImage = pageOgImage ? getOgImageUrl(pageOgImage, domain, pageType === 'news') : '';
 
   // Generate full pre-rendered semantic HTML directly from database for all public catalog & detail pages
   const isAdminPath = cleanPathLower.startsWith('/admin') || cleanPathLower.startsWith('/masterworld') || cleanPathLower === '/login' || cleanPathLower.startsWith('/login/');

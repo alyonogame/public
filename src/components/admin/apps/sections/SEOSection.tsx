@@ -162,7 +162,7 @@ export const SEOSection = ({ formFields, handleFieldChange }: SEOSectionProps) =
               className="w-16 h-10 object-cover rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 shadow-xs shrink-0" 
               alt="og-preview" 
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/logo.png';
+                (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
           ) : null}

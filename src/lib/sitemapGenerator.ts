@@ -72,7 +72,7 @@ export const normalizeSitemapImageUrl = (
     candidate = typeof fallbackUrl === 'string' ? fallbackUrl.trim() : '';
   }
   if (!candidate) {
-    return cleanHost ? `${cleanHost}/logo.png` : '/logo.png';
+    return '';
   }
   if (!candidate.startsWith('http://') && !candidate.startsWith('https://')) {
     candidate = `${cleanHost}${candidate.startsWith('/') ? '' : '/'}${candidate}`;

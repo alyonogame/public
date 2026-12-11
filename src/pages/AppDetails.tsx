@@ -131,10 +131,10 @@ export default function AppDetails() {
       yellow_box_msg: resolvedApp.yellow_box_msg || '',
       red_box_msg: resolvedApp.red_box_msg || '',
       idea_box_msg: resolvedApp.idea_box_msg || '',
-      file_size: resolvedApp.file_size || '45 MB',
-      version: resolvedApp.version || '1.0',
-      developer: resolvedApp.developer || 'Developer',
-      safety_status: resolvedApp.safety_status || 'Verified',
+      file_size: resolvedApp.file_size || '',
+      version: resolvedApp.version || '',
+      developer: resolvedApp.developer || '',
+      safety_status: resolvedApp.safety_status || '',
     };
   }, [slug, mockApps, fetchedApp]);
   
@@ -418,15 +418,16 @@ export default function AppDetails() {
     return trimmed;
   };
   
-  const desc = cleanSeoDescription(app.seo_description || app.meta_description) || (app.description_html ? stripHtml(app.description_html).substring(0, 160) : `${app.name} application specifications`);
+  const desc = cleanSeoDescription(app.seo_description || app.meta_description) || (app.description_html ? stripHtml(app.description_html).substring(0, 160) : '');
   const ogImage = app.og_image_url || app.icon_url;
 
   const staticStats = getCachedLiveAppStats(app?.id, app?.slug) || getCachedLiveAppStats(slug, slug);
   const activeStats = (liveStats && Number(liveStats.totalReviews) > 0) ? liveStats : staticStats;
   const hasLiveReviews = Boolean(activeStats && Number(activeStats.totalReviews) > 0);
+  const parsedAppRating = app.rating ? parseFloat(String(app.rating)) : NaN;
   const realRatingVal = hasLiveReviews
     ? Math.max(1.0, Math.min(5.0, parseFloat(String(activeStats.averageRating))))
-    : (app.rating ? Math.max(1.0, Math.min(5.0, parseFloat(String(app.rating)))) : 4.5);
+    : (!isNaN(parsedAppRating) && parsedAppRating > 0 ? Math.max(1.0, Math.min(5.0, parsedAppRating)) : 0);
   const configuredCount = parseInt(String(app.review_count || (app as any).reviews || '').replace(/[^0-9]/g, ''), 10) || 0;
   const realReviewCount = hasLiveReviews 
     ? Number(activeStats.totalReviews) 

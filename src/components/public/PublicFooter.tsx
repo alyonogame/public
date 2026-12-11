@@ -55,8 +55,8 @@ export function PublicFooter() {
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
         
         {/* Brand Header Line */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-6">
-          {(siteTitle || (activeFooterLogo && logoErrorStage < 2)) && (
+        {(siteTitle || (activeFooterLogo && logoErrorStage < 2)) && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-6">
             <Link 
               to="/" 
               className="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-white hover:opacity-80 transition-opacity inline-flex items-center gap-2 w-fit"
@@ -69,7 +69,8 @@ export function PublicFooter() {
                   height={26}
                   loading="lazy"
                   decoding="async"
-                  alt={`${siteTitle || 'Official'} Logo`}
+                  alt=""
+                  aria-hidden="true"
                   className="w-6 h-6 object-contain shrink-0"
                   onError={() => {
                     setLogoErrorStage(prev => (prev === 0 && optimizedFooterLogo !== resolvedLogoUrl ? 1 : 2));
@@ -78,12 +79,8 @@ export function PublicFooter() {
               )}
               {siteTitle && <span>{siteTitle}</span>}
             </Link>
-          )}
-
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-snug">
-            Independent application transparency, safety benchmarking, and reviews.
-          </p>
-        </div>
+          </div>
+        )}
 
         {/* Clean 3-Column Editorial Navigation Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8 mb-6 sm:mb-8 text-left">
@@ -153,61 +150,73 @@ export function PublicFooter() {
             &copy; {new Date().getFullYear()}{siteTitle ? <> <span className="font-medium text-zinc-800 dark:text-zinc-200">{siteTitle}</span>.</> : ''} All rights reserved.
           </p>
 
-          <div className="flex items-center gap-2">
-            <a 
-              aria-label="Facebook" 
-              href={settings?.social_links?.facebook || 'https://facebook.com'} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className={socialBtnClass}
-            >
-              <Facebook className="w-4 h-4 fill-current" aria-hidden="true" />
-            </a>
+          {(settings?.social_links?.facebook ||
+            settings?.social_links?.instagram ||
+            settings?.social_links?.youtube ||
+            settings?.social_links?.twitter ||
+            settings?.social_links?.linkedin) && (
+            <div className="flex items-center gap-2">
+              {settings?.social_links?.facebook && (
+                <a 
+                  aria-label="Facebook" 
+                  href={settings.social_links.facebook} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className={socialBtnClass}
+                >
+                  <Facebook className="w-4 h-4 fill-current" aria-hidden="true" />
+                </a>
+              )}
 
-            <a 
-              aria-label="Instagram" 
-              href={settings?.social_links?.instagram || 'https://instagram.com'} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className={socialBtnClass}
-            >
-              <Instagram className="w-4 h-4" aria-hidden="true" />
-            </a>
+              {settings?.social_links?.instagram && (
+                <a 
+                  aria-label="Instagram" 
+                  href={settings.social_links.instagram} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className={socialBtnClass}
+                >
+                  <Instagram className="w-4 h-4" aria-hidden="true" />
+                </a>
+              )}
 
-            <a 
-              aria-label="YouTube" 
-              href={settings?.social_links?.youtube || 'https://youtube.com'} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className={socialBtnClass}
-            >
-              <Youtube className="w-4 h-4 fill-current" aria-hidden="true" />
-            </a>
+              {settings?.social_links?.youtube && (
+                <a 
+                  aria-label="YouTube" 
+                  href={settings.social_links.youtube} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className={socialBtnClass}
+                >
+                  <Youtube className="w-4 h-4 fill-current" aria-hidden="true" />
+                </a>
+              )}
 
-            {settings?.social_links?.twitter && (
-              <a 
-                aria-label="Twitter" 
-                href={settings.social_links.twitter} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className={socialBtnClass}
-              >
-                <Twitter className="w-4 h-4 fill-current" aria-hidden="true" />
-              </a>
-            )}
+              {settings?.social_links?.twitter && (
+                <a 
+                  aria-label="Twitter" 
+                  href={settings.social_links.twitter} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className={socialBtnClass}
+                >
+                  <Twitter className="w-4 h-4 fill-current" aria-hidden="true" />
+                </a>
+              )}
 
-            {settings?.social_links?.linkedin && (
-              <a 
-                aria-label="LinkedIn" 
-                href={settings.social_links.linkedin} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className={socialBtnClass}
-              >
-                <Linkedin className="w-4 h-4 fill-current" aria-hidden="true" />
-              </a>
-            )}
-          </div>
+              {settings?.social_links?.linkedin && (
+                <a 
+                  aria-label="LinkedIn" 
+                  href={settings.social_links.linkedin} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className={socialBtnClass}
+                >
+                  <Linkedin className="w-4 h-4 fill-current" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
 
         </div>
 

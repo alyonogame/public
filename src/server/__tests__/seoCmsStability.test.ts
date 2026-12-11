@@ -6,6 +6,8 @@ import { getPagePreRender } from '../../seo/preRenderEngine';
 import { renderAppDetails } from '../../seo/renderers/appDetailsRenderer';
 import { generateNewsSitemapXml } from '../../lib/sitemapGenerator';
 import { getAllPublicCategories } from '../../lib/seoUtils';
+import { getAllSiteIconUrls } from '../../seo/utils';
+import { renderHeader, renderFooter } from '../../seo/renderers/common';
 
 const BASE_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -155,10 +157,77 @@ test('generateNewsSitemapXml includes id-fallback public news and excludes draft
   assert.ok(!xml.includes('secret-draft-news'));
 });
 
-test('appDetailsRenderer uses unified fallbacks matching client hydration defaults', () => {
-  const html = renderAppDetails('alpha-game', [MOCK_DATASET.apps[0]], MOCK_DATASET.settings);
-  assert.ok(html.includes('45 MB'));
-  assert.ok(html.includes('1.0'));
-  assert.ok(html.includes('Developer'));
-  assert.ok(!html.includes('Verified Developer'));
+test('appDetailsRenderer never fabricates missing specs and renders real Admin fields accurately', () => {
+  const minimalHtml = renderAppDetails('alpha-game', [MOCK_DATASET.apps[0]], MOCK_DATASET.settings);
+  assert.ok(!minimalHtml.includes('45 MB'), 'Must not fabricate 45 MB file size');
+  assert.ok(!minimalHtml.includes('Verified Developer'), 'Must not fabricate Verified Developer');
+  assert.ok(!minimalHtml.includes('Comprehensive application profile'), 'Must not invent fallback description');
+
+  const fullApp = {
+    ...MOCK_DATASET.apps[0],
+    file_size: '62 MB',
+    version: '2.4.1',
+    developer: 'Studio Alpha',
+    description_html: '<p>Real admin overview.</p>'
+  };
+  const fullHtml = renderAppDetails('alpha-game', [fullApp], MOCK_DATASET.settings);
+  assert.ok(fullHtml.includes('62 MB'));
+  assert.ok(fullHtml.includes('2.4.1'));
+  assert.ok(fullHtml.includes('Studio Alpha'));
+  assert.ok(fullHtml.includes('Real admin overview.'));
+});
+
+test('master clone emits zero built-in logos or favicons when Admin logo is unconfigured, and full icon suite when configured', async () => {
+  const emptyIcons = getAllSiteIconUrls({}, 'https://example.com');
+  assert.equal(emptyIcons.masterLogo, '');
+  assert.equal(emptyIcons.masterFavicon, '');
+  assert.equal(emptyIcons.headerLogo, '');
+  assert.equal(emptyIcons.searchLogo512, '');
+  assert.equal(emptyIcons.faviconIco, '');
+  assert.equal(emptyIcons.favicon48, '');
+  assert.equal(emptyIcons.appleTouch180, '');
+  assert.equal(emptyIcons.pwa192, '');
+  assert.equal(emptyIcons.pwa512, '');
+
+  const emptyHeader = renderHeader({});
+  assert.ok(!emptyHeader.includes('w-9 h-9 bg-blue-500'), 'SSR header must not render built-in blue fallback logo box');
+  assert.ok(!emptyHeader.includes('/logo.png'), 'SSR header must not reference hardcoded /logo.png');
+  assert.ok(!emptyHeader.includes('<img'), 'SSR header must not render img when Admin logo is empty');
+
+  const emptyFooter = renderFooter({});
+  assert.ok(!emptyFooter.includes('/logo.png'), 'SSR footer must not reference hardcoded /logo.png');
+  assert.ok(!emptyFooter.includes('facebook.com'), 'SSR footer must not emit hardcoded social URLs');
+  assert.ok(!emptyFooter.includes('Independent application transparency'), 'SSR footer must not emit hardcoded tagline');
+
+  const emptyDataset = {
+    settings: {},
+    apps: [],
+    news: [],
+    videos: []
+  };
+  const emptyHome = await injectSeoTags(BASE_TEMPLATE, '/', 'https://example.com', '', emptyDataset);
+  assert.ok(!/rel=["'](?:shortcut )?icon["']/i.test(emptyHome.html), 'SSR head must not emit favicon link when Admin logo is unconfigured');
+  assert.ok(!/rel=["']apple-touch-icon["']/i.test(emptyHome.html), 'SSR head must not emit apple-touch-icon when Admin logo is unconfigured');
+  assert.ok(!emptyHome.html.includes('/logo.png'), 'SSR output must not contain hardcoded /logo.png fallback');
+
+  const adminSettings = {
+    site_title: 'BrandX',
+    logo_url: 'https://res.cloudinary.com/demo/image/upload/v1/brand.png'
+  };
+  const adminIcons = getAllSiteIconUrls(adminSettings, 'https://example.com');
+  assert.ok(adminIcons.headerLogo.includes('res.cloudinary.com/demo/image/upload/'));
+  assert.ok(adminIcons.favicon48.includes('w_48,h_48'));
+  assert.ok(adminIcons.appleTouch180.includes('w_180,h_180'));
+  assert.equal(adminIcons.faviconIco, 'https://example.com/favicon.ico');
+
+  const adminHeader = renderHeader(adminSettings);
+  assert.ok(adminHeader.includes('<img src="https://res.cloudinary.com/demo/image/upload/'));
+  assert.ok(adminHeader.includes('BrandX'));
+
+  const adminHome = await injectSeoTags(BASE_TEMPLATE, '/', 'https://example.com', '', {
+    ...emptyDataset,
+    settings: adminSettings
+  });
+  assert.ok(/rel=["']icon["']/i.test(adminHome.html), 'SSR head must emit favicon links once Admin configures logo_url');
+  assert.ok(/rel=["']apple-touch-icon["']/i.test(adminHome.html), 'SSR head must emit apple-touch-icon once Admin configures logo_url');
 });

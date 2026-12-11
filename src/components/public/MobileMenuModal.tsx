@@ -16,7 +16,6 @@ import {
   Bell, 
   X, 
   ChevronRight,
-  Shield,
   ExternalLink,
   Search,
   Clock,
@@ -132,7 +131,7 @@ export function MobileMenuModal({
     if (url && url.includes('res.cloudinary.com')) {
       return getSizedLogoUrl(url, 160, 'auto', 'c_fit');
     }
-    return url || '/logo.png';
+    return url || '';
   };
 
   if (!isOpen) return null;
@@ -153,41 +152,23 @@ export function MobileMenuModal({
           aria-label={`${siteTitle || 'Home'} — Homepage`}
           className="flex items-center gap-2.5 min-w-0 min-h-[44px] rounded-lg"
         >
-          <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 p-0.5 flex items-center justify-center shrink-0" aria-hidden="true">
-            {logoUrl && logoErrorStage < 3 ? (
-              <img 
-                src={
-                  logoErrorStage === 0
-                    ? getTransformedUrl(logoUrl)
-                    : logoErrorStage === 1
-                      ? logoUrl
-                      : '/logo.png'
-                } 
-                alt="" 
-                className="w-full h-full object-contain rounded"
-                loading="lazy" 
-                width={32} 
-                height={32}
-                onError={() => {
-                  setLogoErrorStage(prev => {
-                    if (prev === 0 && getTransformedUrl(logoUrl) !== logoUrl) return 1;
-                    if (prev <= 1 && logoUrl !== '/logo.png') return 2;
-                    return 3;
-                  });
-                }}
-              />
-            ) : (
-              <Shield className="w-4 h-4 text-zinc-600 dark:text-zinc-300" />
-            )}
-          </div>
+          {logoUrl && logoErrorStage < 2 && (
+            <img 
+              src={logoErrorStage === 0 ? getTransformedUrl(logoUrl) : logoUrl} 
+              alt="" 
+              aria-hidden="true"
+              className="w-8 h-8 object-contain shrink-0"
+              loading="lazy" 
+              width={32} 
+              height={32}
+              onError={() => {
+                setLogoErrorStage(prev => (prev === 0 && getTransformedUrl(logoUrl) !== logoUrl ? 1 : 2));
+              }}
+            />
+          )}
           <div className="min-w-0">
-            {siteTitle && (
-              <div className="text-sm font-bold tracking-tight truncate leading-none text-zinc-900 dark:text-white mb-1">
-                {siteTitle}
-              </div>
-            )}
-            <div className="text-xs text-zinc-600 dark:text-zinc-400 font-medium leading-none">
-              Transparency Directory
+            <div className="text-sm font-bold tracking-tight truncate leading-none text-zinc-900 dark:text-white">
+              {siteTitle || 'Menu'}
             </div>
           </div>
         </Link>

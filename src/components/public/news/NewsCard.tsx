@@ -52,45 +52,46 @@ function NewsCardComponent({ item, index, onShare }: NewsCardProps) {
             onError={() => setImgError(true)}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500/10 to-indigo-500/10">
-            <span className="text-xl font-black text-blue-600/30 dark:text-blue-400/30 tracking-widest uppercase">
+          <div className="w-full h-full flex items-center justify-center bg-zinc-100 dark:bg-zinc-800/70">
+            <span className="text-sm font-semibold text-zinc-400 dark:text-zinc-500 tracking-wider uppercase">
               {category || 'News'}
             </span>
-          </div>
-        )}
-        {item.is_pinned && (
-          <div className="absolute top-2.5 left-2.5 bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow flex items-center gap-1 z-10">
-            <Pin className="w-3 h-3 fill-white" />
-            <span>Pinned</span>
-          </div>
-        )}
-        {category && (
-          <div className="absolute bottom-2.5 left-2.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-white/10 z-10">
-            {category}
           </div>
         )}
       </Link>
 
       <div className="p-4 sm:p-5 flex-1 flex flex-col">
-        <div className="flex items-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
-          {formattedDate && (
-            <>
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
+        {(item.is_pinned || category || formattedDate || readingTime) && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+            {item.is_pinned && (
+              <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+                <Pin className="w-3 h-3" aria-hidden="true" />
+                <span>Pinned</span>
+              </span>
+            )}
+            {category && (
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {category}
+              </span>
+            )}
+            {formattedDate && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{formattedDate}</span>
               </span>
-              <span>•</span>
-            </>
-          )}
-          <span className="flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            <span>{readingTime}</span>
-          </span>
-        </div>
+            )}
+            {readingTime && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{readingTime}</span>
+              </span>
+            )}
+          </div>
+        )}
 
         <Link 
           to={articleUrl} 
-          className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors block mb-2 no-underline"
+          className="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors block mb-2 no-underline"
         >
           <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white line-clamp-2 leading-snug">
             {item.title}
@@ -106,7 +107,7 @@ function NewsCardComponent({ item, index, onShare }: NewsCardProps) {
         <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold mt-auto">
           <Link 
             to={articleUrl}
-            className="min-h-[38px] text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 no-underline"
+            className="min-h-[44px] text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 no-underline"
           >
             <span>Read Article →</span>
           </Link>
@@ -117,11 +118,11 @@ function NewsCardComponent({ item, index, onShare }: NewsCardProps) {
               e.stopPropagation();
               onShare(item);
             }}
-            className="w-10 h-10 -mr-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-11 h-11 -mr-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
             title="Share article"
             aria-label="Share article"
           >
-            <Share2 className="w-4 h-4" />
+            <Share2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
