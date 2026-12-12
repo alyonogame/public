@@ -25,11 +25,11 @@ export function optimizeInitialDataForRoute(
 
   if (isAdminPath) {
     return {
-      apps: baseApps,
-      settings: data.settings || {},
-      news: data.news || [],
-      videos: data.videos || [],
-      developers: data.developers || data.settings?.developers || []
+      apps: [],
+      settings: {},
+      news: [],
+      videos: [],
+      developers: []
     };
   }
 

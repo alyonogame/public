@@ -308,16 +308,21 @@ communityRouter.get('/api/v1/admin/community/aistudio-settings', async (_req, re
     const savedCustomKey = (brainData?.config?.apiKey || '').trim();
     const hasCustomKey = isValidGeminiApiKey(savedCustomKey);
 
-    const responseConfig = brainData?.config && Object.keys(brainData.config).length > 0
-      ? {
-          ...brainData.config,
-          model: brainData.config.model ? normalizeGeminiModelId(brainData.config.model) : undefined,
-          apiKey: hasCustomKey ? savedCustomKey : undefined
-        }
-      : null;
+    let responseConfig: Record<string, any> | null = null;
+    if (brainData?.config && Object.keys(brainData.config).length > 0) {
+      const { apiKey: _redactedKey, ...safeCfg } = brainData.config;
+      responseConfig = {
+        ...safeCfg,
+        model: safeCfg.model ? normalizeGeminiModelId(safeCfg.model) : undefined,
+        hasCustomKey,
+        customKeyMask: hasCustomKey ? maskGeminiApiKey(savedCustomKey) : ''
+      };
+    }
 
     return res.json({
       success: true,
+      hasCustomKey,
+      customKeyMask: hasCustomKey ? maskGeminiApiKey(savedCustomKey) : '',
       hasServerEnvKey,
       serverEnvKeyMask: hasServerEnvKey ? maskGeminiApiKey(rawEnvKey) : '',
       activeKeySource: hasCustomKey ? 'custom' : hasServerEnvKey ? 'server_env' : 'none',
@@ -328,7 +333,7 @@ communityRouter.get('/api/v1/admin/community/aistudio-settings', async (_req, re
       }
     });
   } catch (err: any) {
-    res.json({ success: true, data: inMemoryAiStudioBrain || null });
+    res.json({ success: true, data: null });
   }
 });
 
@@ -337,6 +342,7 @@ communityRouter.post('/api/v1/admin/community/aistudio-settings', async (req, re
     const payload = req.body || {};
     const existing = ensureBrainLoaded();
     const incomingConfig = payload.config || {};
+    const existingSavedKey = typeof existing?.config?.apiKey === 'string' ? existing.config.apiKey.trim() : '';
     const mergedConfig: any = {
       ...(existing.config || {}),
       ...incomingConfig,
@@ -346,8 +352,12 @@ communityRouter.post('/api/v1/admin/community/aistudio-settings', async (req, re
     if (incomingConfig.model) {
       mergedConfig.model = normalizeGeminiModelId(incomingConfig.model);
     }
-    if (typeof incomingConfig.apiKey === 'string') {
+    if (payload.clearKey === true) {
+      mergedConfig.apiKey = '';
+    } else if (typeof incomingConfig.apiKey === 'string' && incomingConfig.apiKey.trim().length > 0) {
       mergedConfig.apiKey = incomingConfig.apiKey.trim();
+    } else {
+      mergedConfig.apiKey = existingSavedKey;
     }
 
     inMemoryAiStudioBrain = {
@@ -357,10 +367,15 @@ communityRouter.post('/api/v1/admin/community/aistudio-settings', async (req, re
       updatedAt: new Date().toISOString()
     };
     persistBrainToDisk(inMemoryAiStudioBrain);
+
+    const hasCustomKey = isValidGeminiApiKey(mergedConfig.apiKey);
+    const { apiKey: _redactedKey, ...safeResponseConfig } = mergedConfig;
     res.json({
       success: true,
       message: 'Settings saved permanently in brain memory.',
-      config: mergedConfig
+      hasCustomKey,
+      customKeyMask: hasCustomKey ? maskGeminiApiKey(mergedConfig.apiKey) : '',
+      config: safeResponseConfig
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message });

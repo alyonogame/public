@@ -11,6 +11,13 @@ import { cleanSettingsMetaTitles, isPublicReadyApp, isPublicReadyNews } from '..
 import { getAllSiteIconUrls } from '../../seo/utils';
 import { clearIconCache } from './seoRoutes';
 import { parseServiceAccountFromEnv } from '../../lib/serviceAccountParser';
+import {
+  cleanCredentialValue,
+  clearCloudinaryConfigCache,
+  extractCloudinaryEnvCredentials,
+  readMasterFirestoreSettingsDoc,
+  resolveServerCloudinaryCredentials,
+} from '../services/cloudinaryConfigService';
 
 export const adminVaultRouter = Router();
 
@@ -18,6 +25,101 @@ const staticJsonPath = path.join(process.cwd(), 'src/lib/staticData.json');
 const staticTsPath = path.join(process.cwd(), 'src/lib/staticData.ts');
 const adminStoreDir = path.join(process.cwd(), '.data');
 const adminStorePath = path.join(adminStoreDir, 'adminStore.json');
+const runtimeVaultPath = path.join(adminStoreDir, 'runtimeVault.json');
+
+function writeRuntimeVaultFile(ciphertext: string, count: number): void {
+  if (!ciphertext) return;
+  try {
+    fs.mkdirSync(adminStoreDir, { recursive: true, mode: 0o700 });
+    const tmpPath = `${runtimeVaultPath}.${process.pid}.tmp`;
+    fs.writeFileSync(
+      tmpPath,
+      JSON.stringify({ ciphertext, count, updatedAt: new Date().toISOString() }),
+      { encoding: 'utf8', mode: 0o600 }
+    );
+    fs.renameSync(tmpPath, runtimeVaultPath);
+    try {
+      fs.chmodSync(runtimeVaultPath, 0o600);
+    } catch {
+      // ignore chmod errors on non-POSIX filesystems
+    }
+  } catch (e) {
+    console.warn('[adminVaultRoutes] Could not write .data/runtimeVault.json:', e);
+  }
+}
+
+async function rebuildAndPersistVault(apps: any[], settings?: any): Promise<void> {
+  try {
+    const { encryptAesGcmV2, decryptVaultValue } = await import('../crypto.js');
+    const {
+      clearAllRamVaultLinks,
+      invalidateNodeDiskVaultCache,
+      setRamVaultLink,
+      isValidDestinationUrl,
+    } = await import('../services/linkService.js');
+
+    clearAllRamVaultLinks();
+    invalidateNodeDiskVaultCache();
+
+    const AES_SECRET = getAesSecret();
+    const hasV2Key = Boolean(process.env.AES_KEY && process.env.AES_KEY.trim());
+    const vaultMap: Record<string, string> = {};
+    for (const item of Array.isArray(apps) ? apps : []) {
+      if (!item || item.sync_to_public === false) continue;
+      const id = String(item.id || '').trim();
+      const slug = String(item.slug || '').trim();
+      const rawUrl = item.more_information_url || item.encrypted_link || item.url || '';
+      if (!rawUrl || typeof rawUrl !== 'string') continue;
+      const trimmed = rawUrl.trim();
+      if (trimmed.toLowerCase().includes('mediafire.com') || trimmed.includes('com.example')) continue;
+      const plainUrl =
+        trimmed.startsWith('v2.') || trimmed.startsWith('U2FsdGVkX1')
+          ? (await decryptVaultValue(trimmed)) || safeDecrypt(trimmed, AES_SECRET) || ''
+          : trimmed;
+      if (!isValidDestinationUrl(plainUrl)) continue;
+      if (id) {
+        vaultMap[id] = plainUrl;
+        setRamVaultLink(id, plainUrl);
+      }
+      if (slug) {
+        vaultMap[slug] = plainUrl;
+        setRamVaultLink(slug, plainUrl);
+      }
+    }
+
+    const jsonPayload = JSON.stringify(vaultMap);
+    const ciphertext = hasV2Key
+      ? (await encryptAesGcmV2(jsonPayload, process.env as Record<string, string | undefined>)) || safeEncrypt(jsonPayload, AES_SECRET)
+      : safeEncrypt(jsonPayload, AES_SECRET);
+
+    const rawTsSecret = String(
+      process.env.TURNSTILE_SECRET_KEY ||
+        process.env.VITE_TURNSTILE_SECRET_KEY ||
+        process.env.CF_TURNSTILE_SECRET_KEY ||
+        process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY ||
+        settings?.turnstile_secret_key ||
+        ''
+    ).trim();
+    const encryptedTurnstileSecret = rawTsSecret
+      ? hasV2Key
+        ? (await encryptAesGcmV2(rawTsSecret, process.env as Record<string, string | undefined>)) || safeEncrypt(rawTsSecret, AES_SECRET)
+        : safeEncrypt(rawTsSecret, AES_SECRET)
+      : '';
+
+    if (ciphertext) {
+      writeRuntimeVaultFile(ciphertext, Object.keys(vaultMap).length);
+      const vaultFilePath = path.join(process.cwd(), 'src/lib/secureVault.ts');
+      try {
+        fs.writeFileSync(vaultFilePath, generateSecureVaultFile(ciphertext, encryptedTurnstileSecret), 'utf8');
+      } catch (e) {
+        console.warn('[adminVaultRoutes] Could not write src/lib/secureVault.ts:', e);
+      }
+      invalidateNodeDiskVaultCache();
+    }
+  } catch (vaultErr) {
+    console.warn('[adminVaultRoutes] Notice rebuilding runtime vault:', vaultErr);
+  }
+}
 
 function toServerFirestoreValue(val: any): any {
   if (val === null || val === undefined) return { nullValue: null };
@@ -487,7 +589,7 @@ function writeMergedData(data: any) {
   });
 }
 
-adminVaultRouter.get('/api/v1/admin/runtime-config', (_req, res) => {
+adminVaultRouter.get('/api/v1/admin/runtime-config', async (_req, res) => {
   const primaryProjectId =
     process.env.VITE_FIREBASE_PROJECT_ID ||
     process.env.FIREBASE_PROJECT_ID ||
@@ -504,6 +606,14 @@ adminVaultRouter.get('/api/v1/admin/runtime-config', (_req, res) => {
     process.env.VITE_COMMUNITY_FIREBASE_API_KEY ||
     process.env.COMMUNITY_FIREBASE_API_KEY ||
     '';
+  const resolvedCloudinary = await resolveServerCloudinaryCredentials().catch(() => ({
+    cloudName: '',
+    apiKey: '',
+    apiSecret: '',
+    folder: 'uploads',
+    uploadPreset: '',
+    source: 'none' as const,
+  }));
 
   res.setHeader('Cache-Control', 'no-store, private');
   res.json({
@@ -523,7 +633,17 @@ adminVaultRouter.get('/api/v1/admin/runtime-config', (_req, res) => {
       databaseId: process.env.VITE_COMMUNITY_FIREBASE_DATABASE_ID || process.env.COMMUNITY_FIREBASE_DATABASE_ID || '(default)',
     },
     cloudinary: {
-      cloudName: process.env.CLOUDINARY_CLOUD_NAME || process.env.VITE_CLOUDINARY_CLOUD_NAME || '',
+      cloudName: resolvedCloudinary.cloudName,
+      uploadPreset: resolvedCloudinary.uploadPreset,
+      folder: resolvedCloudinary.folder,
+      configured: resolvedCloudinary.source !== 'none',
+      mode:
+        resolvedCloudinary.apiKey && resolvedCloudinary.apiSecret
+          ? 'signed'
+          : resolvedCloudinary.uploadPreset
+            ? 'unsigned'
+            : 'none',
+      source: resolvedCloudinary.source,
     },
     turnstile: {
       siteKey: (
@@ -600,10 +720,42 @@ adminVaultRouter.get('/api/v1/admin/data', async (req, res) => {
     const adminApps = Array.isArray(storeData.allApps) ? storeData.allApps : (Array.isArray(storeData.apps) ? storeData.apps : []);
     const adminNews = Array.isArray(storeData.allNews) ? storeData.allNews : (Array.isArray(storeData.news) ? storeData.news : []);
 
-    const mergedSettings =
+    const mergedSettings: Record<string, any> =
       storeData.settings && Object.keys(storeData.settings).length > 0
         ? { ...storeData.settings }
         : { ...(localData.settings || {}) };
+
+    // syncFromFirestore() strips secrets for public SSR safety; restore admin-saved Cloudinary fields
+    // on this authenticated admin-only endpoint so reloading Admin Settings never blanks or wipes saved keys.
+    const adminCloudKeys = [
+      'cloudinary_cloud_name',
+      'cloudinary_api_key',
+      'cloudinary_api_secret',
+      'cloudinary_upload_preset',
+    ];
+    let firestoreAdminSettings: Record<string, any> | null = null;
+    const missingAnyCloudKey = adminCloudKeys.some((k) => !cleanCredentialValue(mergedSettings[k]));
+    if (missingAnyCloudKey && isConfigured) {
+      firestoreAdminSettings = await readMasterFirestoreSettingsDoc(true).catch(() => ({}));
+    }
+    for (const k of adminCloudKeys) {
+      const fromMerged = cleanCredentialValue(mergedSettings[k]);
+      const fromRemote = cleanCredentialValue(firestoreAdminSettings?.[k]);
+      const fromLocal = cleanCredentialValue(localData.settings?.[k]);
+      const chosen = fromRemote || fromMerged || fromLocal;
+      if (chosen) {
+        mergedSettings[k] = chosen;
+      }
+    }
+
+    const envCloud = extractCloudinaryEnvCredentials(process.env);
+    mergedSettings.cloudinary_env_configured = Boolean(
+      envCloud.cloudName && ((envCloud.apiKey && envCloud.apiSecret) || envCloud.uploadPreset)
+    );
+    if (envCloud.cloudName) {
+      mergedSettings.cloudinary_env_cloud_name = envCloud.cloudName;
+    }
+
     const envSiteKey = (
       process.env.VITE_TURNSTILE_SITE_KEY ||
       process.env.TURNSTILE_SITE_KEY ||
@@ -838,53 +990,7 @@ adminVaultRouter.post(['/api/v1/admin/app/save', '/api/v1/admin/save-single-app'
       setImmediate(async () => {
         try {
           writeMergedData(current);
-          const { encryptAesGcmV2, decryptVaultValue } = await import('../crypto.js');
-          const { setRamVaultLink, isValidDestinationUrl } = await import('../services/linkService.js');
-          const AES_SECRET = getAesSecret();
-          const hasV2Key = Boolean(process.env.AES_KEY && process.env.AES_KEY.trim());
-          const vaultMap: Record<string, string> = {};
-          for (const item of current.apps) {
-            if (!item || item.sync_to_public === false) continue;
-            const id = String(item.id || '').trim();
-            const slug = String(item.slug || '').trim();
-            const rawUrl = item.more_information_url || item.encrypted_link || item.url || '';
-            if (!rawUrl || typeof rawUrl !== 'string') continue;
-            const trimmed = rawUrl.trim();
-            if (trimmed.toLowerCase().includes('mediafire.com') || trimmed.includes('com.example')) continue;
-            const plainUrl = trimmed.startsWith('v2.') || trimmed.startsWith('U2FsdGVkX1')
-              ? (await decryptVaultValue(trimmed)) || safeDecrypt(trimmed, AES_SECRET) || ''
-              : trimmed;
-            if (!isValidDestinationUrl(plainUrl)) continue;
-            if (id) {
-              vaultMap[id] = plainUrl;
-              setRamVaultLink(id, plainUrl);
-            }
-            if (slug) {
-              vaultMap[slug] = plainUrl;
-              setRamVaultLink(slug, plainUrl);
-            }
-          }
-          const jsonPayload = JSON.stringify(vaultMap);
-          const ciphertext = hasV2Key
-            ? (await encryptAesGcmV2(jsonPayload, process.env as Record<string, string | undefined>)) || safeEncrypt(jsonPayload, AES_SECRET)
-            : safeEncrypt(jsonPayload, AES_SECRET);
-          const rawTsSecret = String(
-            process.env.TURNSTILE_SECRET_KEY ||
-              process.env.VITE_TURNSTILE_SECRET_KEY ||
-              process.env.CF_TURNSTILE_SECRET_KEY ||
-              process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY ||
-              current.settings?.turnstile_secret_key ||
-              ''
-          ).trim();
-          const encryptedTurnstileSecret = rawTsSecret
-            ? (hasV2Key
-                ? (await encryptAesGcmV2(rawTsSecret, process.env as Record<string, string | undefined>)) || safeEncrypt(rawTsSecret, AES_SECRET)
-                : safeEncrypt(rawTsSecret, AES_SECRET))
-            : '';
-          if (ciphertext) {
-            const vaultFilePath = path.join(process.cwd(), 'src/lib/secureVault.ts');
-            fs.writeFileSync(vaultFilePath, generateSecureVaultFile(ciphertext, encryptedTurnstileSecret), 'utf8');
-          }
+          await rebuildAndPersistVault(current.apps, current.settings);
         } catch (vaultErr) {
           console.warn('[adminVaultRoutes] Notice updating vault on single app save:', vaultErr);
         }
@@ -954,6 +1060,9 @@ adminVaultRouter.post('/api/v1/admin/save-apps', async (req, res) => {
       }
 
       writeMergedData(current);
+      setImmediate(() => {
+        void rebuildAndPersistVault(current.apps, current.settings);
+      });
 
       return res.json({ success: true, count: current.apps.length });
     }
@@ -1005,6 +1114,7 @@ adminVaultRouter.post(['/api/v1/admin/app/delete', '/api/v1/admin/delete-single-
       }
 
       writeMergedData(current);
+      await rebuildAndPersistVault(current.apps, current.settings);
 
       return res.json({ success: true, id });
     }
@@ -1020,7 +1130,13 @@ adminVaultRouter.post('/api/v1/admin/save-settings', async (req, res) => {
     if (settings) {
       const now = new Date().toISOString();
       const current = getMergedData();
-      current.settings = { ...current.settings, ...settings, last_updated: now };
+      const normalizedSettings = { ...settings };
+      for (const k of ['cloudinary_cloud_name', 'cloudinary_api_key', 'cloudinary_api_secret', 'cloudinary_upload_preset']) {
+        if (k in normalizedSettings) {
+          normalizedSettings[k] = cleanCredentialValue(normalizedSettings[k]);
+        }
+      }
+      current.settings = { ...current.settings, ...normalizedSettings, last_updated: now };
 
       if (!persistedToFirestore && isServerFirebaseConfigured()) {
         const publicPayload = sanitizePublicSettings({ ...current.settings });
@@ -1034,6 +1150,7 @@ adminVaultRouter.post('/api/v1/admin/save-settings', async (req, res) => {
       }
 
       writeMergedData(current);
+      clearCloudinaryConfigCache();
 
       return res.json({ success: true, settings: current.settings });
     }
@@ -1049,13 +1166,24 @@ adminVaultRouter.post('/api/v1/admin/settings/save-section', async (req, res) =>
     const now = new Date().toISOString();
     const current = getMergedData();
     let patchFields: Record<string, any> = { last_updated: now };
+    const cleanCloudFields = (obj: Record<string, any>) => {
+      const copy = { ...obj };
+      for (const k of ['cloudinary_cloud_name', 'cloudinary_api_key', 'cloudinary_api_secret', 'cloudinary_upload_preset']) {
+        if (k in copy) {
+          copy[k] = cleanCredentialValue(copy[k]);
+        }
+      }
+      return copy;
+    };
     if (settings && typeof settings === 'object') {
-      current.settings = { ...current.settings, ...settings, last_updated: now };
-      patchFields = { ...settings, last_updated: now };
+      const cleaned = cleanCloudFields(settings);
+      current.settings = { ...current.settings, ...cleaned, last_updated: now };
+      patchFields = { ...cleaned, last_updated: now };
     } else if (section) {
       if (section === 'general' || section === 'seo') {
-        current.settings = { ...current.settings, ...(data || {}), last_updated: now };
-        patchFields = { ...(data || {}), last_updated: now };
+        const cleaned = cleanCloudFields(data || {});
+        current.settings = { ...current.settings, ...cleaned, last_updated: now };
+        patchFields = { ...cleaned, last_updated: now };
       } else {
         current.settings = { ...current.settings, [section]: data, last_updated: now };
         patchFields = { [section]: data, last_updated: now };
@@ -1081,6 +1209,7 @@ adminVaultRouter.post('/api/v1/admin/settings/save-section', async (req, res) =>
     }
 
     writeMergedData(current);
+    clearCloudinaryConfigCache();
 
     return res.json({ success: true, settings: current.settings });
   } catch (err: any) {
@@ -1264,12 +1393,15 @@ adminVaultRouter.post('/api/v1/admin/seal-vault', async (req, res) => {
       : '';
 
     if (ciphertext) {
+      writeRuntimeVaultFile(ciphertext, Object.keys(vaultMap).length);
       try {
         const vaultFilePath = path.join(process.cwd(), 'src/lib/secureVault.ts');
         fs.writeFileSync(vaultFilePath, generateSecureVaultFile(ciphertext, encryptedTurnstileSecret), 'utf8');
       } catch (e) {
         console.warn('[adminVaultRoutes] Could not write src/lib/secureVault.ts:', e);
       }
+      const { invalidateNodeDiskVaultCache } = await import('../services/linkService.js');
+      invalidateNodeDiskVaultCache();
     }
     res.json({ success: true, ciphertext, encryptedTurnstileSecret, turnstileSiteKey: rawTsSiteKey });
   } catch (err: any) {
@@ -1330,4 +1462,36 @@ adminVaultRouter.get('/api/v1/admin/backup-links-get', (req, res) => {
       url: a.more_information_url || a.encrypted_link || ''
     }));
   res.json({ items });
+});
+
+adminVaultRouter.get('/api/v1/admin/backup-data-full', async (_req, res) => {
+  try {
+    const storeData: any = await fetchStoreData().catch(() => ({}));
+    const localData = getMergedData();
+    const apps = Array.isArray(storeData?.allApps) && storeData.allApps.length > 0
+      ? storeData.allApps
+      : (Array.isArray(localData.apps) ? localData.apps : []);
+    const news = Array.isArray(storeData?.allNews) && storeData.allNews.length > 0
+      ? storeData.allNews
+      : (Array.isArray(localData.news) ? localData.news : []);
+    const videos = Array.isArray(storeData?.videos) && storeData.videos.length > 0
+      ? storeData.videos
+      : (Array.isArray(localData.videos) ? localData.videos : []);
+    const settings =
+      storeData?.settings && Object.keys(storeData.settings).length > 0
+        ? storeData.settings
+        : (localData.settings || {});
+
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.json({
+      apps,
+      settings,
+      news,
+      videos,
+      reviews: Array.isArray(localData.reviews) ? localData.reviews : [],
+      source: 'admin_full_backup',
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Failed to load full backup' });
+  }
 });

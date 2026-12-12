@@ -386,22 +386,48 @@ export const AdminTabContent = ({
                 localStorage.getItem('admin_ai_studio_config') ||
                 '{}'
               );
-              if (updatedSettings.gemini_api_key !== undefined) {
-                currentConfig.apiKey = (updatedSettings.gemini_api_key || '').trim();
-              }
               if (updatedSettings.gemini_model) {
                 currentConfig.model = updatedSettings.gemini_model;
               }
               currentConfig.updatedAt = Date.now();
-              localStorage.setItem('ai_review_studio_config_v1', JSON.stringify(currentConfig));
-              localStorage.setItem('admin_ai_studio_config', JSON.stringify(currentConfig));
+              const safeLocalConfig = { ...currentConfig, apiKey: '' };
+              localStorage.setItem('ai_review_studio_config_v1', JSON.stringify(safeLocalConfig));
+              localStorage.setItem('admin_ai_studio_config', JSON.stringify(safeLocalConfig));
+
+              const serverConfig = { ...safeLocalConfig } as Record<string, any>;
+              const cleanGeminiKey = typeof updatedSettings.gemini_api_key === 'string'
+                ? updatedSettings.gemini_api_key.trim()
+                : '';
+              if (cleanGeminiKey) {
+                serverConfig.apiKey = cleanGeminiKey;
+              } else {
+                delete serverConfig.apiKey;
+              }
               adminFetch('/api/v1/admin/community/aistudio-settings', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ config: currentConfig })
+                body: JSON.stringify({ config: serverConfig })
               }).catch(() => {});
             } catch (_) {}
           }
+
+          const cleanCloudinaryField = (raw: unknown) =>
+            typeof raw === 'string' ? raw.trim().replace(/^["']+|["']+$/g, '').trim() : '';
+          updatedSettings.cloudinary_cloud_name = cleanCloudinaryField(updatedSettings.cloudinary_cloud_name);
+          updatedSettings.cloudinary_api_key = cleanCloudinaryField(updatedSettings.cloudinary_api_key);
+          updatedSettings.cloudinary_api_secret = cleanCloudinaryField(updatedSettings.cloudinary_api_secret);
+          updatedSettings.cloudinary_upload_preset = cleanCloudinaryField(updatedSettings.cloudinary_upload_preset);
+          try {
+            if (updatedSettings.cloudinary_cloud_name) {
+              localStorage.setItem('cached_cloudinary_config', JSON.stringify({
+                cloud_name: updatedSettings.cloudinary_cloud_name,
+                upload_preset: updatedSettings.cloudinary_upload_preset,
+                updatedAt: Date.now()
+              }));
+            } else {
+              localStorage.removeItem('cached_cloudinary_config');
+            }
+          } catch (_) {}
 
           handleSaveSettings(updatedSettings);
         }} />;

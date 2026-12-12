@@ -108,93 +108,100 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
     const form = (e.target as HTMLElement).closest('form');
     if (!form) return;
 
-    const cloudName = (form.querySelector('input[name="cloudinary_cloud_name"]') as HTMLInputElement)?.value?.trim();
-    const apiKey = (form.querySelector('input[name="cloudinary_api_key"]') as HTMLInputElement)?.value?.trim();
-    const apiSecret = (form.querySelector('input[name="cloudinary_api_secret"]') as HTMLInputElement)?.value?.trim();
-    const uploadPreset = (form.querySelector('input[name="cloudinary_upload_preset"]') as HTMLInputElement)?.value?.trim();
-
-    if (!cloudName) {
-      toast('Please enter your Cloudinary Cloud Name.', 'error');
-      return;
-    }
+    const cleanField = (val?: string) => (val || '').trim().replace(/^["']+|["']+$/g, '').trim();
+    const cloudName = cleanField((form.querySelector('input[name="cloudinary_cloud_name"]') as HTMLInputElement)?.value);
+    const apiKey = cleanField((form.querySelector('input[name="cloudinary_api_key"]') as HTMLInputElement)?.value);
+    const apiSecret = cleanField((form.querySelector('input[name="cloudinary_api_secret"]') as HTMLInputElement)?.value);
+    const uploadPreset = cleanField((form.querySelector('input[name="cloudinary_upload_preset"]') as HTMLInputElement)?.value);
 
     setTestingCloudinary(true);
     setCloudinaryTestResult(null);
 
     try {
-      // Create a 1x1 transparent PNG blob for testing
-      const canvas = document.createElement('canvas');
-      canvas.width = 1;
-      canvas.height = 1;
-      const testBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!testBlob) throw new Error('Could not create test image payload');
+      // Primary: End-to-end backend test (supports unsaved form values, saved Firebase settings, AND server environment variables)
+      let serverStatus = 0;
+      let serverData: any = null;
+      try {
+        const testRes = await adminFetch('/api/v1/admin/upload/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cloud_name: cloudName,
+            api_key: apiKey,
+            api_secret: apiSecret,
+            upload_preset: uploadPreset
+          })
+        });
+        serverStatus = testRes.status;
+        serverData = await testRes.json().catch(() => null);
 
-      let verified = false;
-      let successMsg = '';
-      let lastErrMsg = '';
+        if (testRes.ok && serverData?.success) {
+          const msg = serverData.message || `Successfully connected to Cloudinary cloud "${serverData.cloud_name}"!`;
+          setCloudinaryTestResult({ success: true, message: msg });
+          toast('Cloudinary connection successful!', 'success');
+          try {
+            if (cloudName) {
+              localStorage.setItem('cached_cloudinary_config', JSON.stringify({
+                cloud_name: cloudName,
+                api_key: apiKey,
+                api_secret: apiSecret,
+                upload_preset: uploadPreset,
+                updatedAt: Date.now()
+              }));
+            } else {
+              localStorage.removeItem('cached_cloudinary_config');
+            }
+          } catch (_) {}
+          return;
+        }
+      } catch (_) {
+        // Network error reaching backend -> try direct client fallback if form fields exist
+      }
 
-      // Test 1: Signed Upload Test (API Key + API Secret)
-      if (apiKey && apiSecret) {
-        try {
+      const shouldTryDirectFallback =
+        Boolean(cloudName && ((apiKey && apiSecret) || uploadPreset)) &&
+        (serverStatus === 0 || serverStatus === 401 || serverStatus === 404 || serverStatus >= 500);
+
+      if (shouldTryDirectFallback) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const testBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!testBlob) throw new Error('Could not create test image payload');
+
+        let verified = false;
+        let successMsg = '';
+        let lastErrMsg = '';
+
+        if (apiKey && apiSecret) {
           const timestamp = Math.round(Date.now() / 1000);
-          
-          // Test with folder=uploads
-          const strToSignWithFolder = `folder=uploads&timestamp=${timestamp}${apiSecret}`;
-          const signatureWithFolder = await generateSha1(strToSignWithFolder);
+          const strToSign = `timestamp=${timestamp}${apiSecret}`;
+          const signature = await generateSha1(strToSign);
 
-          const formDataFolder = new FormData();
-          formDataFolder.append('file', testBlob, 'test_ping.png');
-          formDataFolder.append('api_key', apiKey);
-          formDataFolder.append('timestamp', String(timestamp));
-          formDataFolder.append('signature', signatureWithFolder);
-          formDataFolder.append('folder', 'uploads');
+          const formData = new FormData();
+          formData.append('file', testBlob, 'test_ping.png');
+          formData.append('api_key', apiKey);
+          formData.append('timestamp', String(timestamp));
+          formData.append('signature', signature);
 
-          const resFolder = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+          const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
             method: 'POST',
-            body: formDataFolder
+            body: formData
           });
-          const dataFolder = await resFolder.json().catch(() => ({}));
+          const data = await res.json().catch(() => ({}));
 
-          if (resFolder.ok && dataFolder.secure_url) {
+          if (res.ok && data.secure_url) {
             verified = true;
             successMsg = `Successfully connected to Cloudinary cloud "${cloudName}"! Signed uploads verified successfully.`;
           } else {
-            // Test without folder
-            const strToSign = `timestamp=${timestamp}${apiSecret}`;
-            const signature = await generateSha1(strToSign);
-
-            const formData = new FormData();
-            formData.append('file', testBlob, 'test_ping.png');
-            formData.append('api_key', apiKey);
-            formData.append('timestamp', String(timestamp));
-            formData.append('signature', signature);
-
-            const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
-              method: 'POST',
-              body: formData
-            });
-            const data = await res.json().catch(() => ({}));
-
-            if (res.ok && data.secure_url) {
-              verified = true;
-              successMsg = `Successfully connected to Cloudinary cloud "${cloudName}"! Signed uploads verified successfully.`;
-            } else {
-              lastErrMsg = data.error?.message || dataFolder.error?.message || `Signed test returned HTTP ${res.status}`;
-            }
+            lastErrMsg = data.error?.message || `Signed test returned HTTP ${res.status}`;
           }
-        } catch (signedErr: any) {
-          lastErrMsg = signedErr?.message || 'Signed upload network error';
         }
-      }
 
-      // Test 2: Unsigned Upload Preset Test (try user preset, uploads, ml_default, or unsigned)
-      const presetsToTry = [uploadPreset, 'uploads', 'ml_default', 'unsigned'].filter(Boolean);
-      for (const preset of presetsToTry) {
-        if (verified) break;
-        try {
+        if (!verified && uploadPreset) {
           const formData = new FormData();
           formData.append('file', testBlob, 'test_ping.png');
-          formData.append('upload_preset', preset!);
+          formData.append('upload_preset', uploadPreset);
 
           const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
             method: 'POST',
@@ -203,49 +210,36 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
           const data = await res.json().catch(() => ({}));
           if (res.ok && data.secure_url) {
             verified = true;
-            successMsg = `Successfully connected to Cloudinary cloud "${cloudName}"! Verified upload preset "${preset}".`;
+            successMsg = `Successfully connected to Cloudinary cloud "${cloudName}"! Verified upload preset "${uploadPreset}".`;
           } else if (!lastErrMsg) {
             lastErrMsg = data.error?.message || `Preset test returned HTTP ${res.status}`;
           }
-        } catch (presetErr: any) {
-          if (!lastErrMsg) lastErrMsg = presetErr?.message || 'Preset upload network error';
+        }
+
+        if (verified) {
+          setCloudinaryTestResult({ success: true, message: successMsg });
+          toast('Cloudinary connection successful!', 'success');
+          try {
+            localStorage.setItem('cached_cloudinary_config', JSON.stringify({
+              cloud_name: cloudName,
+              api_key: apiKey,
+              api_secret: apiSecret,
+              upload_preset: uploadPreset,
+              updatedAt: Date.now()
+            }));
+          } catch (_) {}
+          return;
+        }
+
+        if (lastErrMsg) {
+          throw new Error(lastErrMsg);
         }
       }
 
-      // Test 3: Backend Server Upload Endpoint Test
-      if (!verified) {
-        try {
-          const sigRes = await adminFetch('/api/v1/admin/upload/signature');
-          if (sigRes.ok) {
-            const sigData = await sigRes.json();
-            if (sigData.status === 'OK' && sigData.cloud_name) {
-              verified = true;
-              successMsg = `Server Cloudinary service is ready for cloud "${sigData.cloud_name}"!`;
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (verified) {
-        setCloudinaryTestResult({ success: true, message: successMsg });
-        toast('Cloudinary connection successful!', 'success');
-        // Cache verified config in localStorage for immediate direct uploads
-        try {
-          localStorage.setItem('cached_cloudinary_config', JSON.stringify({
-            cloud_name: cloudName,
-            api_key: apiKey,
-            api_secret: apiSecret,
-            upload_preset: uploadPreset
-          }));
-        } catch (_) {}
-        return;
-      }
-
-      if (lastErrMsg) {
-        throw new Error(lastErrMsg);
-      } else {
-        throw new Error('Please provide either valid API Key & Secret or an Unsigned Upload Preset.');
-      }
+      throw new Error(
+        serverData?.error ||
+        'Please configure your Cloudinary Cloud Name and API Key & Secret (or Unsigned Upload Preset) here or in environment variables.'
+      );
     } catch (err: any) {
       const displayErr = err?.message || 'Connection test failed';
       setCloudinaryTestResult({ success: false, message: displayErr });
@@ -254,6 +248,13 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
       setTestingCloudinary(false);
     }
   };
+  const settingsFormKey = [
+    settings.last_updated || (settings.privacy_content ? 'loaded' : 'unloaded') || settings.site_title || 'settings-form',
+    settings.cloudinary_cloud_name || '',
+    settings.cloudinary_api_key ? 'ak1' : 'ak0',
+    settings.cloudinary_api_secret ? 'as1' : 'as0',
+    settings.cloudinary_upload_preset || ''
+  ].join(':');
   return (
   <div className="animate-fade-in space-y-8">
     <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-6 rounded-2xl border border-black/10 dark:border-white/10 shadow-sm">
@@ -263,7 +264,7 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
       </div>
     </div>
     <form
-      key={settings.last_updated || (settings.privacy_content ? 'loaded' : 'unloaded') || settings.site_title || 'settings-form'}
+      key={settingsFormKey}
       onSubmit={(e) => {
         const existingCfg = loadStudioConfig(geminiKeyInput, geminiModelInput);
         saveStudioConfig({
@@ -848,6 +849,15 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
             {testingCloudinary ? 'Testing...' : 'Test Cloudinary Connection'}
           </button>
         </div>
+
+        {(settings as any).cloudinary_env_configured && (
+          <div className="p-3.5 rounded-xl border bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/50 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-blue-500 mt-0.5" />
+            <span className="leading-relaxed">
+              <strong>Server Environment Variables Active</strong> ({(settings as any).cloudinary_env_cloud_name}). Image uploads work automatically even if the fields below are blank; values saved below take priority when filled.
+            </span>
+          </div>
+        )}
 
         {cloudinaryTestResult && (
           <div className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${

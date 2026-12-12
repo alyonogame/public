@@ -227,10 +227,19 @@ export function useGitHubSync(
         const res = await adminFetch('/api/github-sync/config');
         if (res.ok) {
           const data = await res.json();
-          if (data.config && isMounted && (data.config.token || data.config.owner)) {
-            setGitConfig(data.config);
+          if (data.config && isMounted && (data.config.hasToken || data.config.token || data.config.owner || data.config.repo)) {
+            const safeServerConfig: GitConfig = {
+              owner: data.config.owner || '',
+              repo: data.config.repo || '',
+              branch: data.config.branch || 'main',
+              token: '',
+              hasToken: Boolean(data.config.hasToken || data.config.token),
+              tokenMask: data.config.tokenMask || '',
+              autoSync: Boolean(data.config.autoSync)
+            };
+            setGitConfig(safeServerConfig);
             try {
-              localStorage.setItem('cached_git_config', JSON.stringify(data.config));
+              localStorage.setItem('cached_git_config', JSON.stringify(safeServerConfig));
             } catch (e) {}
             setGitConfigLoading(false);
             return;
@@ -251,11 +260,15 @@ export function useGitHubSync(
               repo: data.repo || (import.meta as any).env?.VITE_GITHUB_PUBLIC_REPO || "",
               branch: data.branch || "main",
               token: data.token || "",
+              hasToken: Boolean(data.token),
               autoSync: Boolean(data.autoSync)
             };
             setGitConfig(loadedConfig);
             try {
-              localStorage.setItem('cached_git_config', JSON.stringify(loadedConfig));
+              localStorage.setItem('cached_git_config', JSON.stringify({
+                ...loadedConfig,
+                token: ''
+              }));
             } catch (e) {}
             setGitConfigLoading(false);
             return;
@@ -265,11 +278,20 @@ export function useGitHubSync(
         console.warn("[GitHub Sync] Firestore direct config load warning:", dbErr);
       }
 
-      // 3. Fallback to localStorage
+      // 3. Fallback to localStorage (metadata only, never stores raw PAT)
       try {
         const cached = localStorage.getItem('cached_git_config');
         if (cached && isMounted) {
-          setGitConfig(JSON.parse(cached));
+          const parsed = JSON.parse(cached);
+          setGitConfig({
+            owner: parsed?.owner || '',
+            repo: parsed?.repo || '',
+            branch: parsed?.branch || 'main',
+            token: '',
+            hasToken: Boolean(parsed?.hasToken),
+            tokenMask: parsed?.tokenMask || '',
+            autoSync: Boolean(parsed?.autoSync)
+          });
           setGitConfigLoading(false);
           return;
         }
@@ -308,9 +330,17 @@ export function useGitHubSync(
     let lastError: string | null = null;
 
     try {
-      setGitConfig(newConfig);
+      const hasTokenNext = Boolean(newConfig.token?.trim() || newConfig.hasToken);
+      const nextSafeState: GitConfig = {
+        ...newConfig,
+        hasToken: hasTokenNext,
+      };
+      setGitConfig(nextSafeState);
       try {
-        localStorage.setItem('cached_git_config', JSON.stringify(newConfig));
+        localStorage.setItem('cached_git_config', JSON.stringify({
+          ...nextSafeState,
+          token: ''
+        }));
       } catch (e) {}
 
       // 1. Try saving to server endpoint (Admin SDK) if running on full Express server
@@ -322,6 +352,19 @@ export function useGitHubSync(
         });
         if (res.ok) {
           savedSuccessfully = true;
+          const savedJson = await res.json().catch(() => null);
+          if (savedJson && typeof savedJson.hasToken === 'boolean') {
+            const updatedState: GitConfig = {
+              ...nextSafeState,
+              token: '',
+              hasToken: savedJson.hasToken,
+              tokenMask: savedJson.tokenMask || nextSafeState.tokenMask || ''
+            };
+            setGitConfig(updatedState);
+            try {
+              localStorage.setItem('cached_git_config', JSON.stringify(updatedState));
+            } catch (e) {}
+          }
         } else {
           lastError = `Server returned HTTP ${res.status}`;
         }
@@ -373,7 +416,7 @@ export function useGitHubSync(
     log("GitHub Sync: Querying live database for complete catalog (Apps, News, Settings, Videos)...");
     let liveBackup: any = null;
     try {
-      const liveRes = await fetch('/api/v1/public/backup-data-full');
+      const liveRes = await adminFetch('/api/v1/admin/backup-data-full');
       if (liveRes.ok) {
         liveBackup = await liveRes.json();
         log("GitHub Sync: Live complete catalog retrieved from server backup.");

@@ -179,6 +179,8 @@ export interface GitConfig {
   repo: string;
   branch: string;
   token: string;
+  hasToken?: boolean;
+  tokenMask?: string;
   autoSync: boolean;
 }
 

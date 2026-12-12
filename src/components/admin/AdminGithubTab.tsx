@@ -381,7 +381,7 @@ export const AdminGithubTab = React.memo(({
           <button 
             type="button"
             onClick={handleManualSync} 
-            disabled={syncing || (!gitConfig?.token && !localConfig.token)} 
+            disabled={syncing || (!gitConfig?.token && !localConfig.token && !gitConfig?.hasToken && !localConfig.hasToken)} 
             className="flex-1 min-h-[48px] bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 cursor-pointer active:scale-[0.99]"
           >
             {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -475,9 +475,9 @@ export const AdminGithubTab = React.memo(({
                   type={showToken ? "text" : "password"} 
                   value={localConfig.token || ''} 
                   onChange={e => setLocalConfig({...localConfig, token: e.target.value})} 
-                  placeholder="github_pat_..." 
+                  placeholder={(localConfig.hasToken || gitConfig?.hasToken) ? `Saved on server (${localConfig.tokenMask || gitConfig?.tokenMask || '••••••••'}) — leave blank to keep` : "github_pat_..."} 
                   className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3 pr-10 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all font-mono" 
-                  required 
+                  required={!localConfig.hasToken && !gitConfig?.hasToken} 
                 />
                 <button
                   type="button"
@@ -502,7 +502,7 @@ export const AdminGithubTab = React.memo(({
             <button 
               type="button" 
               onClick={handleTestConnection} 
-              disabled={syncing || !localConfig.token}
+              disabled={syncing || (!localConfig.token && !localConfig.hasToken && !gitConfig?.hasToken)}
               className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 px-6 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
             >
               {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LinkIcon className="w-4 h-4" />}

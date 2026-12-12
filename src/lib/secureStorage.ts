@@ -21,11 +21,15 @@ async function getDerivedKey(password: string): Promise<CryptoKey> {
 }
 
 export const secureStorage = {
-  encryptPayload: async (data: any, key: string = "default-secure-key-123"): Promise<string> => {
+  encryptPayload: async (data: any, key?: string): Promise<string> => {
     try {
+      const cleanKey = typeof key === 'string' ? key.trim() : '';
+      if (!cleanKey) {
+        return '';
+      }
       const payload = JSON.stringify(data);
       const enc = new TextEncoder();
-      const cryptoKey = await getDerivedKey(key);
+      const cryptoKey = await getDerivedKey(cleanKey);
       const iv = window.crypto.getRandomValues(new Uint8Array(12));
       const encrypted = await window.crypto.subtle.encrypt(
         { name: "AES-GCM", iv: iv },
@@ -45,8 +49,12 @@ export const secureStorage = {
     }
   },
 
-  decryptPayload: async (ciphertext: string, key: string = "default-secure-key-123"): Promise<any> => {
+  decryptPayload: async (ciphertext: string, key?: string): Promise<any> => {
     try {
+      const cleanKey = typeof key === 'string' ? key.trim() : '';
+      if (!cleanKey || !ciphertext) {
+        return null;
+      }
       const binaryStr = atob(ciphertext);
       const bytes = new Uint8Array(binaryStr.length);
       for (let i = 0; i < binaryStr.length; i++) {
@@ -55,7 +63,7 @@ export const secureStorage = {
       
       const iv = bytes.slice(0, 12);
       const data = bytes.slice(12);
-      const cryptoKey = await getDerivedKey(key);
+      const cryptoKey = await getDerivedKey(cleanKey);
       
       const decrypted = await window.crypto.subtle.decrypt(
         { name: "AES-GCM", iv: iv },

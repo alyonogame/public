@@ -15,6 +15,7 @@ import {
   RefreshCw 
 } from 'lucide-react';
 import { adminFetch } from '../services/adminAuthService';
+import { useData } from '../contexts/DataContext';
 import { storage } from '../lib/firebase';
 import { toast } from './Toast';
 
@@ -35,42 +36,58 @@ export interface CloudinaryConfig {
   upload_preset: string;
 }
 
-export function getResolvedCloudinaryConfig(): CloudinaryConfig {
+function cleanCredValue(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
+export function getResolvedCloudinaryConfig(settingsOverride?: Record<string, any> | null): CloudinaryConfig {
   let cached: any = {};
   try {
     const raw = localStorage.getItem('cached_cloudinary_config');
     if (raw) cached = JSON.parse(raw);
   } catch (_) {}
 
+  const liveSettings = settingsOverride || {};
   const initialSettings = (globalThis as any)?.__INITIAL_DATA__?.settings || {};
 
-  const cloud_name = (
-    cached.cloud_name ||
-    initialSettings.cloudinary_cloud_name ||
-    (import.meta.env?.VITE_CLOUDINARY_CLOUD_NAME as string) ||
-    ''
-  ).trim();
+  const liveCloud = cleanCredValue(liveSettings.cloudinary_cloud_name);
+  const cachedCloud = cleanCredValue(cached.cloud_name);
+  const liveUpdatedAt = Date.parse(String(liveSettings.last_updated || '')) || 0;
+  const cachedUpdatedAt = Number(cached.updatedAt) || 0;
+  const preferCached = Boolean(cachedCloud && (!liveCloud || cachedUpdatedAt > liveUpdatedAt));
 
-  const api_key = (
-    cached.api_key ||
-    initialSettings.cloudinary_api_key ||
-    (import.meta.env?.VITE_CLOUDINARY_API_KEY as string) ||
-    ''
-  ).trim();
+  const pickField = (liveVal: unknown, cachedVal: unknown, initialVal: unknown, envVal?: unknown) => {
+    const first = preferCached ? cleanCredValue(cachedVal) : cleanCredValue(liveVal);
+    const second = preferCached ? cleanCredValue(liveVal) : cleanCredValue(cachedVal);
+    return first || second || cleanCredValue(initialVal) || cleanCredValue(envVal);
+  };
 
-  const api_secret = (
-    cached.api_secret ||
-    initialSettings.cloudinary_api_secret ||
-    (import.meta.env?.VITE_CLOUDINARY_API_SECRET as string) ||
-    ''
-  ).trim();
+  const cloud_name = pickField(
+    liveSettings.cloudinary_cloud_name,
+    cached.cloud_name,
+    initialSettings.cloudinary_cloud_name,
+    import.meta.env?.VITE_CLOUDINARY_CLOUD_NAME
+  );
 
-  const upload_preset = (
-    cached.upload_preset ||
-    initialSettings.cloudinary_upload_preset ||
-    (import.meta.env?.VITE_CLOUDINARY_UPLOAD_PRESET as string) ||
-    ''
-  ).trim();
+  const api_key = pickField(
+    liveSettings.cloudinary_api_key,
+    cached.api_key,
+    initialSettings.cloudinary_api_key
+  );
+
+  const api_secret = pickField(
+    liveSettings.cloudinary_api_secret,
+    cached.api_secret,
+    initialSettings.cloudinary_api_secret
+  );
+
+  const upload_preset = pickField(
+    liveSettings.cloudinary_upload_preset,
+    cached.upload_preset,
+    initialSettings.cloudinary_upload_preset,
+    import.meta.env?.VITE_CLOUDINARY_UPLOAD_PRESET
+  );
 
   return { cloud_name, api_key, api_secret, upload_preset };
 }
@@ -155,6 +172,7 @@ async function compressImageForUpload(file: File, maxDim = 2560, quality = 0.92,
 }
 
 export default function ImageUpload({ format = 'webp', value, defaultValue, onChange, name, placeholder, className }: ImageUploadProps) {
+  const { settings } = useData();
   const [uploading, setUploading] = useState(false);
   const [convertingBase64, setConvertingBase64] = useState(false);
   const [internalValue, setInternalValue] = useState<string>(value !== undefined ? value : (defaultValue || ''));
@@ -162,7 +180,7 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
   const [showFullPreview, setShowFullPreview] = useState(false);
   const [imgLoadError, setImgLoadError] = useState(false);
   const [imgDimensions, setImgDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [localCloudinaryConfig, setLocalCloudinaryConfig] = useState<CloudinaryConfig>(getResolvedCloudinaryConfig());
+  const [localCloudinaryConfig, setLocalCloudinaryConfig] = useState<CloudinaryConfig>(() => getResolvedCloudinaryConfig(settings));
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -186,7 +204,17 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
   const handleSaveQuickConfig = (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      localStorage.setItem('cached_cloudinary_config', JSON.stringify(localCloudinaryConfig));
+      const cleaned: CloudinaryConfig = {
+        cloud_name: cleanCredValue(localCloudinaryConfig.cloud_name),
+        api_key: cleanCredValue(localCloudinaryConfig.api_key),
+        api_secret: cleanCredValue(localCloudinaryConfig.api_secret),
+        upload_preset: cleanCredValue(localCloudinaryConfig.upload_preset),
+      };
+      setLocalCloudinaryConfig(cleaned);
+      localStorage.setItem('cached_cloudinary_config', JSON.stringify({
+        ...cleaned,
+        updatedAt: Date.now()
+      }));
       setShowConfigModal(false);
       toast('Cloudinary configuration updated! Direct uploads are now ready.', 'success');
     } catch (_) {
@@ -218,6 +246,33 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
     }
   };
 
+  const postDirectToCloudinary = async (cloudName: string, formData: FormData, timeoutMs = 20000): Promise<{ url?: string; error?: string }> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const cRes = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+        method: 'POST',
+        body: formData,
+        signal: controller?.signal
+      });
+      const rawText = await cRes.text();
+      let cData: any = {};
+      try {
+        cData = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        cData = {};
+      }
+      if (cRes.ok && cData.secure_url) {
+        return { url: cData.secure_url };
+      }
+      return { error: cData?.error?.message || `Cloudinary HTTP ${cRes.status}` };
+    } catch (err: any) {
+      return { error: err?.name === 'AbortError' ? 'Cloudinary upload timed out' : (err?.message || 'Cloudinary network error') };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  };
+
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -226,108 +281,114 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
     let uploadedUrl = '';
     let lastError = '';
 
-    const cfg = getResolvedCloudinaryConfig();
+    const cfg = getResolvedCloudinaryConfig(settings);
 
     try {
       // 1. Maintain full resolution & high quality (up to 2560px, no cut-off), preserving PNG when requested
       const uploadPayload = await compressImageForUpload(file, 2560, 0.92, format);
+      const uploadFileName = file.name || `image.${format === 'png' ? 'png' : 'webp'}`;
 
-      // Tier 1: Direct Cloudinary Signed Upload
-      if (cfg.cloud_name && cfg.api_key && cfg.api_secret) {
-        try {
-          const timestamp = Math.round(Date.now() / 1000);
-          const folder = (import.meta.env?.VITE_CLOUDINARY_UPLOAD_PRESET as string) || 'uploads';
-          const strToSign = `folder=${folder}&timestamp=${timestamp}${cfg.api_secret}`;
-          const signature = await generateSha1(strToSign);
-
-          const formData = new FormData();
-          formData.append('file', uploadPayload, file.name || 'image.webp');
-          formData.append('api_key', cfg.api_key);
-          formData.append('timestamp', String(timestamp));
-          formData.append('signature', signature);
-          formData.append('folder', folder);
-
-          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
-
-          const cRes = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloud_name)}/image/upload`, {
-            method: 'POST',
-            body: formData,
-            signal: controller?.signal
-          });
-          if (timeoutId) clearTimeout(timeoutId);
-
-          if (cRes.ok) {
-            const cData = await cRes.json();
-            if (cData.secure_url) {
-              uploadedUrl = cData.secure_url;
+      // Tier 1: Server-resolved Cloudinary Signature / Configured Upload (supports BOTH Server Env Vars & Saved Firebase Settings)
+      try {
+        const sigRes = await adminFetch('/api/v1/admin/upload/signature');
+        const sigData = await sigRes.json().catch(() => ({}));
+        if (sigRes.ok && sigData?.cloud_name) {
+          if (sigData.mode === 'signed' && sigData.api_key && sigData.signature && sigData.timestamp) {
+            const formData = new FormData();
+            formData.append('file', uploadPayload, uploadFileName);
+            formData.append('api_key', sigData.api_key);
+            formData.append('timestamp', String(sigData.timestamp));
+            formData.append('signature', sigData.signature);
+            if (sigData.folder) {
+              formData.append('folder', sigData.folder);
             }
-          } else {
-            const errData = await cRes.json().catch(() => ({}));
-            lastError = errData.error?.message || `Signed HTTP ${cRes.status}`;
+            const res = await postDirectToCloudinary(sigData.cloud_name, formData, 20000);
+            if (res.url) {
+              uploadedUrl = res.url;
+            } else if (res.error) {
+              lastError = res.error;
+            }
+          } else if (sigData.mode === 'unsigned' && sigData.upload_preset) {
+            const formData = new FormData();
+            formData.append('file', uploadPayload, uploadFileName);
+            formData.append('upload_preset', sigData.upload_preset);
+            if (sigData.folder) {
+              formData.append('folder', sigData.folder);
+            }
+            const res = await postDirectToCloudinary(sigData.cloud_name, formData, 20000);
+            if (res.url) {
+              uploadedUrl = res.url;
+            } else if (res.error) {
+              lastError = res.error;
+            }
           }
-        } catch (cErr: any) {
-          lastError = cErr?.message || 'Signed upload failed';
+        } else if (sigData?.error && sigRes.status !== 503) {
+          lastError = sigData.error;
         }
+      } catch (_) {
+        // Proceed to Server Multipart Proxy / Local Config fallback
       }
 
-      // Tier 2: Server Backend Direct Upload (/api/v1/admin/upload) - Fully resilient proxy
+      // Tier 2: Resilient Server Multipart Proxy Upload (/api/v1/admin/upload)
       if (!uploadedUrl) {
         try {
-          const reader = new FileReader();
-          const base64Data = await new Promise<string>((resolve) => {
-            reader.onloadend = () => resolve((reader.result as string) || '');
-            reader.readAsDataURL(uploadPayload);
+          const proxyFormData = new FormData();
+          proxyFormData.append('file', uploadPayload, uploadFileName);
+          const sRes = await adminFetch('/api/v1/admin/upload', {
+            method: 'POST',
+            body: proxyFormData
           });
-          if (base64Data) {
-            const sRes = await adminFetch('/api/v1/admin/upload', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ image_base64: base64Data })
-            });
-            if (sRes.ok) {
-              const sData = await sRes.json();
-              if (sData.status === 'OK' && sData.secure_url) {
-                uploadedUrl = sData.secure_url;
-              }
-            } else {
-              const sErr = await sRes.json().catch(() => ({}));
-              lastError = sErr.error || `Server HTTP ${sRes.status}`;
-            }
+          const sData = await sRes.json().catch(() => ({}));
+          if (sRes.ok && sData.secure_url) {
+            uploadedUrl = sData.secure_url;
+          } else if (sData?.error && !lastError) {
+            lastError = sData.error;
           }
         } catch (serverUploadErr: any) {
           console.warn('[ImageUpload] Server upload fallback error:', serverUploadErr);
-          lastError = serverUploadErr?.message || 'Server upload failed';
+          if (!lastError) {
+            lastError = serverUploadErr?.message || 'Server upload failed';
+          }
         }
       }
 
-      // Tier 3: Direct Cloudinary Unsigned Upload (trying configured preset + fallbacks)
+      // Tier 3: Direct Client Upload using Admin Settings or Quick Config Modal credentials
       if (!uploadedUrl && cfg.cloud_name) {
-        const presetsToTry = [cfg.upload_preset, 'uploads', 'ml_default', 'unsigned'].filter(Boolean);
-        for (const preset of presetsToTry) {
-          if (uploadedUrl) break;
-          try {
+        if (cfg.api_key && cfg.api_secret) {
+          const timestamp = Math.round(Date.now() / 1000);
+          const strToSign = `timestamp=${timestamp}${cfg.api_secret}`;
+          const signature = await generateSha1(strToSign);
+
+          const formData = new FormData();
+          formData.append('file', uploadPayload, uploadFileName);
+          formData.append('api_key', cfg.api_key);
+          formData.append('timestamp', String(timestamp));
+          formData.append('signature', signature);
+
+          const res = await postDirectToCloudinary(cfg.cloud_name, formData, 20000);
+          if (res.url) {
+            uploadedUrl = res.url;
+          } else if (res.error) {
+            lastError = res.error;
+          }
+        }
+
+        if (!uploadedUrl) {
+          const presetsToTry = cfg.upload_preset
+            ? [cfg.upload_preset]
+            : (!cfg.api_key || !cfg.api_secret ? ['uploads', 'ml_default', 'unsigned'] : []);
+          for (const preset of presetsToTry) {
+            if (uploadedUrl) break;
             const formData = new FormData();
-            formData.append('file', uploadPayload, file.name || 'image.webp');
-            formData.append('upload_preset', preset!);
-
-            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
-
-            const cRes = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloud_name)}/image/upload`, {
-              method: 'POST',
-              body: formData,
-              signal: controller?.signal
-            });
-            if (timeoutId) clearTimeout(timeoutId);
-
-            if (cRes.ok) {
-              const cData = await cRes.json();
-              if (cData.secure_url) {
-                uploadedUrl = cData.secure_url;
-              }
+            formData.append('file', uploadPayload, uploadFileName);
+            formData.append('upload_preset', preset);
+            const res = await postDirectToCloudinary(cfg.cloud_name, formData, 10000);
+            if (res.url) {
+              uploadedUrl = res.url;
+            } else if (res.error && !lastError) {
+              lastError = res.error;
             }
-          } catch (_) {}
+          }
         }
       }
 
@@ -341,7 +402,7 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
             const snap = await uploadBytes(storageRef, uploadPayload);
             return await getDownloadURL(snap.ref);
           })();
-          const timeoutPromise = new Promise<string>((_, reject) => 
+          const timeoutPromise = new Promise<string>((_, reject) =>
             setTimeout(() => reject(new Error('Storage timeout')), 3000)
           );
           uploadedUrl = await Promise.race([storagePromise, timeoutPromise]);
@@ -351,6 +412,7 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
       if (!uploadedUrl) {
         const errorDetail = lastError ? `: ${lastError}` : '';
         toast(`Image upload failed${errorDetail}. Please check your Cloudinary settings.`, 'error');
+        setLocalCloudinaryConfig(getResolvedCloudinaryConfig(settings));
         setShowConfigModal(true);
         return;
       }
@@ -455,7 +517,7 @@ export default function ImageUpload({ format = 'webp', value, defaultValue, onCh
           <button
             type="button"
             onClick={() => {
-              setLocalCloudinaryConfig(getResolvedCloudinaryConfig());
+              setLocalCloudinaryConfig(getResolvedCloudinaryConfig(settings));
               setShowConfigModal(true);
             }}
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

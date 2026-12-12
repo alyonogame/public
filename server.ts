@@ -1,10 +1,20 @@
 import express from 'express';
+import dotenv from 'dotenv';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
+
+// Load local .env.local / .env files without overriding host-injected Secrets
+const cwdRoot = process.cwd();
+if (fs.existsSync(path.join(cwdRoot, '.env.local'))) {
+  dotenv.config({ path: path.join(cwdRoot, '.env.local'), override: false });
+}
+if (fs.existsSync(path.join(cwdRoot, '.env'))) {
+  dotenv.config({ path: path.join(cwdRoot, '.env'), override: false });
+}
 
 import { injectSeoTags, fetchStoreData, resolveAppSlug, cleanRootContainer } from './src/seoHelper';
 import { normalizeNonWwwDomain } from './src/lib/seoUtils';
@@ -17,10 +27,14 @@ import { adminVaultRouter } from './src/server/routes/adminVaultRoutes';
 import { publicApiRouter } from './src/server/routes/publicApiRoutes';
 import { securityRouter } from './src/server/routes/securityRoutes';
 import uploadRouter from './src/server/routes/uploadRoutes';
+import { DEV_WATCH_IGNORED, resolveServerBindConfig } from './src/server/serverStartupConfig';
+import { ensureRuntimeSecrets } from './src/server/security/runtimeSecrets';
+import { getEnvOnlyTurnstileSiteKey } from './src/server/services/linkService';
 
 async function startServer() {
+  ensureRuntimeSecrets();
   const app = express();
-  const PORT = process.env.NODE_ENV === 'production' && process.env.PORT ? Number(process.env.PORT) : 3000;
+  const { port: PORT, host: HOST } = resolveServerBindConfig();
 
   app.set('trust proxy', 1);
 
@@ -133,10 +147,7 @@ async function startServer() {
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // AES_SECRET verification for secure link flow
-  if (!process.env.AES_SECRET && process.env.NODE_ENV === "production") {
-    console.warn("[SECURITY] AES_SECRET environment variable is not set. Using secure internal fallback secret.");
-  }
+  // Runtime gate/vault secrets are ensured by ensureRuntimeSecrets() at startup.
 
   // Request logger
   app.use((req, res, next) => {
@@ -232,36 +243,44 @@ async function startServer() {
   });
 
   // Vite middleware for development or Static Assets for production
+  // Initialize Vite concurrently while HTTP server binds PORT immediately so /api/health never times out on cold start.
   let viteDevServer: any = null;
+  let viteReadyPromise: Promise<void> | null = null;
   if (process.env.NODE_ENV !== "production") {
-    try {
-      const { createServer: createViteServer } = await import("vite");
-      viteDevServer = await createViteServer({
-        server: {
-          middlewareMode: true,
-          hmr: false,
-          watch: {
-            ignored: [
-              '**/.data/**',
-              '**/aiStudioBrain.json',
-              '**/staticData.json',
-              '**/staticData.ts',
-              '**/communityStaticReviews.json',
-              '**/communityCatalogStats.json',
-              '**/secureVault.ts',
-              '**/public/sitemap*.xml*',
-              '**/public/site.webmanifest',
-              '**/*.log',
-              '**/server_requests.log'
-            ]
-          }
-        },
-        appType: "custom",
-      });
-      app.use(viteDevServer.middlewares);
-    } catch (e) {
-      console.error("Failed to initialize Vite middleware:", e);
-    }
+    viteReadyPromise = (async () => {
+      try {
+        const { createServer: createViteServer } = await import("vite");
+        viteDevServer = await createViteServer({
+          server: {
+            middlewareMode: true,
+            hmr: false,
+            ws: false,
+            watch: {
+              ignored: DEV_WATCH_IGNORED,
+            },
+          },
+          appType: "custom",
+        });
+      } catch (e) {
+        console.error("Failed to initialize Vite middleware:", e);
+      } finally {
+        viteReadyPromise = null;
+      }
+    })();
+
+    app.use(async (req, res, next) => {
+      try {
+        if (viteReadyPromise) {
+          await viteReadyPromise;
+        }
+        if (viteDevServer) {
+          return viteDevServer.middlewares(req, res, next);
+        }
+        next();
+      } catch (err) {
+        next(err);
+      }
+    });
   }
 
   const getDistPath = (): string => {
@@ -786,11 +805,24 @@ async function startServer() {
         }).send(notFoundHtml);
       }
 
-      const html = typeof seoResult === 'string' ? seoResult : (seoResult.html || template);
+      let html = typeof seoResult === 'string' ? seoResult : (seoResult.html || template);
       const statusCode = 200;
 
       let cacheControl = 'public, max-age=0, must-revalidate';
       const reqUrlLower = req.originalUrl.toLowerCase().split('?')[0].replace(/\/+$/, '') || '/';
+      const isMoreInfoRoute = reqUrlLower === '/moreinfo' || reqUrlLower.startsWith('/moreinfo/');
+
+      if (isMoreInfoRoute && !html.includes('__CF_EDGE_TURNSTILE_SITE_KEY__')) {
+        const runtimeSiteKey = getEnvOnlyTurnstileSiteKey(
+          process.env as Record<string, string | undefined>
+        );
+        if (runtimeSiteKey) {
+          const siteKeyScript = `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(runtimeSiteKey)};</script>`;
+          html = html.includes('</head>')
+            ? html.replace('</head>', `${siteKeyScript}</head>`)
+            : `${siteKeyScript}${html}`;
+        }
+      }
 
       const isDisallowedRoute = isNotFound ||
         reqUrlLower.startsWith('/moreinfo/') ||
@@ -882,24 +914,67 @@ if (err.status !== 404 && err.statusCode !== 404) {
     res.status(500).send("<h1>500 Internal Server Error</h1><p>An unexpected error occurred.</p>");
   });
 
-  const server = app.listen(PORT as number, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-    fetchStoreData()
-      .then(() => {
-        console.log("Local store cache warmed up successfully from backup files.");
-      })
-      .catch(e => {
-        console.warn("Local store cache warming failed:", e);
-      });
-  });
+  let activeServer: any = null;
+  let isShuttingDown = false;
+  let listenRetries = 0;
+  const MAX_LISTEN_RETRIES = 5;
 
-  server.on('error', (err: any) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`[SERVER ERROR] Port ${PORT} is already in use. A dev server process may already be running on 0.0.0.0:${PORT}.`);
-    } else {
-      console.error('[SERVER ERROR]', err);
-    }
-  });
+  const shutdown = async () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    const forceExitTimer = setTimeout(() => process.exit(0), 2000);
+    forceExitTimer.unref?.();
+    try {
+      if (activeServer) {
+        activeServer.closeAllConnections?.();
+        await new Promise<void>((resolve) => activeServer.close(() => resolve()));
+      }
+    } catch (_) {}
+    try {
+      if (viteDevServer?.close) {
+        await viteDevServer.close();
+      }
+    } catch (_) {}
+    clearTimeout(forceExitTimer);
+    process.exit(0);
+  };
+
+  process.once('SIGTERM', () => { void shutdown(); });
+  process.once('SIGINT', () => { void shutdown(); });
+
+  const bindServer = () => {
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+      fetchStoreData()
+        .then(() => {
+          console.log("Local store cache warmed up successfully from backup files.");
+        })
+        .catch(e => {
+          console.warn("Local store cache warming failed:", e);
+        });
+    });
+    activeServer = server;
+
+    server.on('error', (err: any) => {
+      if (err.code === 'EADDRINUSE') {
+        if (!isShuttingDown && listenRetries < MAX_LISTEN_RETRIES) {
+          listenRetries += 1;
+          console.warn(`[SERVER WARN] Port ${PORT} busy during startup; retrying (${listenRetries}/${MAX_LISTEN_RETRIES})...`);
+          setTimeout(() => {
+            if (!isShuttingDown) bindServer();
+          }, 400);
+          return;
+        }
+        console.error(`[SERVER ERROR] Port ${PORT} is already in use. Exiting.`);
+        process.exit(1);
+      } else {
+        console.error('[SERVER ERROR]', err);
+        process.exit(1);
+      }
+    });
+  };
+
+  bindServer();
 }
 
 process.on('uncaughtException', (err) => {

@@ -131,14 +131,8 @@ export function loadStudioConfig(initialSettingsKey?: string, initialSettingsMod
 
     if (parsed && typeof parsed === 'object') {
       const merged: StudioConfig = { ...defaults, ...parsed };
-
-      if (isValidClientApiKey(parsed.apiKey)) {
-        merged.apiKey = parsed.apiKey.trim();
-      } else if (isValidClientApiKey(initialSettingsKey)) {
-        merged.apiKey = (initialSettingsKey || '').trim();
-      } else {
-        merged.apiKey = '';
-      }
+      // Never retain plaintext API keys in browser localStorage; rely on server-side vault
+      merged.apiKey = '';
 
       if (parsed.model && String(parsed.model).trim()) {
         merged.model = normalizeClientModelId(parsed.model);
@@ -161,19 +155,24 @@ export function loadStudioConfig(initialSettingsKey?: string, initialSettingsMod
 }
 
 export function saveStudioConfig(config: StudioConfig): StudioConfig {
+  const cleanIncomingKey = isValidClientApiKey(config.apiKey) ? config.apiKey.trim() : '';
   const normalized: StudioConfig = {
     ...config,
-    apiKey: isValidClientApiKey(config.apiKey) ? config.apiKey.trim() : '',
+    apiKey: cleanIncomingKey,
     model: normalizeClientModelId(config.model),
     updatedAt: Date.now()
   };
+  const safeLocalCopy: StudioConfig = {
+    ...normalized,
+    apiKey: ''
+  };
 
   try {
-    const serialized = JSON.stringify(normalized);
+    const serialized = JSON.stringify(safeLocalCopy);
     localStorage.setItem(STORAGE_KEYS.CONFIG, serialized);
     localStorage.setItem(STORAGE_KEYS.LEGACY_CONFIG, serialized);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('aistudio-config-sync', { detail: normalized }));
+      window.dispatchEvent(new CustomEvent('aistudio-config-sync', { detail: safeLocalCopy }));
     }
   } catch (e) {
     console.warn('Failed to save AI Studio config to localStorage:', e);
@@ -183,17 +182,23 @@ export function saveStudioConfig(config: StudioConfig): StudioConfig {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4000);
+    const serverConfigPayload: Record<string, any> = { ...safeLocalCopy };
+    if (cleanIncomingKey) {
+      serverConfigPayload.apiKey = cleanIncomingKey;
+    } else {
+      delete serverConfigPayload.apiKey;
+    }
     adminFetch('/api/v1/admin/community/aistudio-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ config: normalized }),
+      body: JSON.stringify({ config: serverConfigPayload }),
       signal: ctrl.signal
     })
       .catch(() => {})
       .finally(() => clearTimeout(timer));
   } catch (_) {}
 
-  return normalized;
+  return safeLocalCopy;
 }
 
 export function loadStagedReviews(): StagedReview[] {

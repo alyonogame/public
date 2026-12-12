@@ -14,14 +14,30 @@ export function escapeHtml(unsafe: string): string {
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
   let clean = structureHtmlFragment(html);
-  clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+  clean = clean.replace(/<(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  clean = clean.replace(/<\/?(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>/gi, '');
   clean = clean.replace(/<([a-zA-Z][a-zA-Z0-9:-]*)\b([^>]*)>/g, (_match, tag, attrs) => {
-    const safeAttrs = String(attrs || '').replace(/\s+on\w+\s*=\s*(['"][^'"]*['"]|[^>\s]+)/gi, '');
+    let safeAttrs = String(attrs || '')
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    safeAttrs = safeAttrs.replace(
+      /\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (attrMatch, attrName, dq, sq, bare) => {
+        const rawVal = dq ?? sq ?? bare ?? '';
+        const norm = rawVal.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if (
+          norm.startsWith('javascript:') ||
+          norm.startsWith('vbscript:') ||
+          norm.startsWith('data:text/html') ||
+          norm.startsWith('data:image/svg+xml')
+        ) {
+          return attrName.toLowerCase() === 'href' ? 'href="#"' : '';
+        }
+        return attrMatch;
+      }
+    );
     return `<${tag}${safeAttrs}>`;
   });
-  clean = clean.replace(/href\s*=\s*['"]\s*javascript:[^'"]*['"]/gi, 'href="#"');
-  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>([\s\S]*?)<\/\1>/gi, '');
-  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>/gi, '');
   clean = clean.replace(/<!DOCTYPE\s+html[^>]*>/gi, '');
   clean = clean.replace(/<title>[^<]*<\/title>/gi, '');
   clean = clean.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '');

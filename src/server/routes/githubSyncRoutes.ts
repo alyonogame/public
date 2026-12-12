@@ -6,8 +6,75 @@ import { isSafeExternalHttpUrl } from '../security/urlGuard';
 
 export const githubSyncRouter = Router();
 
-// In-memory runtime cache for git config if Firestore/local unavailable
-let cachedGitConfig: any = null;
+const gitConfigDir = path.join(process.cwd(), '.data');
+const gitConfigPath = path.join(gitConfigDir, 'git_sync_config.json');
+
+interface StoredGitConfig {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  autoSync: boolean;
+}
+
+let cachedGitConfig: StoredGitConfig | null = null;
+
+function maskGitToken(rawToken: string): string {
+  const t = String(rawToken || '').trim();
+  if (!t) return '';
+  if (t.length <= 8) return '••••••••';
+  return `${t.slice(0, 6)}••••${t.slice(-4)}`;
+}
+
+function loadPersistedGitConfig(): StoredGitConfig | null {
+  if (cachedGitConfig) return cachedGitConfig;
+  try {
+    if (fs.existsSync(gitConfigPath)) {
+      const parsed = JSON.parse(fs.readFileSync(gitConfigPath, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        cachedGitConfig = {
+          owner: String(parsed.owner || '').trim(),
+          repo: String(parsed.repo || '').trim(),
+          branch: String(parsed.branch || 'main').trim() || 'main',
+          token: String(parsed.token || '').trim(),
+          autoSync: Boolean(parsed.autoSync),
+        };
+        return cachedGitConfig;
+      }
+    }
+  } catch {
+    // ignore corrupt local git config
+  }
+  return null;
+}
+
+function savePersistedGitConfig(cfg: StoredGitConfig): void {
+  cachedGitConfig = cfg;
+  try {
+    fs.mkdirSync(gitConfigDir, { recursive: true, mode: 0o700 });
+    const tmpPath = `${gitConfigPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(cfg, null, 2) + '\n', {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    fs.renameSync(tmpPath, gitConfigPath);
+    try {
+      fs.chmodSync(gitConfigPath, 0o600);
+    } catch {
+      // ignore chmod errors
+    }
+  } catch (e) {
+    console.warn('[githubSyncRoutes] Failed to persist git config:', e);
+  }
+}
+
+function resolveEffectiveGitToken(requestToken?: unknown): string {
+  const explicit = String(requestToken || '').trim();
+  if (explicit) return explicit;
+  const persisted = loadPersistedGitConfig();
+  if (persisted?.token) return persisted.token;
+  return String(process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || '').trim();
+}
 
 // GET /api/github-sync/public-core-files
 githubSyncRouter.get('/api/github-sync/public-core-files', (req, res) => {
@@ -177,7 +244,7 @@ githubSyncRouter.get('/api/github-sync/public-core-files', (req, res) => {
 githubSyncRouter.post('/api/github-sync/materialize-icons', async (req, res) => {
   try {
     const { settings = {}, origin = '' } = req.body || {};
-    const resolvedOrigin = String(origin || '').trim() || 'https://example.com';
+    const resolvedOrigin = String(origin || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim();
     const icons = getAllSiteIconUrls(settings, resolvedOrigin);
     if (!icons.masterFavicon && !icons.masterLogo) {
       return res.json({ success: true, files: [] });
@@ -239,19 +306,24 @@ githubSyncRouter.post('/api/github-sync/materialize-icons', async (req, res) => 
 });
 
 // GET /api/github-sync/config
-githubSyncRouter.get('/api/github-sync/config', (req, res) => {
+githubSyncRouter.get('/api/github-sync/config', (_req, res) => {
   try {
     const envOwner = process.env.GITHUB_OWNER || process.env.VITE_GITHUB_OWNER || '';
     const envRepo = process.env.GITHUB_PUBLIC_REPO || process.env.VITE_GITHUB_PUBLIC_REPO || process.env.GITHUB_REPO || process.env.VITE_GITHUB_REPO || '';
     const envBranch = process.env.GITHUB_BRANCH || process.env.VITE_GITHUB_BRANCH || 'main';
     const envToken = process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || '';
 
-    const config = cachedGitConfig || {
-      owner: envOwner || '',
-      repo: envRepo || '',
-      branch: envBranch || 'main',
-      token: envToken || '',
-      autoSync: false
+    const persisted = loadPersistedGitConfig();
+    const rawToken = (persisted?.token || envToken || '').trim();
+
+    const config = {
+      owner: persisted?.owner || envOwner || '',
+      repo: persisted?.repo || envRepo || '',
+      branch: persisted?.branch || envBranch || 'main',
+      token: '',
+      hasToken: Boolean(rawToken),
+      tokenMask: maskGitToken(rawToken),
+      autoSync: Boolean(persisted?.autoSync)
     };
 
     res.json({ success: true, config });
@@ -265,13 +337,25 @@ githubSyncRouter.post('/api/github-sync/config', (req, res) => {
   try {
     const newConfig = req.body;
     if (newConfig && typeof newConfig === 'object') {
-      cachedGitConfig = {
-        owner: String(newConfig.owner || '').trim(),
-        repo: String(newConfig.repo || '').trim(),
-        branch: String(newConfig.branch || 'main').trim(),
-        token: String(newConfig.token || '').trim(),
+      const prev = loadPersistedGitConfig();
+      const incomingToken = String(newConfig.token || '').trim();
+      const nextToken = newConfig.clearToken === true
+        ? ''
+        : (incomingToken || prev?.token || '');
+      const nextCfg: StoredGitConfig = {
+        owner: String(newConfig.owner || prev?.owner || '').trim(),
+        repo: String(newConfig.repo || prev?.repo || '').trim(),
+        branch: String(newConfig.branch || prev?.branch || 'main').trim() || 'main',
+        token: nextToken,
         autoSync: Boolean(newConfig.autoSync)
       };
+      savePersistedGitConfig(nextCfg);
+      return res.json({
+        success: true,
+        message: 'GitHub configuration saved',
+        hasToken: Boolean(nextToken),
+        tokenMask: maskGitToken(nextToken)
+      });
     }
     res.json({ success: true, message: 'GitHub configuration saved' });
   } catch (err: any) {
@@ -283,10 +367,11 @@ githubSyncRouter.post('/api/github-sync/config', (req, res) => {
 githubSyncRouter.post('/api/github-sync/test', async (req, res) => {
   try {
     const { owner, repo, branch = 'main', token } = req.body || {};
-    const cleanOwner = String(owner || '').trim();
-    const cleanRepo = String(repo || '').trim();
-    const cleanToken = String(token || '').trim();
-    const cleanBranch = String(branch || 'main').trim();
+    const persisted = loadPersistedGitConfig();
+    const cleanOwner = String(owner || persisted?.owner || process.env.GITHUB_OWNER || process.env.VITE_GITHUB_OWNER || '').trim();
+    const cleanRepo = String(repo || persisted?.repo || process.env.GITHUB_PUBLIC_REPO || process.env.VITE_GITHUB_PUBLIC_REPO || '').trim();
+    const cleanToken = resolveEffectiveGitToken(token);
+    const cleanBranch = String(branch || persisted?.branch || 'main').trim();
 
     if (!cleanOwner || !cleanRepo) {
       return res.status(400).json({ success: false, message: 'Owner and Repo are required' });
@@ -329,9 +414,10 @@ githubSyncRouter.post('/api/github-sync/test', async (req, res) => {
 githubSyncRouter.post('/api/github-sync/create-blob', async (req, res) => {
   try {
     const { owner, repo, token, path: filePath, content, encoding } = req.body || {};
-    const cleanOwner = String(owner || '').trim();
-    const cleanRepo = String(repo || '').trim();
-    const cleanToken = String(token || '').trim();
+    const persisted = loadPersistedGitConfig();
+    const cleanOwner = String(owner || persisted?.owner || process.env.GITHUB_OWNER || process.env.VITE_GITHUB_OWNER || '').trim();
+    const cleanRepo = String(repo || persisted?.repo || process.env.GITHUB_PUBLIC_REPO || process.env.VITE_GITHUB_PUBLIC_REPO || '').trim();
+    const cleanToken = resolveEffectiveGitToken(token);
 
     if (!cleanOwner || !cleanRepo || !cleanToken) {
       return res.status(400).json({ success: false, error: 'Owner, Repo and Token are required' });
@@ -380,10 +466,11 @@ githubSyncRouter.post('/api/github-sync/create-blob', async (req, res) => {
 githubSyncRouter.post('/api/github-sync/commit-tree', async (req, res) => {
   try {
     const { owner, repo, token, branch = 'main', tree, deletePaths = [], message } = req.body || {};
-    const cleanOwner = String(owner || '').trim();
-    const cleanRepo = String(repo || '').trim();
-    const cleanToken = String(token || '').trim();
-    const cleanBranch = String(branch || 'main').replace(/^refs\/heads\//, '').trim() || 'main';
+    const persisted = loadPersistedGitConfig();
+    const cleanOwner = String(owner || persisted?.owner || process.env.GITHUB_OWNER || process.env.VITE_GITHUB_OWNER || '').trim();
+    const cleanRepo = String(repo || persisted?.repo || process.env.GITHUB_PUBLIC_REPO || process.env.VITE_GITHUB_PUBLIC_REPO || '').trim();
+    const cleanToken = resolveEffectiveGitToken(token);
+    const cleanBranch = String(branch || persisted?.branch || 'main').replace(/^refs\/heads\//, '').trim() || 'main';
 
     if (!cleanOwner || !cleanRepo || !cleanToken) {
       return res.status(400).json({ success: false, error: 'Owner, Repo and Token are required' });

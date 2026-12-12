@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocFromServer, getDocs, setDoc } from 'fire
 import { db, isFirebaseReal } from '../lib/firebase';
 import { AppConfig, GlobalSettings, NewsItem, VideoItem } from '../types';
 import { mockApps, mockSettings, mockNews, mockVideos } from '../lib/lightFallback';
+import { adminFetch } from './adminAuthService';
 
 export const FETCH_TIMEOUT = 15000;
 
@@ -11,8 +12,9 @@ export const FETCH_TIMEOUT = 15000;
 export async function fetchBackupData() {
   try {
     const isAdmin = typeof window !== 'undefined' && (window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/masterworld'));
-    const url = isAdmin ? '/api/v1/public/backup-data-full' : '/api/v1/public/backup-data';
-    const res = await fetch(url);
+    const res = isAdmin
+      ? await adminFetch('/api/v1/admin/backup-data-full')
+      : await fetch('/api/v1/public/backup-data');
     if (res.ok) {
       return await res.json();
     }
