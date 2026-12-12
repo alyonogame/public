@@ -1281,6 +1281,12 @@ export default defineConfig(({mode}) => {
           replacement: path.resolve(__dirname, 'src/lib/lightFallback.ts')
         },
         { 
+          find: /.*\/lib\/routePreloader$/, 
+          replacement: fs.existsSync(path.resolve(__dirname, 'src/lib/routePreloader.ts'))
+            ? path.resolve(__dirname, 'src/lib/routePreloader.ts')
+            : path.resolve(__dirname, 'src/lib/dummyRoutePreloader.ts')
+        },
+        { 
           find: /.*\/lib\/adminCommunityFirebase$/, 
           replacement: fs.existsSync(path.resolve(__dirname, 'src/lib/adminCommunityFirebase.ts')) 
             ? path.resolve(__dirname, 'src/lib/adminCommunityFirebase.ts') 

@@ -919,4 +919,53 @@ test('GitHub Sync bundles include every public runtime dependency and honor Admi
       );
     }
   }
+
+  // Admin split-repo entrypoint isolation: every relative import from main.tsx (with AppAdmin) + AppAdmin.tsx
+  // that is stripped by PUBLIC_ONLY_FILES / page pruning MUST have a fallback resolve alias in vite.config.ts.
+  const isStrippedInAdmin = (relFile: string) => {
+    for (const pubOnlyEntry of publicOnlyList) {
+      if (relFile === pubOnlyEntry || (pubOnlyEntry.endsWith('/') && relFile.startsWith(pubOnlyEntry))) {
+        return true;
+      }
+    }
+    if (relFile.startsWith('src/pages/') && relFile !== 'src/pages/AdminDashboard.tsx' && relFile !== 'src/pages/AdminLogin.tsx') {
+      return true;
+    }
+    return false;
+  };
+  const adminVisited = new Set<string>();
+  const walkAdmin = (relFile: string) => {
+    if (adminVisited.has(relFile)) return;
+    adminVisited.add(relFile);
+    if (isStrippedInAdmin(relFile)) return;
+    const fullPath = path.join(rootDir, relFile);
+    if (!fs.existsSync(fullPath)) return;
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const importRe = /(?:from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|require\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["'])/g;
+    let match: RegExpExecArray | null;
+    while ((match = importRe.exec(content)) !== null) {
+      const spec = match[1] || match[2] || match[3] || match[4];
+      if (!spec || spec.includes('?raw')) continue;
+      if (relFile === 'src/main.tsx' && spec === './App') {
+        walkAdmin('src/AppAdmin.tsx');
+        continue;
+      }
+      const resolved = resolveImport(relFile, spec);
+      if (resolved) walkAdmin(resolved);
+    }
+  };
+  walkAdmin('src/main.tsx');
+  walkAdmin('src/AppAdmin.tsx');
+
+  for (const relFile of adminVisited) {
+    if (isStrippedInAdmin(relFile)) {
+      const baseNoExt = relFile.replace(/^src\//, '').replace(/\.(ts|tsx|js|jsx)$/, '');
+      const escapedSuffix = baseNoExt.replace(/\//g, '\\/');
+      assert.ok(
+        viteSrc.includes(escapedSuffix) && viteSrc.includes('dummy'),
+        `Admin entrypoint dependency ${relFile} is stripped in Admin repo and must have a fallback alias in vite.config.ts`
+      );
+    }
+  }
 });
+
