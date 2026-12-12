@@ -33,7 +33,7 @@ export default function AppHeader({ app }: AppHeaderProps) {
   };
 
   return (
-    <div className="flex w-full items-center gap-3.5 xs:gap-4 ml:gap-4.5 sm:gap-6 mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6 mt-1 sm:mt-2">
+    <div className="flex w-full items-center gap-3.5 xs:gap-4 ml:gap-4.5 sm:gap-6 mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6 mt-1 sm:mt-2 text-left">
       {/* App Icon Container */}
       <div className="relative w-[72px] h-[72px] xxs:w-[76px] xxs:h-[76px] xs:w-[84px] xs:h-[84px] ml:w-[92px] ml:h-[92px] sm:w-[112px] sm:h-[112px] md:w-[124px] md:h-[124px] lg:w-[132px] lg:h-[132px] shrink-0">
         <div className="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative">
@@ -61,7 +61,7 @@ export default function AppHeader({ app }: AppHeaderProps) {
       </div>
       
       <div className="flex flex-col justify-center flex-1 min-w-0">
-        <h1 className="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
+        <h1 id="app-title" className="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
           {app.name}
         </h1>
         {app.developer && (

@@ -37,9 +37,14 @@ export default function VideoDetailPage() {
   const [triedRefresh, setTriedRefresh] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const syncAttemptedRef = useRef<Record<string, boolean>>({});
+  const isInitialMountRef = useRef(true);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+    } else {
+      window.scrollTo(0, 0);
+    }
     setTriedRefresh(false);
     setIsRefreshing(false);
   }, [slug]);

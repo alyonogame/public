@@ -41,11 +41,21 @@ function LocalDevProxyApp() {
         path.startsWith('/news') ||
         path.startsWith('/category/') ||
         path.startsWith('/categories') ||
+        path.startsWith('/new-apps') ||
         path.startsWith('/videos') ||
+        path.startsWith('/video/') ||
         path.startsWith('/about') ||
         path.startsWith('/contact') ||
         path.startsWith('/privacy') ||
         path.startsWith('/terms') ||
+        path.startsWith('/disclaimer') ||
+        path.startsWith('/ethics') ||
+        path.startsWith('/notice') ||
+        path.startsWith('/responsibility') ||
+        path.startsWith('/report-removal') ||
+        path.startsWith('/faq') ||
+        path.startsWith('/developer') ||
+        path.startsWith('/safety') ||
         path.startsWith('/moreinfo')
       );
       if (isExplicitPublicRoute) {

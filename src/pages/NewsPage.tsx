@@ -20,13 +20,16 @@ export default function NewsPage() {
   const { news: mockNews = [], settings: mockSettings, fetchNews } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const contentTopRef = useRef<HTMLDivElement>(null);
+  const newsFetchAttemptedRef = useRef(false);
   const [copyToast, setCopyToast] = useState(false);
 
-  // Trigger dedicated news fetch when full news list is not already in memory (e.g. when navigating from an /app/:slug route)
+  // Trigger dedicated news fetch only once when navigating from a non-news route that lacks full news items
   useEffect(() => {
+    if (newsFetchAttemptedRef.current || !fetchNews) return;
     const ssrFullLoaded = typeof window !== 'undefined' && Boolean((window as any).__INITIAL_DATA__?._newsFullListLoaded);
     const hasStubNews = Array.isArray(mockNews) && mockNews.some((n: any) => n && !n.description && !n.content && !n.image_url);
-    if (fetchNews && (!mockNews || mockNews.length === 0 || hasStubNews || (!ssrFullLoaded && mockNews.length <= 8))) {
+    if (!ssrFullLoaded && (!mockNews || mockNews.length === 0 || hasStubNews)) {
+      newsFetchAttemptedRef.current = true;
       fetchNews();
     }
   }, [fetchNews, mockNews]);

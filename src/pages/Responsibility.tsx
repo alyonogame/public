@@ -10,9 +10,13 @@ import { normalizeNonWwwDomain } from '../lib/seoUtils';
 export default function Responsibility() {
   const { settings: mockSettings, fetchSettings } = useData();
   const navigate = useNavigate();
+  const fetchAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if (!mockSettings?.responsibility_content && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if (!mockSettings?.responsibility_content && ssrPath !== '/responsibility') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [mockSettings?.responsibility_content, fetchSettings]);
@@ -67,7 +71,7 @@ export default function Responsibility() {
         
         <div
           onClick={handleHtmlClick}
-          className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert max-w-none text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 font-medium leading-[1.7] sm:leading-relaxed"
+          className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert max-w-none text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 font-medium leading-[1.7]"
           dangerouslySetInnerHTML={{ __html: safeHtml(responsibilityContent) }}
         />
       </div>

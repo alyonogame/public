@@ -14,7 +14,7 @@ import { getCriticalCss, escapeInlineStyleContent } from '../../seo/criticalCss'
 import { generateNewsSitemapXml } from '../../lib/sitemapGenerator';
 import { getAllPublicCategories } from '../../lib/seoUtils';
 import { getAllSiteIconUrls } from '../../seo/utils';
-import { renderHeader, renderFooter } from '../../seo/renderers/common';
+import { renderHeader, renderFooter, minifySsrHtml } from '../../seo/renderers/common';
 
 const BASE_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -331,4 +331,198 @@ test('criticalCss isolates reset in @layer base and injectSeoTags delivers HTML 
     }
   }
 });
+
+test('footer, legal, FAQ, developers, videos, and news index routes omit catalog apps bloat and tag _ssrPath', async () => {
+  const lightRoutes = [
+    '/about',
+    '/contact',
+    '/privacy',
+    '/terms',
+    '/disclaimer',
+    '/ethics',
+    '/notice',
+    '/responsibility',
+    '/report-removal',
+    '/faq',
+    '/developers',
+    '/videos',
+    '/safety',
+    '/safety-status',
+    '/news',
+  ];
+
+  for (const route of lightRoutes) {
+    const payload = optimizeInitialDataForRoute(MOCK_DATASET, route, null, null, null);
+    assert.deepEqual(payload.apps, [], `Route ${route} must not bloat window.__INITIAL_DATA__.apps with the full catalog`);
+    assert.equal(payload._ssrPath, route, `Route ${route} must tag _ssrPath for single-pass hydration`);
+  }
+
+  // Homepage still carries catalog apps for instant browsing
+  const homePayload = optimizeInitialDataForRoute(MOCK_DATASET, '/', null, null, null);
+  assert.equal(homePayload.apps.length, 1);
+  assert.equal(homePayload._ssrPath, '/');
+
+  // /safety and /safety-status SSR pre-render matches SafetyStatus.tsx (not Responsibility)
+  const safetyHtml = await getPagePreRender('/safety', MOCK_DATASET);
+  assert.ok(safetyHtml.includes('Resource Node Updating'), '/safety SSR must match SafetyStatus.tsx');
+  assert.ok(!safetyHtml.includes('Platform Responsibility Clause'), '/safety SSR must not render Responsibility layout');
+});
+
+test('anti-flicker architecture: pre-mount lazy route preloading, font fallback parity, and legal line-height parity', async () => {
+  const { isLazyPublicRoute } = await import('../../lib/routePreloader');
+  const lazyPaths = [
+    '/about',
+    '/contact',
+    '/privacy',
+    '/terms',
+    '/disclaimer',
+    '/ethics',
+    '/notice',
+    '/responsibility',
+    '/report-removal',
+    '/faq',
+    '/developers',
+    '/news',
+    '/news/sample-article',
+    '/videos',
+    '/videos/sample-video',
+    '/safety',
+    '/safety-status',
+    '/moreinfo/sample-app',
+  ];
+  for (const p of lazyPaths) {
+    assert.equal(isLazyPublicRoute(p), true, `Expected ${p} to be recognized as a preloadable lazy route`);
+  }
+  assert.equal(isLazyPublicRoute('/'), false);
+  assert.equal(isLazyPublicRoute('/app/alpha-game'), false);
+
+  const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/main.tsx'), 'utf-8');
+  assert.ok(mainSrc.includes('preloadRoute(currentPath)'), 'src/main.tsx must preload active lazy route before createRoot to prevent blank-page flash');
+
+  const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+  assert.ok(indexHtml.includes('media="print"'), 'index.html must load Google Fonts non-render-blocking');
+  assert.ok(!indexHtml.includes('onload='), 'index.html must not use inline onload attributes blocked by script-src-attr CSP');
+  assert.ok(indexHtml.includes('google-fonts-css'), 'index.html must activate Google Fonts stylesheet via CSP-safe event listener');
+
+  const indexCss = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
+  assert.ok(indexCss.includes('Plus Jakarta Sans Fallback'), 'src/index.css must define metric-matched fallback font');
+  assert.ok(getCriticalCss(false).includes('Plus Jakarta Sans Fallback'), 'criticalCss must match metric-matched fallback font');
+
+  const legalFiles = ['Disclaimer.tsx', 'Ethics.tsx', 'Notice.tsx', 'Responsibility.tsx', 'ReportRemoval.tsx'];
+  for (const file of legalFiles) {
+    const content = fs.readFileSync(path.resolve(process.cwd(), 'src/pages', file), 'utf-8');
+    assert.ok(!content.includes('sm:leading-relaxed'), `${file} must use leading-[1.7] matching staticPageRenderer.ts without desktop line-height shift`);
+  }
+});
+
+test('App Details 360 optimization: CSS precedes JSON-LD, responsive LCP preload, semantic accessibility, minified HTML, and slim payload', async () => {
+  // 1. minifySsrHtml strips comments & inter-tag indentation while preserving <pre> verbatim
+  const rawHtml = `
+    <div>
+      <!-- dev comment -->
+      <p>Hello <strong>world</strong></p>
+      <pre>  line 1\n  line 2  </pre>
+    </div>
+  `;
+  const minified = minifySsrHtml(rawHtml);
+  assert.ok(!minified.includes('<!-- dev comment -->'), 'minifySsrHtml must strip HTML comments');
+  assert.ok(minified.includes('<p>Hello <strong>world</strong></p>'), 'minifySsrHtml must preserve inline spacing');
+  assert.ok(minified.includes('<pre>  line 1\n  line 2  </pre>'), 'minifySsrHtml must preserve <pre> blocks verbatim');
+  assert.ok(!/>\s*\n\s*</.test(minified), 'minifySsrHtml must collapse inter-tag newline indentation');
+
+  const richDataset = {
+    settings: {
+      ...MOCK_DATASET.settings,
+      quick_links: [{ title: 'AdminOnly', url: '/admin' }],
+      news_meta_title: 'News Hub Title',
+      news_meta_description: 'News Hub Desc',
+    },
+    apps: [
+      {
+        id: 'app-main',
+        slug: 'nova-quest',
+        name: 'Nova Quest',
+        category: 'Games',
+        developer: 'Nova Labs',
+        version: '3.2.0',
+        file_size: '54 MB',
+        rating: 4.7,
+        review_count: 18,
+        icon_url: 'https://res.cloudinary.com/demo/image/upload/v1/nova.png',
+        video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        screenshots: ['https://res.cloudinary.com/demo/image/upload/v1/shot1.png'],
+        description_html: '<p>Main description with <strong>emphasis</strong>.</p>',
+        features_html: '<ul><li>Fast load</li></ul>',
+        release_notes: 'Improved stability',
+        safety_status: 'Verified',
+        faqs: [{ question: 'How does it work?', answer: '<p>Clean and fast.</p>' }],
+        sync_to_public: true,
+      },
+      {
+        id: 'app-sim-1',
+        slug: 'star-runner',
+        name: 'Star Runner',
+        category: 'Games',
+        developer: 'Star Studio',
+        version: '1.0.0',
+        file_size: '28 MB',
+        rating: 4.5,
+        icon_url: 'https://res.cloudinary.com/demo/image/upload/v1/star.png',
+        sync_to_public: true,
+      },
+    ],
+    news: MOCK_DATASET.news,
+    videos: [],
+  };
+
+  // 2. Head ordering: CSS (#vite-inline-css & #server-critical-css) MUST appear before JSON-LD and __INITIAL_DATA__
+  const ssrRes = await injectSeoTags(BASE_TEMPLATE, '/app/nova-quest', 'https://example.com', '', richDataset);
+  const head = ssrRes.html.slice(0, ssrRes.html.indexOf('</head>'));
+  const cssIdx = head.indexOf('id="vite-inline-css"');
+  const critIdx = head.indexOf('id="server-critical-css"');
+  const ldIdx = head.indexOf('application/ld+json');
+  const initIdx = head.indexOf('window.__INITIAL_DATA__');
+
+  assert.ok(cssIdx > -1 && critIdx > -1, 'Head must contain both #vite-inline-css and #server-critical-css');
+  assert.ok(ldIdx > -1 && initIdx > -1, 'Head must contain JSON-LD and __INITIAL_DATA__');
+  assert.ok(cssIdx < ldIdx && critIdx < ldIdx, 'CSS must precede heavy JSON-LD structured data in <head>');
+  assert.ok(ldIdx < initIdx, 'JSON-LD should precede window.__INITIAL_DATA__');
+
+  // 3. Responsive LCP preload matches AppHeader (w_256 + imagesrcset + imagesizes, NOT unused w_512)
+  assert.ok(head.includes('rel="preload" as="image"'), 'App Details must preload LCP icon');
+  assert.ok(head.includes('imagesrcset=') && head.includes('imagesizes="(max-width: 379px) 76px'), 'LCP icon preload must include responsive imagesrcset and imagesizes');
+  assert.ok(!head.includes('rel="preload" as="image" href="https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_512'), 'LCP icon preload must not wastefully preload unused w_512 variant');
+
+  // 4. SSR HTML semantics, accessibility, and zero bloat
+  const appHtml = renderAppDetails('nova-quest', richDataset.apps, richDataset.settings, [
+    { id: 'rev-1', userName: 'Priya', rating: 5, reviewText: 'Super smooth experience!', timestamp: '2026-04-01' }
+  ]);
+  assert.ok(appHtml.includes('<article aria-labelledby="app-title"'), 'App Details must wrap main app content in semantic <article>');
+  assert.ok(appHtml.includes('<h1 id="app-title"'), 'App Details h1 must expose id="app-title"');
+  assert.ok(appHtml.includes('<section aria-label="App screenshots and preview"'), 'Screenshots must use semantic <section>');
+  assert.ok(appHtml.includes('id="gateway-cta-nova-quest"'), 'Primary CTA must expose matching id');
+  assert.ok(appHtml.includes('aria-label="Download Nova Quest"'), 'Primary CTA must expose descriptive aria-label');
+  assert.ok(appHtml.includes('role="img" aria-label="Average rating 4.7 out of 5 stars"'), 'Rating summary stars must expose accessible role=img label');
+  assert.ok(appHtml.includes('aria-pressed="true"'), 'Review filter/sort buttons must expose aria-pressed state');
+  assert.ok(!appHtml.includes('<!--'), 'Minified App Details SSR HTML must not ship HTML comments');
+  assert.ok(!appHtml.includes('[&_strong]'), 'App Details SSR HTML must not repeat arbitrary Tailwind selector bloat');
+  const anchorMatches = appHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  assert.ok(anchorMatches.length > 0, 'Expected anchor links in App Details SSR HTML');
+  assert.ok(anchorMatches.every((el) => !/<div\b/i.test(el)), 'App Details SSR HTML must not nest <div> inside <a>');
+  const buttonMatches = appHtml.match(/<button\b[^>]*>[\s\S]*?<\/button>/gi) || [];
+  assert.ok(buttonMatches.length > 0, 'Expected buttons in App Details SSR HTML');
+  assert.ok(buttonMatches.every((el) => !/<div\b/i.test(el)), 'App Details SSR HTML must not nest <div> inside <button>');
+
+  // 5. Initial data optimizer trims similar apps & drops unused global settings
+  const initialData = optimizeInitialDataForRoute(richDataset, '/app/nova-quest', richDataset.apps[0], null, null);
+  const simApp = initialData.apps.find((a: any) => a.slug === 'star-runner');
+  assert.ok(simApp, 'Similar app must be present');
+  assert.equal(simApp.developer, undefined, 'Trimmed similar app must omit unused developer field');
+  assert.equal(simApp.version, undefined, 'Trimmed similar app must omit unused version field');
+  assert.equal(simApp.file_size, undefined, 'Trimmed similar app must omit unused file_size field');
+  assert.equal(initialData.settings.quick_links, undefined, 'App Details settings must omit unused admin quick_links');
+  assert.equal(initialData.settings.news_meta_title, undefined, 'App Details settings must omit news-only meta keys');
+});
+
+
 

@@ -10,9 +10,13 @@ import { normalizeNonWwwDomain } from '../lib/seoUtils';
 export default function Disclaimer() {
   const { settings: mockSettings, fetchSettings } = useData();
   const navigate = useNavigate();
+  const fetchAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if (!mockSettings?.disclaimer_text && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if (!mockSettings?.disclaimer_text && ssrPath !== '/disclaimer') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [mockSettings?.disclaimer_text, fetchSettings]);
@@ -65,7 +69,7 @@ export default function Disclaimer() {
         
         <div
           onClick={handleHtmlClick}
-          className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert max-w-none text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 font-medium leading-[1.7] sm:leading-relaxed"
+          className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert max-w-none text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 font-medium leading-[1.7]"
           dangerouslySetInnerHTML={{ __html: safeHtml(mockSettings.disclaimer_text || DEFAULT_DISCLAIMER_HTML) }}
         />
       </div>

@@ -10,9 +10,13 @@ import { normalizeNonWwwDomain } from '../lib/seoUtils';
 export default function Privacy() {
   const { settings: mockSettings, fetchSettings } = useData();
   const navigate = useNavigate();
+  const fetchAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if (!mockSettings?.privacy_content && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if (!mockSettings?.privacy_content && ssrPath !== '/privacy') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [mockSettings?.privacy_content, fetchSettings]);

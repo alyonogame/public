@@ -99,9 +99,18 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 }
 
 function PageRouteLoadingFallback() {
+  const [showSpinner, setShowSpinner] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSpinner(true), 180);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="flex items-center justify-center py-20 min-h-[45vh]" aria-busy="true" aria-live="polite">
-      <div className="w-7 h-7 border-[3px] border-black/10 dark:border-white/10 border-t-blue-500 rounded-full animate-spin" />
+    <div className="flex items-center justify-center py-20 min-h-[60vh]" aria-busy="true" aria-live="polite">
+      {showSpinner && (
+        <div className="w-7 h-7 border-[3px] border-black/10 dark:border-white/10 border-t-blue-500 rounded-full animate-spin" />
+      )}
     </div>
   );
 }
@@ -110,25 +119,27 @@ function PageRouteLoadingFallback() {
 import Home from './pages/Home';
 import AppDetails from './pages/AppDetails';
 import FallbackRouteMatcher from './components/FallbackRouteMatcher';
-
-// Secondary, media & legal pages are code-split on demand to minimize initial mobile JS (faster INP/TBT)
-const GatewayPage = lazyWithRetry(() => import('./pages/GatewayPage'));
-const NewsPage = lazyWithRetry(() => import('./pages/NewsPage'));
-const NewsDetailPage = lazyWithRetry(() => import('./pages/NewsDetailPage'));
-const VideosPage = lazyWithRetry(() => import('./pages/VideosPage'));
-const VideoDetailPage = lazyWithRetry(() => import('./pages/VideoDetailPage'));
-const Developers = lazyWithRetry(() => import('./pages/Developers'));
-const About = lazyWithRetry(() => import('./pages/About'));
-const Contact = lazyWithRetry(() => import('./pages/Contact'));
-const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
-const Terms = lazyWithRetry(() => import('./pages/Terms'));
-const Responsibility = lazyWithRetry(() => import('./pages/Responsibility'));
-const Notice = lazyWithRetry(() => import('./pages/Notice'));
-const Ethics = lazyWithRetry(() => import('./pages/Ethics'));
-const Disclaimer = lazyWithRetry(() => import('./pages/Disclaimer'));
-const ReportRemoval = lazyWithRetry(() => import('./pages/ReportRemoval'));
-const SafetyStatus = lazyWithRetry(() => import('./pages/SafetyStatus'));
-const FaqPage = lazyWithRetry(() => import('./pages/FaqPage'));
+import {
+  LazyGatewayPage as GatewayPage,
+  LazyNewsPage as NewsPage,
+  LazyNewsDetailPage as NewsDetailPage,
+  LazyVideosPage as VideosPage,
+  LazyVideoDetailPage as VideoDetailPage,
+  LazyDevelopers as Developers,
+  LazyAbout as About,
+  LazyContact as Contact,
+  LazyPrivacy as Privacy,
+  LazyTerms as Terms,
+  LazyResponsibility as Responsibility,
+  LazyNotice as Notice,
+  LazyEthics as Ethics,
+  LazyDisclaimer as Disclaimer,
+  LazyReportRemoval as ReportRemoval,
+  LazySafetyStatus as SafetyStatus,
+  LazyFaqPage as FaqPage,
+  setupInteractionPreloader,
+  startIdleRoutePreloader,
+} from './lib/routePreloader';
 
 const ReportAppModal = lazyWithRetry(() => import('./components/ReportAppModal').then(m => ({ default: m.ReportAppModal })));
 
@@ -139,7 +150,6 @@ import PublicHeader from './components/public/PublicHeader';
 import PublicFooter from './components/public/PublicFooter';
 import PublicBackToTop from './components/public/PublicBackToTop';
 import TopProgressBar from './components/public/TopProgressBar';
-import { setupInteractionPreloader, startIdleRoutePreloader } from './lib/routePreloader';
 
 import { useSEO } from './hooks/useSEO';
 
@@ -172,17 +182,19 @@ function AppContent() {
 
   // Ensure full catalog, news, videos, and settings are hydrated when navigating between routes from a trimmed SSR slice
   useEffect(() => {
-    const p = location.pathname.toLowerCase();
+    const p = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     if (p.startsWith('/moreinfo/')) return;
-    const isCatalogRoute = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category') || p === '/developers';
+    const isCatalogRoute = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category');
+    const ssrNewsLoaded = typeof window !== 'undefined' && Boolean((window as any).__INITIAL_DATA__?._newsFullListLoaded);
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
     if (isCatalogRoute) {
       ensureFullCatalogLoaded?.();
-      if (apps.length < 25 && fetchApps) {
+      if (apps.length < 25 && fetchApps && ssrPath !== p) {
         fetchApps();
       }
-    } else if ((p === '/news' || p.startsWith('/news/')) && news.length < 5 && fetchApps) {
+    } else if ((p === '/news' || p.startsWith('/news/')) && news.length === 0 && !ssrNewsLoaded && fetchApps) {
       fetchApps();
-    } else if ((p === '/videos' || p.startsWith('/videos/')) && videos.length === 0 && fetchApps) {
+    } else if ((p === '/videos' || p.startsWith('/videos/') || p.startsWith('/video/')) && videos.length === 0 && ssrPath !== p && fetchApps) {
       fetchApps();
     }
   }, [location.pathname, apps.length, news.length, videos.length, fetchApps, ensureFullCatalogLoaded]);

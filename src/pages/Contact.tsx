@@ -12,14 +12,24 @@ import Meta from '../components/Meta';
 import { normalizeNonWwwDomain } from '../lib/seoUtils';
 
 export default function Contact() {
-  const { settings: mockSettings } = useData();
+  const { settings: mockSettings, fetchSettings } = useData();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [msgText, setMsgText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errorText, setErrorText] = useState('');
+  const fetchAttemptedRef = React.useRef(false);
   const origin = typeof window !== 'undefined' ? normalizeNonWwwDomain(window.location.origin) : '';
+
+  useEffect(() => {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if (!mockSettings?.contact_content && ssrPath !== '/contact') {
+      fetchAttemptedRef.current = true;
+      fetchSettings();
+    }
+  }, [mockSettings?.contact_content, fetchSettings]);
   return (
     <div className="w-full max-w-5xl mx-auto px-0 sm:px-4 py-3 sm:py-6 animate-fade-in pb-16 min-h-[70vh] text-left">
       <Meta 

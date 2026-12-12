@@ -49,8 +49,8 @@ export default function AppFaqSection({ faqs }: AppFaqSectionProps) {
       <div className="py-5 sm:py-7 border-t border-black/5 dark:border-white/5">
         <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+            <div aria-hidden="true" className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <HelpCircle className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
             </div>
             <h2
               id="faq-heading"
@@ -90,7 +90,7 @@ export default function AppFaqSection({ faqs }: AppFaqSectionProps) {
                     aria-hidden="true"
                     className="w-7 h-7 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center shrink-0 group-open:rotate-180 group-open:bg-blue-50 dark:group-open:bg-blue-900/40 group-open:text-blue-600 dark:group-open:text-blue-400 transition-transform duration-200"
                   >
-                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-4 h-4" aria-hidden="true" />
                   </span>
                 </summary>
 

@@ -6,6 +6,89 @@ import crypto from 'crypto';
 import {defineConfig, loadEnv} from 'vite';
 
 function adminAuthDevPlugin(env: Record<string, string>) {
+  const devAdminSecret = crypto.randomBytes(32).toString('hex');
+
+  const signDevAdminToken = (email: string): string => {
+    const payload = Buffer.from(
+      JSON.stringify({ email, iat: Date.now(), exp: Date.now() + 55 * 60 * 1000 })
+    ).toString('base64url');
+    const sig = crypto.createHmac('sha256', devAdminSecret).update(payload).digest('base64url');
+    return `adm_dev_v1.${payload}.${sig}`;
+  };
+
+  const isValidDevAdminRequest = (req: any): boolean => {
+    const authHeader = String(req.headers?.['authorization'] || '');
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token.startsWith('adm_dev_v1.')) return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [, payload, providedSig] = parts;
+    const expectedSig = crypto.createHmac('sha256', devAdminSecret).update(payload).digest('base64url');
+    const a = Buffer.from(providedSig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+    try {
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      return Boolean(parsed && typeof parsed.exp === 'number' && parsed.exp > Date.now());
+    } catch {
+      return false;
+    }
+  };
+
+  const isDevPublicReady = (item: any): boolean => {
+    if (!item || typeof item !== 'object') return false;
+    if (item.sync_to_public === false || item.sync_to_public === 'false') return false;
+    if (item.is_published === false || item.is_published === 'false') return false;
+    if (item.is_draft === true || item.is_hidden === true || item.hidden === true) return false;
+    const status = String(item.status || '').trim().toLowerCase();
+    if (status && ['draft', 'unpublished', 'hidden', 'private', 'archived', 'pending', 'deleted'].includes(status)) {
+      return false;
+    }
+    return true;
+  };
+
+  const isSafeDevExternalUrl = (rawUrl: string): boolean => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+      if (parsed.username || parsed.password) return false;
+      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (
+        !host ||
+        host === 'localhost' ||
+        host === '0.0.0.0' ||
+        host === '::' ||
+        host === '::1' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal')
+      ) {
+        return false;
+      }
+      const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+      if (ipv4) {
+        const a = Number(ipv4[1]);
+        const b = Number(ipv4[2]);
+        if (a === 127 || a === 10 || a === 0 || a >= 224) return false;
+        if (a === 169 && b === 254) return false;
+        if (a === 192 && b === 168) return false;
+        if (a === 172 && b >= 16 && b <= 31) return false;
+        if (a === 100 && b >= 64 && b <= 127) return false;
+      }
+      if (host.includes(':') && (/^f[cd][0-9a-f]{2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host) || host.startsWith('::ffff:'))) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const rejectUnauthorized = (res: any) => {
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ authorized: false, valid: false, status: 'ERROR', error: 'UNAUTHORIZED' }));
+  };
+
   return {
     name: 'admin-auth-dev-api',
     configureServer(server: any) {
@@ -22,7 +105,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
               const inputPass = String(password || '').trim();
 
               if (cfgEmail && inputEmail === cfgEmail && cfgPass && inputPass === cfgPass) {
-                const token = 'adm_dev_' + Buffer.from(inputEmail + ':' + Date.now()).toString('base64');
+                const token = signDevAdminToken(inputEmail);
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({
                   ok: true,
@@ -50,19 +133,20 @@ function adminAuthDevPlugin(env: Record<string, string>) {
         }
 
         if (req.url === '/api/v1/admin/verify' || req.url === '/api/v1/admin/verify-session') {
-          const authHeader = req.headers['authorization'] || '';
-          const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-          if (token && (token.startsWith('adm_dev_') || token.startsWith('eyJ') || token.length > 20)) {
+          if (isValidDevAdminRequest(req)) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ authorized: true, valid: true, authenticated: true, role: 'admin' }));
           } else {
-            res.writeHead(401, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ authorized: false, valid: false, error: 'UNAUTHORIZED' }));
+            rejectUnauthorized(res);
           }
           return;
         }
 
         if (req.url && req.url.startsWith('/api/v1/admin/community/app-counts')) {
+          if (!isValidDevAdminRequest(req)) {
+            rejectUnauthorized(res);
+            return;
+          }
           const isForce = req.url.includes('force=true');
           const fetchFirestore = async () => {
             const apiKey =
@@ -202,7 +286,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url.startsWith('/api/v1/public/news/')) {
             const slug = decodeURIComponent(req.url.replace('/api/v1/public/news/', '').split('?')[0] || '').toLowerCase().trim();
-            const newsList = staticData.news || [];
+            const newsList = (staticData.news || []).filter(isDevPublicReady);
             const found = newsList.find((n: any) => {
               const s = String(n.slug || n.id || '').toLowerCase().trim();
               return s === slug || String(n.id || '').toLowerCase().trim() === slug;
@@ -214,7 +298,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/api/v1/public/news' || req.url.startsWith('/api/v1/public/news?')) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ status: 'OK', news: staticData.news || [] }));
+            res.end(JSON.stringify({ status: 'OK', news: (staticData.news || []).filter(isDevPublicReady) }));
             return;
           }
 
@@ -274,7 +358,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url.startsWith('/api/v1/public/app/')) {
             const slug = decodeURIComponent(req.url.replace('/api/v1/public/app/', '').split('?')[0] || '').toLowerCase().trim();
-            const appsList = staticData.apps || [];
+            const appsList = (staticData.apps || []).filter(isDevPublicReady);
             const found = appsList.find((a: any) => {
               const s = String(a.slug || a.id || '').toLowerCase().trim();
               return s === slug || String(a.id || '').toLowerCase().trim() === slug;
@@ -305,7 +389,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/api/v1/public/videos' || req.url.startsWith('/api/v1/public/videos?')) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ status: 'OK', videos: staticData.videos || [] }));
+            res.end(JSON.stringify({ status: 'OK', videos: (staticData.videos || []).filter(isDevPublicReady) }));
             return;
           }
 
@@ -323,15 +407,15 @@ function adminAuthDevPlugin(env: Record<string, string>) {
             return;
           }
 
-          if (req.url.startsWith('/api/v1/public/backup-data')) {
-            const safeApps = (staticData.apps || []).map(sanitizeDevApp);
+          if (req.url === '/api/v1/public/backup-data' || req.url.startsWith('/api/v1/public/backup-data?')) {
+            const safeApps = (staticData.apps || []).filter(isDevPublicReady).map(sanitizeDevApp);
             const safeSettings = sanitizeDevSettings(staticData.settings, envTurnstileSiteKey);
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({
               apps: safeApps,
               settings: safeSettings,
-              news: staticData.news || [],
-              videos: staticData.videos || [],
+              news: (staticData.news || []).filter(isDevPublicReady),
+              videos: (staticData.videos || []).filter(isDevPublicReady),
               reviews: [],
             }));
             return;
@@ -407,9 +491,24 @@ function adminAuthDevPlugin(env: Record<string, string>) {
         }
 
         if (req.url && req.url.startsWith('/api/v1/admin/community/aistudio-settings')) {
+          if (!isValidDevAdminRequest(req)) {
+            rejectUnauthorized(res);
+            return;
+          }
           const dataDir = path.resolve(__dirname, '.data');
           const persistentBrainPath = path.join(dataDir, 'aiStudioBrain.json');
           const seedBrainPath = path.resolve(__dirname, 'src/lib/aiStudioBrain.json');
+
+          const redactBrainForResponse = (rawData: any) => {
+            if (!rawData || typeof rawData !== 'object') return null;
+            const cfg = rawData.config && typeof rawData.config === 'object' ? { ...rawData.config } : null;
+            if (cfg && 'apiKey' in cfg) {
+              const rawKey = String(cfg.apiKey || '').trim();
+              delete cfg.apiKey;
+              cfg.hasCustomKey = rawKey.length >= 20;
+            }
+            return { ...rawData, config: cfg };
+          };
 
           if (req.method === 'POST') {
             let body = '';
@@ -417,17 +516,26 @@ function adminAuthDevPlugin(env: Record<string, string>) {
             req.on('end', () => {
               try {
                 const payload = JSON.parse(body || '{}');
-                let existing = {};
+                let existing: any = {};
                 if (fs.existsSync(persistentBrainPath)) {
                   try { existing = JSON.parse(fs.readFileSync(persistentBrainPath, 'utf8')); } catch (_) {}
                 } else if (fs.existsSync(seedBrainPath)) {
                   try { existing = JSON.parse(fs.readFileSync(seedBrainPath, 'utf8')); } catch (_) {}
                 }
-                const merged = { ...existing, ...payload, updatedAt: new Date().toISOString() };
+                const nextConfig = {
+                  ...(existing.config || {}),
+                  ...(payload.config || {}),
+                };
+                if (payload.clearKey === true) {
+                  nextConfig.apiKey = '';
+                } else if (!payload.config?.apiKey || !String(payload.config.apiKey).trim()) {
+                  nextConfig.apiKey = existing.config?.apiKey || '';
+                }
+                const merged = { ...existing, ...payload, config: nextConfig, updatedAt: new Date().toISOString() };
                 if (!fs.existsSync(dataDir)) {
                   fs.mkdirSync(dataDir, { recursive: true });
                 }
-                fs.writeFileSync(persistentBrainPath, JSON.stringify(merged, null, 2), 'utf8');
+                fs.writeFileSync(persistentBrainPath, JSON.stringify(merged, null, 2), { encoding: 'utf8', mode: 0o600 });
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ success: true, message: 'Settings saved permanently.' }));
               } catch (e: any) {
@@ -443,13 +551,13 @@ function adminAuthDevPlugin(env: Record<string, string>) {
               if (fs.existsSync(persistentBrainPath)) {
                 const data = JSON.parse(fs.readFileSync(persistentBrainPath, 'utf8'));
                 res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ success: true, data }));
+                res.end(JSON.stringify({ success: true, data: redactBrainForResponse(data) }));
                 return;
               }
               if (fs.existsSync(seedBrainPath)) {
                 const data = JSON.parse(fs.readFileSync(seedBrainPath, 'utf8'));
                 res.writeHead(200, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ success: true, data }));
+                res.end(JSON.stringify({ success: true, data: redactBrainForResponse(data) }));
                 return;
               }
             } catch (_) {}
@@ -460,10 +568,8 @@ function adminAuthDevPlugin(env: Record<string, string>) {
         }
 
         if (req.url && req.url.startsWith('/api/v1/admin/upload/signature')) {
-          const authHeader = req.headers['authorization'] || '';
-          if (!authHeader.includes('Bearer')) {
-            res.writeHead(401, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ status: 'ERROR', error: 'UNAUTHORIZED' }));
+          if (!isValidDevAdminRequest(req)) {
+            rejectUnauthorized(res);
             return;
           }
           const timestamp = Math.round(Date.now() / 1000);
@@ -495,10 +601,8 @@ function adminAuthDevPlugin(env: Record<string, string>) {
         }
 
         if (req.method === 'POST' && req.url === '/api/v1/admin/upload') {
-          const authHeader = req.headers['authorization'] || '';
-          if (!authHeader.includes('Bearer')) {
-            res.writeHead(401, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ status: 'ERROR', error: 'UNAUTHORIZED' }));
+          if (!isValidDevAdminRequest(req)) {
+            rejectUnauthorized(res);
             return;
           }
           let body = '';
@@ -542,6 +646,11 @@ function adminAuthDevPlugin(env: Record<string, string>) {
                   fileBlob = new Blob([Buffer.from(imagePayload)], { type: 'image/png' });
                 }
               } else if (typeof imagePayload === 'string' && imagePayload.startsWith('http')) {
+                if (!isSafeDevExternalUrl(imagePayload)) {
+                  res.writeHead(400, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ status: 'ERROR', error: 'Invalid or restricted external image URL' }));
+                  return;
+                }
                 const formData = new FormData();
                 formData.append('file', imagePayload);
                 formData.append('api_key', apiKey);
@@ -1157,9 +1266,15 @@ export default defineConfig(({mode}) => {
       }
     },
     server: {
+      ...(process.env.DISABLE_HMR === 'true' ? { hmr: false, ws: false } : {}),
       watch: {
         ignored: [
           '**/.data/**',
+          '**/.git/**',
+          '**/dist/**',
+          '**/.playwright-cli/**',
+          '**/.aistudio/**',
+          '**/public/assets/**',
           '**/aiStudioBrain.json',
           '**/*.log',
           '**/server_requests.log'

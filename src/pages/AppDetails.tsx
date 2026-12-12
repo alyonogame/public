@@ -141,7 +141,7 @@ export default function AppDetails() {
   const [triedRefresh, setTriedRefresh] = useState(false);
   const syncAttemptedRef = useRef<Record<string, boolean>>({});
   const [reviewsRefreshKey] = useState(0);
-  const liveStats = useLiveAppStats(app?.id || '', app?.slug || '');
+  const liveStats = useLiveAppStats(app?.id || '', app?.slug || '', 0, 0);
 
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [shareToast, setShareToast] = useState(false);
@@ -492,7 +492,7 @@ export default function AppDetails() {
         schema={[softwareSchema, webPageSchema]}
         breadcrumbSchema={breadcrumbSchema}
       />
-      <div className="w-full">
+      <article aria-labelledby="app-title" className="w-full">
         <AppHeader app={app} />
 
         <AppSpecsBar 
@@ -516,18 +516,12 @@ export default function AppDetails() {
           isLoading={relatedApps.length === 0 && (loading || isFetchingDetails || (Array.isArray(mockApps) && mockApps.length <= 1))}
         />
 
-        <div>
-          <AppScreenshots app={app} />
-        </div>
+        <AppScreenshots app={app} />
 
-        <div>
-          <AppAboutSection app={app} isFetching={isFetchingDetails && !app.description_html} />
-        </div>
+        <AppAboutSection app={app} isFetching={isFetchingDetails && !app.description_html} />
 
-        <div>
-          <AppSafetyBoxes app={app} />
-        </div>
-      </div>
+        <AppSafetyBoxes app={app} />
+      </article>
 
       {relatedNewsArticles.length > 0 && (
         <aside data-nosnippet aria-labelledby="app-related-news-heading" className="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 text-left">
@@ -571,9 +565,7 @@ export default function AppDetails() {
         />
       </div>
       
-      <div>
-        <AppFaqSection faqs={app.faqs} />
-      </div>
+      <AppFaqSection faqs={app.faqs} />
     </div>
   );
 }

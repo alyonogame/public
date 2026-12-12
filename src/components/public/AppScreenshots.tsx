@@ -100,10 +100,11 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
     }
   };
 
-  if (!app.screenshots?.length && !app.video_url) return null;
+  const hasVisibleScreenshot = Boolean(app.screenshots?.some((_, i) => !failedImages[i]));
+  if (!hasVisibleScreenshot && !app.video_url) return null;
 
   return (
-    <div className="w-full mb-6">
+    <section aria-label="App screenshots and preview" className="w-full mb-6">
       {/* Inline Gallery */}
       <div className="flex overflow-x-auto hide-scrollbar gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 px-2.5 xs:px-3 ml:px-4 sm:px-4 md:px-6 pb-3 snap-x items-center -mx-2.5 xs:-mx-3 ml:-mx-4 sm:mx-0">
         {app.video_url && (
@@ -222,6 +223,6 @@ export default function AppScreenshots({ app }: AppScreenshotsProps) {
         </div>,
         document.body
       )}
-    </div>
+    </section>
   );
 }

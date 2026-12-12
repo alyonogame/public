@@ -111,9 +111,14 @@ export default function NewsDetailPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [remoteCheckDoneSlug, setRemoteCheckDoneSlug] = useState<string>('');
   const syncAttemptedRef = useRef<Record<string, boolean>>({});
+  const isInitialMountRef = useRef(true);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+    } else {
+      window.scrollTo(0, 0);
+    }
     setIsRefreshing(false);
     setCopied(false);
     setFetchedNewsItem((prev: any) => {

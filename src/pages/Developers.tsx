@@ -10,8 +10,13 @@ export default function Developers() {
   const [failedAvatars, setFailedAvatars] = React.useState<Record<number, boolean>>({});
   const origin = typeof window !== 'undefined' ? normalizeNonWwwDomain(window.location.origin) : '';
 
+  const fetchAttemptedRef = React.useRef(false);
+
   React.useEffect(() => {
-    if ((!settings.developers || settings.developers.length === 0) && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if ((!settings.developers || settings.developers.length === 0) && ssrPath !== '/developers' && ssrPath !== '/developer') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [settings.developers, fetchSettings]);
@@ -58,7 +63,6 @@ export default function Developers() {
               <div 
                 key={`dev-card-${dev.id || dev.name || index}`} 
                 className="border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-5 sm:p-6 transition-all flex flex-col items-center text-center group animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
               >
                 <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden mb-5 sm:mb-6 border-4 border-white dark:border-zinc-800 shadow-xl group-hover:scale-105 transition-transform duration-500 bg-gradient-to-br from-blue-600/15 to-indigo-600/15 flex items-center justify-center">
                   {dev.image_url && !failedAvatars[index] ? (

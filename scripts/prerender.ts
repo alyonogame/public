@@ -282,12 +282,19 @@ async function syncStaticDataAndSitemaps() {
       const robotsPath = path.join(publicPath, 'robots.txt');
       if (fs.existsSync(robotsPath)) {
         let robotsTxt = fs.readFileSync(robotsPath, 'utf-8');
-        robotsTxt = robotsTxt
-          .replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);
-        if (!/sitemap-categories\.xml/i.test(robotsTxt)) {
-          robotsTxt = `${robotsTxt.trimEnd()}\nSitemap: ${host}/sitemap-categories.xml\n`;
+        const hasRealPublicHost =
+          Boolean(host) &&
+          !/example\.com/i.test(host) &&
+          !host.includes('localhost') &&
+          !host.includes('127.0.0.1');
+        if (hasRealPublicHost) {
+          robotsTxt = robotsTxt
+            .replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);
+          if (!/sitemap-categories\.xml/i.test(robotsTxt)) {
+            robotsTxt = `${robotsTxt.trimEnd()}\nSitemap: ${host}/sitemap-categories.xml\n`;
+          }
+          fs.writeFileSync(robotsPath, robotsTxt, 'utf-8');
         }
-        fs.writeFileSync(robotsPath, robotsTxt, 'utf-8');
         if (fs.existsSync(distPath)) {
           fs.writeFileSync(path.join(distPath, 'robots.txt'), robotsTxt, 'utf-8');
         }
@@ -714,7 +721,7 @@ async function prerender() {
     const publicRobotsPath = path.join(publicPath, 'robots.txt');
     if (fs.existsSync(publicRobotsPath)) {
       let robotsTxt = fs.readFileSync(publicRobotsPath, 'utf-8');
-      if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
+      if (host && !/example\.com/i.test(host) && !host.includes('localhost') && !host.includes('127.0.0.1')) {
         robotsTxt = robotsTxt
           .replace(/^Sitemap:\s*https?:\/\/[^/\s]+\/([^\s]+)$/gm, `Sitemap: ${host}/$1`)
           .replace(/^Sitemap:\s*\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);

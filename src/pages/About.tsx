@@ -10,9 +10,13 @@ import { normalizeNonWwwDomain } from '../lib/seoUtils';
 export default function About() {
   const { settings: mockSettings, fetchSettings } = useData();
   const navigate = useNavigate();
+  const fetchAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if (!mockSettings?.about_content && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if (!mockSettings?.about_content && ssrPath !== '/about') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [mockSettings?.about_content, fetchSettings]);

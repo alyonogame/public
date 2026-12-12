@@ -37,14 +37,14 @@ const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name }) =>
 
   if (!src || failed) {
     return (
-      <div className="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
+      <span className="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
         {initialLetter}
-      </div>
+      </span>
     );
   }
 
   return (
-    <div className="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
+    <span className="block w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
       <img
         src={src}
         srcSet={srcSet}
@@ -58,7 +58,7 @@ const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name }) =>
         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 block pointer-events-none select-none"
         loading="lazy"
       />
-    </div>
+    </span>
   );
 };
 
@@ -110,7 +110,7 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
   const categoryHref = categorySlug ? `/category/${encodeURIComponent(categorySlug)}` : '/';
 
   return (
-    <aside data-nosnippet aria-labelledby="related-apps-heading" className="my-5 xs:my-6 px-0 sm:px-4 md:px-6">
+    <aside data-nosnippet aria-labelledby="related-apps-heading" className="my-5 xs:my-6 px-0 sm:px-4 md:px-6 text-left">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-1.5 xs:gap-2 min-w-0">
           <h2 id="related-apps-heading" className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">
@@ -153,7 +153,7 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
               onFocus={() => preloadAppDetails(relatedApp.slug)}
               className="flex flex-col items-center justify-start gap-1.5 xs:gap-2 w-full snap-start group shrink-0 active:scale-95 transition-transform duration-150 ease-out"
             >
-              <div className="relative inline-block shrink-0">
+              <span className="relative inline-block shrink-0">
                 <SimilarAppIcon src={iconSrc} srcSet={iconSrcSet} name={relatedApp.name} />
                 {relatedApp.is_hot && relatedApp.is_new ? (
                   <span className="absolute -top-1.5 -right-1.5 z-20 inline-flex items-center rounded-full overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 font-black text-[8px] xs:text-[9px] uppercase tracking-wider leading-none select-none pointer-events-none">
@@ -169,7 +169,7 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
                     NEW
                   </span>
                 ) : null}
-              </div>
+              </span>
               <span className="text-[11px] xs:text-[11.5px] ml:text-xs sm:text-[12.5px] font-semibold text-center text-zinc-800 dark:text-zinc-200 line-clamp-2 w-full px-0.5 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors pointer-events-none select-none">
                 {relatedApp.name}
               </span>

@@ -1,4 +1,4 @@
-import { escapeHtml, getOptimizedImageUrl, normalizeIsoDate, getAllSiteIconUrls, getOgSquareImageUrl } from './utils';
+import { escapeHtml, getOptimizedImageUrl, getOptimizedImageSrcSet, normalizeIsoDate, getAllSiteIconUrls, getOgSquareImageUrl } from './utils';
 
 export interface MetaBuilderParams {
   title: string;
@@ -193,7 +193,10 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     ${iconLinksHtml}
     ${(() => {
       if (targetApp && getField(targetApp, 'icon_url')) {
-        return `<link rel="preload" as="image" href="${escapeHtml(getOptimizedImageUrl(getField(targetApp, 'icon_url'), 512))}" fetchpriority="high">`;
+        const rawIcon = getField(targetApp, 'icon_url');
+        const icon256 = getOptimizedImageUrl(rawIcon, 256);
+        const iconSrcSet = getOptimizedImageSrcSet(rawIcon, [160, 240, 320]);
+        return `<link rel="preload" as="image" href="${escapeHtml(icon256)}"${iconSrcSet ? ` imagesrcset="${escapeHtml(iconSrcSet)}" imagesizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} fetchpriority="high">`;
       }
       if (pageType === 'news' && targetNews) {
         const rawNewsHeroPreload = getField(targetNews, 'image') || getField(targetNews, 'image_url') || getField(targetNews, 'logo_url') || getField(targetNews, 'og_image_url');

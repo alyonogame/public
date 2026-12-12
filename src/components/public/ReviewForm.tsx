@@ -235,7 +235,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
           <div className="flex-1">
             {errorText && (
               <div className="flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{errorText}</span>
               </div>
             )}
@@ -245,7 +245,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
                 className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 animate-fade-in"
                 role="status"
               >
-                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                 <span>Review published! Visible in community reviews below.</span>
               </div>
             )}
@@ -257,10 +257,10 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
             className="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
           >
             {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
               <>
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Post Review</span>
               </>
             )}

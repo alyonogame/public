@@ -46,11 +46,11 @@ export function YouTubePlayer({ videoUrl }: { videoUrl: string }) {
         height={182}
         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
       />
-      <div className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/45 transition-colors">
-        <div className="w-12 h-12 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-200">
-          <Play className="w-5 h-5 fill-current ml-0.5" />
-        </div>
-      </div>
+      <span aria-hidden="true" className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/45 transition-colors">
+        <span className="w-12 h-12 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-200">
+          <Play className="w-5 h-5 fill-current ml-0.5" aria-hidden="true" />
+        </span>
+      </span>
     </button>
   );
 }

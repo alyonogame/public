@@ -11,17 +11,60 @@ export function escapeHtml(unsafe: string): string {
     .replace(/'/g, "&#039;");
 }
 
+/**
+ * Losslessly minifies SSR HTML fragments by stripping HTML comments and collapsing
+ * template indentation between tags while preserving <pre>, <code>, <textarea>,
+ * <script>, and <style> blocks verbatim.
+ */
+export function minifySsrHtml(html: string): string {
+  if (!html) return '';
+  const preserved: string[] = [];
+  const placeholder = (idx: number) => `<__ssr_preserved_${idx}__/>`;
+
+  let out = html.replace(/<(pre|code|textarea|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, (match) => {
+    const idx = preserved.length;
+    preserved.push(match);
+    return placeholder(idx);
+  });
+
+  // Strip HTML comments (none of our SSR fragments require client comment markers)
+  out = out.replace(/<!--[\s\S]*?-->/g, '');
+  // Collapse inter-tag newlines + indentation without altering inline text spacing
+  out = out.replace(/>\s*\r?\n\s*</g, '><');
+  // Trim leading/trailing whitespace right inside block tag boundaries caused by template indentation
+  out = out.replace(/>\r?\n[ \t]+/g, '>').replace(/[ \t]+\r?\n[ \t]*</g, '<');
+
+  out = out.replace(/<__ssr_preserved_(\d+)__\/>/g, (_m, idx) => preserved[Number(idx)] ?? '');
+  return out.trim();
+}
+
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
   let clean = structureHtmlFragment(html);
-  clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+  clean = clean.replace(/<(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  clean = clean.replace(/<\/?(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>/gi, '');
   clean = clean.replace(/<([a-zA-Z][a-zA-Z0-9:-]*)\b([^>]*)>/g, (_match, tag, attrs) => {
-    const safeAttrs = String(attrs || '').replace(/\s+on\w+\s*=\s*(['"][^'"]*['"]|[^>\s]+)/gi, '');
+    let safeAttrs = String(attrs || '')
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    safeAttrs = safeAttrs.replace(
+      /\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (attrMatch, attrName, dq, sq, bare) => {
+        const rawVal = dq ?? sq ?? bare ?? '';
+        const norm = rawVal.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if (
+          norm.startsWith('javascript:') ||
+          norm.startsWith('vbscript:') ||
+          norm.startsWith('data:text/html') ||
+          norm.startsWith('data:image/svg+xml')
+        ) {
+          return attrName.toLowerCase() === 'href' ? 'href="#"' : '';
+        }
+        return attrMatch;
+      }
+    );
     return `<${tag}${safeAttrs}>`;
   });
-  clean = clean.replace(/href\s*=\s*['"]\s*javascript:[^'"]*['"]/gi, 'href="#"');
-  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>([\s\S]*?)<\/\1>/gi, '');
-  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>/gi, '');
   clean = clean.replace(/<!DOCTYPE\s+html[^>]*>/gi, '');
   clean = clean.replace(/<title>[^<]*<\/title>/gi, '');
   clean = clean.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '');

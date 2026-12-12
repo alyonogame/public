@@ -36,9 +36,13 @@ function getYoutubeId(urlStr: string) {
 export default function VideosPage() {
   const { videos: mockVideos = [], settings: mockSettings, loading, fetchVideos } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
+  const videosFetchAttemptedRef = React.useRef(false);
 
   useEffect(() => {
-    if ((!mockVideos || mockVideos.length === 0) && fetchVideos) {
+    if (videosFetchAttemptedRef.current || !fetchVideos) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if ((!mockVideos || mockVideos.length === 0) && ssrPath !== '/videos') {
+      videosFetchAttemptedRef.current = true;
       fetchVideos();
     }
   }, [mockVideos.length, fetchVideos]);

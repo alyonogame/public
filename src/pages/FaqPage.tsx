@@ -11,8 +11,13 @@ export default function FaqPage() {
   const navigate = useNavigate();
   const origin = typeof window !== 'undefined' ? normalizeNonWwwDomain(window.location.origin) : '';
 
+  const fetchAttemptedRef = React.useRef(false);
+
   React.useEffect(() => {
-    if ((!settings?.website_faqs || settings.website_faqs.length === 0) && fetchSettings) {
+    if (fetchAttemptedRef.current || !fetchSettings) return;
+    const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
+    if ((!settings?.website_faqs || settings.website_faqs.length === 0) && ssrPath !== '/faq' && ssrPath !== '/faqs') {
+      fetchAttemptedRef.current = true;
       fetchSettings();
     }
   }, [settings?.website_faqs, fetchSettings]);

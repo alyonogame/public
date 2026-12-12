@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import GlobalErrorBoundary from './components/GlobalErrorBoundary';
+import { isLazyPublicRoute, preloadRoute } from './lib/routePreloader';
 import './index.css';
 import './i18n';
 
@@ -123,13 +124,27 @@ if (typeof window !== 'undefined') {
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
-  createRoot(rootEl).render(
-    <StrictMode>
-      <GlobalErrorBoundary>
-        <App />
-      </GlobalErrorBoundary>
-    </StrictMode>
-  );
+  const mountApp = () => {
+    createRoot(rootEl).render(
+      <StrictMode>
+        <GlobalErrorBoundary>
+          <App />
+        </GlobalErrorBoundary>
+      </StrictMode>
+    );
+  };
+
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+  if (isLazyPublicRoute(currentPath)) {
+    // Keep pre-rendered SSR HTML visible until the active lazy page chunk is resolved in memory,
+    // then mount synchronously with 0ms blank-page flash or Suspense spinner flicker.
+    Promise.race([
+      preloadRoute(currentPath),
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]).finally(mountApp);
+  } else {
+    mountApp();
+  }
 }
 
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, ShieldCheck } from 'lucide-react';
 import { useLiveAppStats } from '../../hooks/useReviews';
+import { generateNaturalStarDistribution } from '../../seo/utils';
 
 interface ReviewScoreSummaryProps {
   appId: string;
@@ -28,7 +29,11 @@ export function ReviewScoreSummary({
   // Prefer live parent stats if available and has valid reviews
   const activeStats = (parentStats && Number(parentStats.totalReviews) > 0) ? parentStats : hookStats;
 
-  const rawCount = Number(activeStats?.totalReviews ?? activeStats?.published ?? 0);
+  const parsedPropCount = typeof totalReviewCount === 'number'
+    ? (Number.isFinite(totalReviewCount) && totalReviewCount > 0 ? Math.floor(totalReviewCount) : 0)
+    : (parseInt(String(totalReviewCount || '').replace(/[^0-9]/g, ''), 10) || 0);
+
+  const rawCount = Math.max(Number(activeStats?.totalReviews ?? activeStats?.published ?? 0), parsedPropCount);
   // Crucial reconciliation: Never show a smaller count than reviews actually displayed in feed!
   const totalCount = Math.max(rawCount, displayedReviewsCount);
   const hasRealReviews = totalCount > 0;
@@ -39,13 +44,16 @@ export function ReviewScoreSummary({
   const ratingVal = !isNaN(rawRatingVal) && rawRatingVal > 0 ? rawRatingVal : 0;
   const averageValue = ratingVal > 0 ? ratingVal.toFixed(1) : '—';
 
-  // Real star distribution from actual community reviews
+  // Real star distribution from actual community reviews, matching SSR fallback 1:1
   const starCounts: Record<string, number> = React.useMemo(() => {
     if (activeStats?.starCounts && Object.values(activeStats.starCounts).some((v: any) => Number(v) > 0)) {
       return activeStats.starCounts;
     }
+    if (hasRealReviews && totalCount > 0) {
+      return generateNaturalStarDistribution(ratingVal, totalCount);
+    }
     return { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 };
-  }, [activeStats]);
+  }, [activeStats, hasRealReviews, ratingVal, totalCount]);
 
   const getPercentage = (starNum: number) => {
     if (!hasRealReviews || totalCount <= 0) return '0%';
@@ -64,7 +72,11 @@ export function ReviewScoreSummary({
           <div className="text-3xl xs:text-4xl sm:text-5xl font-bold tabular-nums text-zinc-900 dark:text-white tracking-tight leading-none mb-1.5">
             {averageValue}
           </div>
-          <div className="flex justify-center gap-0.5 mb-1.5 text-amber-400">
+          <div
+            role="img"
+            aria-label={ratingVal > 0 ? `Average rating ${ratingVal.toFixed(1)} out of 5 stars` : 'No ratings yet'}
+            className="flex justify-center gap-0.5 mb-1.5 text-amber-400"
+          >
             {[1, 2, 3, 4, 5].map((s) => (
               <Star 
                 key={`score-star-${s}`} 

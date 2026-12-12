@@ -140,6 +140,7 @@ export default function UserReviews({
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 -mx-2.5 px-2.5 sm:mx-0 sm:px-0 scrollbar-none">
                     <button
                       type="button"
+                      aria-pressed={activeFilter === 'all'}
                       onClick={() => setActiveFilter('all')}
                       className={`min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
                         activeFilter === 'all'
@@ -151,6 +152,7 @@ export default function UserReviews({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={activeFilter === 'positive'}
                       onClick={() => setActiveFilter('positive')}
                       className={`min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                         activeFilter === 'positive'
@@ -158,11 +160,12 @@ export default function UserReviews({
                           : 'bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 dark:bg-emerald-500/10 hover:bg-emerald-500/10'
                       }`}
                     >
-                      <Star className="w-3.5 h-3.5 fill-current" />
+                      <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                       Positive
                     </button>
                     <button
                       type="button"
+                      aria-pressed={activeFilter === 'critical'}
                       onClick={() => setActiveFilter('critical')}
                       className={`min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                         activeFilter === 'critical'
@@ -170,7 +173,7 @@ export default function UserReviews({
                           : 'bg-rose-500/5 text-rose-600 dark:text-rose-400 dark:bg-rose-500/10 hover:bg-rose-500/10'
                       }`}
                     >
-                      <AlertCircle className="w-3.5 h-3.5" />
+                      <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
                       Critical
                     </button>
                   </div>
@@ -180,6 +183,7 @@ export default function UserReviews({
                     <div className="flex bg-zinc-100 dark:bg-zinc-800/80 rounded-xl p-1">
                       <button
                         type="button"
+                        aria-pressed={sortBy === 'recent'}
                         onClick={() => setSortBy('recent')}
                         className={`min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                           sortBy === 'recent'
@@ -191,6 +195,7 @@ export default function UserReviews({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={sortBy === 'helpful'}
                         onClick={() => setSortBy('helpful')}
                         className={`min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                           sortBy === 'helpful'
@@ -198,7 +203,7 @@ export default function UserReviews({
                             : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
                         }`}
                       >
-                        <ThumbsUp className="w-3 h-3" />
+                        <ThumbsUp className="w-3 h-3" aria-hidden="true" />
                         <span>Most Helpful</span>
                       </button>
                     </div>
