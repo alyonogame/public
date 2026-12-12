@@ -2449,10 +2449,7 @@ export async function onRequest(context) {
       env?.VITE_GITHUB_REPO ||
       '';
     const envBranch = env?.GITHUB_BRANCH || env?.VITE_GITHUB_BRANCH || 'main';
-    const envToken = String(env?.GITHUB_TOKEN || env?.GITHUB_PAT || '').trim();
-    const tokenMask = envToken
-      ? (envToken.length <= 8 ? '••••••••' : `${envToken.slice(0, 6)}••••${envToken.slice(-4)}`)
-      : '';
+    const envToken = env?.GITHUB_TOKEN || env?.GITHUB_PAT || '';
     return new Response(
       JSON.stringify({
         success: true,
@@ -2460,9 +2457,7 @@ export async function onRequest(context) {
           owner: envOwner,
           repo: envRepo,
           branch: envBranch,
-          token: '',
-          hasToken: Boolean(envToken),
-          tokenMask,
+          token: envToken,
           autoSync: false,
         },
       }),

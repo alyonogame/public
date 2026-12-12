@@ -341,15 +341,25 @@ export function useTurnstileVerification({
             .filter((k: string) => isRealTurnstileKey(k));
         }
 
-        // If no real siteKey is resolved yet, check /api/v1/public/runtime-config (strictly env-backed)
+        // If no real siteKey is resolved yet, check /api/v1/public/runtime-config and /api/v1/public/settings
         if (resolveCandidateSiteKeys().length === 0) {
           try {
-            const rcRes = await fetch('/api/v1/public/runtime-config').catch(() => null);
+            const [rcRes, stRes] = await Promise.all([
+              fetch('/api/v1/public/runtime-config').catch(() => null),
+              fetch('/api/v1/public/settings').catch(() => null),
+            ]);
             if (rcRes && rcRes.ok) {
               const rcData = await rcRes.json().catch(() => null);
               const runtimeKey = rcData?.turnstileSiteKey || rcData?.turnstile?.siteKey;
               if (runtimeKey && isRealTurnstileKey(runtimeKey)) {
                 serverSiteKeyRef.current = sanitizeTurnstileKey(runtimeKey);
+              }
+            }
+            if (!serverSiteKeyRef.current && stRes && stRes.ok) {
+              const stData = await stRes.json().catch(() => null);
+              const sk = stData?.settings?.turnstile_site_key || stData?.turnstile_site_key;
+              if (sk && isRealTurnstileKey(sk)) {
+                serverSiteKeyRef.current = sanitizeTurnstileKey(sk);
               }
             }
           } catch {
