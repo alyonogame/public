@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { fetchAdminReportsList, submitLiveReport } from '../../lib/communityFirebase';
+import { resolveExpressClientIp } from './securityRoutes';
 
 export const reportRouter = Router();
 
@@ -28,12 +29,11 @@ function isReportRateLimited(ipKey: string): boolean {
 
 reportRouter.post('/api/v1/public/reports', async (req, res) => {
   try {
-    const rawIp = String(
-      req.headers['cf-connecting-ip'] ||
-      String(req.headers['x-forwarded-for'] || '').split(',')[0] ||
-      req.ip ||
-      'unknown'
-    ).trim().slice(0, 80);
+    const headerMap: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      headerMap[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v;
+    }
+    const rawIp = String(resolveExpressClientIp(req, headerMap) || 'unknown').trim().slice(0, 80);
 
     if (isReportRateLimited(rawIp)) {
       return res.status(429).json({

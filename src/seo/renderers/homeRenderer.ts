@@ -286,7 +286,7 @@ export function renderHome(
             <h1 class="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">${escapeHtml(catHeading)}</h1>
             <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">${sorted.length} ${sorted.length === 1 ? 'App' : 'Apps'}</span>
           </div>
-          ${catDescHtml ? `<div class="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 rich-html-boundary prose prose-zinc dark:prose-invert prose-sm max-w-none text-[13.5px] sm:text-[14.5px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text">${catDescHtml}</div>` : ''}
+          ${catDescHtml ? `<div class="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 rich-html-boundary max-w-none text-[13.5px] sm:text-[14.5px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text">${catDescHtml}</div>` : ''}
         </div>
       </header>
     `;
@@ -301,6 +301,20 @@ export function renderHome(
         <div class="flex items-baseline justify-between gap-3 flex-wrap">
           <h1 class="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">Categories</h1>
           <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">${publicCategories.length} ${publicCategories.length === 1 ? 'Category' : 'Categories'}</span>
+        </div>
+      </header>
+    `;
+  } else if (isNewAppsRoute && isHomeTab) {
+    topHeadingHtml = `
+      <header class="mb-3 sm:mb-4 pt-1">
+        <nav aria-label="Breadcrumb" class="flex items-center flex-wrap gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 mb-2">
+          <a href="/" class="hover:text-zinc-900 dark:hover:text-zinc-100 no-underline transition-colors">Home</a>
+          <svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          <span class="font-semibold text-zinc-800 dark:text-zinc-200" aria-current="page">New Apps</span>
+        </nav>
+        <div class="flex items-baseline justify-between gap-3 flex-wrap">
+          <h1 class="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">New Apps</h1>
+          <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">${sorted.length} ${sorted.length === 1 ? 'App' : 'Apps'}</span>
         </div>
       </header>
     `;
@@ -355,7 +369,7 @@ export function renderHome(
       `;
     }
     return `
-      <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 animate-fade-in px-0">
+      <div class="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 px-0">
         ${publicCategories.map((cat: string) => {
           const slug = categoryToSlug(cat);
           const href = slug ? `/category/${encodeURIComponent(slug)}` : '/categories';
@@ -387,7 +401,7 @@ export function renderHome(
       <div class="space-y-1 px-0 sm:px-1">
         ${sorted.length > 0 ? appsHtml : `
           <div class="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-4 border border-zinc-200 dark:border-zinc-800">
-            <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h3>
+            <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h2>
           </div>
         `}
       </div>
@@ -395,10 +409,11 @@ export function renderHome(
   } else if (isHomeTab) {
     mainContentHtml = `
       <div class="px-0 sm:px-1">
+        ${sorted.length > 0 ? `<h2 class="sr-only">${isNewAppsRoute ? 'Latest Applications' : 'Applications'}</h2>` : ''}
         <div class="space-y-1.5">
           ${sorted.length > 0 ? appsHtml : `
             <div class="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
-              <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h3>
+              <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h2>
             </div>
           `}
         </div>
@@ -406,7 +421,7 @@ export function renderHome(
     `;
   } else {
     mainContentHtml = `
-      <div class="animate-fade-in space-y-1.5 px-0 sm:px-1">
+      <div class="space-y-1.5 px-0 sm:px-1">
         ${sorted.length > 0 ? appsHtml : `
           <div class="text-center py-12 px-4 rounded-xl bg-zinc-50/70 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800">
             <p class="text-sm sm:text-base font-semibold text-zinc-800 dark:text-zinc-200 mb-3">No apps found in ${escapeHtml(activeTab)}</p>
@@ -506,7 +521,7 @@ export function renderHome(
                     <svg aria-hidden="true" class="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0 group-open:rotate-180 group-open:text-zinc-700 dark:group-open:text-zinc-200 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                   </summary>
                   <div class="px-4 sm:px-5 pb-4 pt-0.5 sm:pl-[46px] text-[13.5px] sm:text-[14.5px] text-zinc-600 dark:text-zinc-300 leading-relaxed select-text">
-                    <div class="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert prose-sm sm:prose-base max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[14.5px]">
+                    <div class="rich-html-boundary open-page-body max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[14.5px]">
                       ${sanitizeHtml(String(faq.answer || ''))}
                     </div>
                   </div>

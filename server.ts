@@ -84,33 +84,62 @@ async function startServer() {
   app.use(cookieParser());
   const rawConfiguredDomain = (process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim().replace(/^["']+|["']+$/g, '');
   const configuredDomain = rawConfiguredDomain ? normalizeNonWwwDomain(rawConfiguredDomain) : '';
-  let allowedOrigins: boolean | string[] = true;
-  if (process.env.NODE_ENV === 'production' && configuredDomain) {
+  const allowedOriginSet = new Set<string>();
+  const registerAllowedOrigin = (candidate: string) => {
+    try {
+      const u = new URL(candidate);
+      if (u.protocol === 'https:' || u.protocol === 'http:') {
+        allowedOriginSet.add(u.origin.toLowerCase());
+      }
+    } catch {}
+  };
+  if (configuredDomain) {
     try {
       const parsed = new URL(configuredDomain);
-      const bareHost = parsed.hostname;
-      allowedOrigins = [
-        `https://${bareHost}`,
-        `https://www.${bareHost}`,
-        `https://admin.${bareHost}`,
-      ];
-      const rawAllowed = (process.env.ALLOWED_HOSTNAMES || '').trim();
-      if (rawAllowed) {
-        const extraHosts = rawAllowed.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-        for (const h of extraHosts) {
-          const cleanH = h.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-          if (cleanH) {
-            allowedOrigins.push(`https://${cleanH}`, `http://${cleanH}`);
-          }
-        }
+      const bareHost = parsed.hostname.toLowerCase();
+      registerAllowedOrigin(`https://${bareHost}`);
+      registerAllowedOrigin(`https://www.${bareHost}`);
+      registerAllowedOrigin(`https://admin.${bareHost}`);
+    } catch {}
+  }
+  const rawAppUrl = (process.env.APP_URL || '').trim().replace(/^["']+|["']+$/g, '');
+  if (rawAppUrl) registerAllowedOrigin(rawAppUrl);
+  const rawAllowed = (process.env.ALLOWED_HOSTNAMES || '').trim();
+  if (rawAllowed) {
+    for (const h of rawAllowed.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)) {
+      const cleanH = h.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+      if (cleanH) {
+        registerAllowedOrigin(`https://${cleanH}`);
+        if (process.env.NODE_ENV !== 'production') registerAllowedOrigin(`http://${cleanH}`);
       }
-    } catch {
-      allowedOrigins = true;
     }
   }
-  app.use(cors({
-    origin: allowedOrigins,
-    credentials: true,
+  app.use(cors((req, callback) => {
+    const reqOrigin = String(req.headers.origin || '').trim();
+    if (!reqOrigin) {
+      return callback(null, { origin: true, credentials: true });
+    }
+    try {
+      const parsedOrigin = new URL(reqOrigin);
+      const normalizedOrigin = parsedOrigin.origin.toLowerCase();
+      if (allowedOriginSet.has(normalizedOrigin)) {
+        return callback(null, { origin: true, credentials: true });
+      }
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      if (reqHost && parsedOrigin.host.toLowerCase() === reqHost) {
+        return callback(null, { origin: true, credentials: true });
+      }
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        (parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1')
+      ) {
+        return callback(null, { origin: true, credentials: true });
+      }
+    } catch {}
+    return callback(null, { origin: false });
   }));
 
   // Strict 8KB body-size guard on /moreinfo gateway API routes before global 50MB parser

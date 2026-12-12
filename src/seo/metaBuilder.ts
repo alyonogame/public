@@ -1,4 +1,4 @@
-import { escapeHtml, getOptimizedImageUrl, normalizeIsoDate, getAllSiteIconUrls, getOgSquareImageUrl } from './utils';
+import { escapeHtml, getOptimizedImageUrl, getOptimizedImageSrcSet, normalizeIsoDate, getAllSiteIconUrls, getOgSquareImageUrl } from './utils';
 
 export interface MetaBuilderParams {
   title: string;
@@ -148,9 +148,63 @@ export function buildMetaTags(params: MetaBuilderParams): string {
   `;
   }
 
+  const lcpPreloadTags = (() => {
+    if (targetApp && getField(targetApp, 'icon_url')) {
+      const rawIcon = getField(targetApp, 'icon_url');
+      const icon256 = getOptimizedImageUrl(rawIcon, 256);
+      const iconSrcSet = getOptimizedImageSrcSet(rawIcon, [160, 240, 320]);
+      let extraPreconnect = '';
+      try {
+        const parsedIcon = new URL(icon256);
+        if (
+          (parsedIcon.protocol === 'https:' || parsedIcon.protocol === 'http:') &&
+          parsedIcon.hostname !== 'res.cloudinary.com' &&
+          (!origin || parsedIcon.origin !== origin)
+        ) {
+          extraPreconnect = `<link rel="preconnect" href="${escapeHtml(parsedIcon.origin)}" crossorigin>\n    `;
+        }
+      } catch (_) {}
+      return `${extraPreconnect}<link rel="preload" as="image" href="${escapeHtml(icon256)}"${iconSrcSet ? ` imagesrcset="${escapeHtml(iconSrcSet)}" imagesizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} fetchpriority="high">`;
+    }
+    if (pageType === 'news' && targetNews) {
+      const rawNewsHeroPreload = getField(targetNews, 'image') || getField(targetNews, 'image_url') || getField(targetNews, 'logo_url') || getField(targetNews, 'og_image_url');
+      if (rawNewsHeroPreload) {
+        const hero480 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 480));
+        const hero800 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 800));
+        const hero1200 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 1200));
+        return `<link rel="preload" as="image" href="${hero800}" imagesrcset="${hero480} 480w, ${hero800} 800w, ${hero1200} 1200w" imagesizes="(max-width: 640px) 100vw, 768px" fetchpriority="high">`;
+      }
+    }
+    if (pageType === 'home' && settings && Array.isArray((settings as any).banners) && (settings as any).banners.length > 0 && ((settings as any).banners[0].image_url || (settings as any).banners[0].image)) {
+      const rawBanner = (settings as any).banners[0].image_url || (settings as any).banners[0].image;
+      const b400 = escapeHtml(getOptimizedImageUrl(rawBanner, 400));
+      const b600 = escapeHtml(getOptimizedImageUrl(rawBanner, 600));
+      const b800 = escapeHtml(getOptimizedImageUrl(rawBanner, 800));
+      return `<link rel="preload" as="image" href="${b600}" imagesrcset="${b400} 400w, ${b600} 600w, ${b800} 800w" imagesizes="(max-width: 640px) 100vw, 800px" fetchpriority="high">`;
+    }
+    const firstCollectionItem = collectionItems && collectionItems.length > 0 ? collectionItems[0] : null;
+    const firstCollectionImage = firstCollectionItem
+      ? (firstCollectionItem?.image || getField(firstCollectionItem, 'icon_url'))
+      : '';
+    if (firstCollectionImage) {
+      const preloadHref =
+        typeof firstCollectionItem?.preloadImage === 'string' && firstCollectionItem.preloadImage
+          ? firstCollectionItem.preloadImage
+          : typeof firstCollectionItem?.imageWidth === 'number'
+            ? getOptimizedImageUrl(firstCollectionImage, firstCollectionItem.imageWidth)
+            : getOptimizedImageUrl(firstCollectionImage, 120);
+      return `<link rel="preload" as="image" href="${escapeHtml(preloadHref)}" fetchpriority="high">`;
+    }
+    if (iconSet.headerLogo) {
+      return `<link rel="preload" as="image" href="${escapeHtml(iconSet.headerLogo)}" fetchpriority="high">`;
+    }
+    return '';
+  })();
+
   return `
     <title>${escapedTitle}</title>
     <meta name="description" content="${escapedDesc}">
+    ${lcpPreloadTags}
     ${keywords ? `<meta name="keywords" content="${escapedKeywords}">` : ''}
     ${pageType === 'home' && resolvedSiteName ? `<meta data-rh="true" name="application-name" content="${resolvedSiteName}">` : ''}
     <meta data-rh="true" name="color-scheme" content="light dark">
@@ -191,37 +245,6 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     ${pageOgImage ? `<link data-rh="true" rel="image_src" href="${pageOgImage}">` : ''}
     ${!hideIndex && canonicalUrl ? `<link data-rh="true" rel="canonical" href="${canonicalUrl}">` : ''}
     ${iconLinksHtml}
-    ${(() => {
-      if (targetApp && getField(targetApp, 'icon_url')) {
-        return `<link rel="preload" as="image" href="${escapeHtml(getOptimizedImageUrl(getField(targetApp, 'icon_url'), 512))}" fetchpriority="high">`;
-      }
-      if (pageType === 'news' && targetNews) {
-        const rawNewsHeroPreload = getField(targetNews, 'image') || getField(targetNews, 'image_url') || getField(targetNews, 'logo_url') || getField(targetNews, 'og_image_url');
-        if (rawNewsHeroPreload) {
-          const hero480 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 480));
-          const hero800 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 800));
-          const hero1200 = escapeHtml(getOptimizedImageUrl(rawNewsHeroPreload, 1200));
-          return `<link rel="preload" as="image" href="${hero800}" imagesrcset="${hero480} 480w, ${hero800} 800w, ${hero1200} 1200w" imagesizes="(max-width: 640px) 100vw, 768px" fetchpriority="high">`;
-        }
-      }
-      if (pageType === 'home' && settings && Array.isArray((settings as any).banners) && (settings as any).banners.length > 0 && ((settings as any).banners[0].image_url || (settings as any).banners[0].image)) {
-        const rawBanner = (settings as any).banners[0].image_url || (settings as any).banners[0].image;
-        const b400 = escapeHtml(getOptimizedImageUrl(rawBanner, 400));
-        const b600 = escapeHtml(getOptimizedImageUrl(rawBanner, 600));
-        const b800 = escapeHtml(getOptimizedImageUrl(rawBanner, 800));
-        return `<link rel="preload" as="image" href="${b600}" imagesrcset="${b400} 400w, ${b600} 600w, ${b800} 800w" imagesizes="(max-width: 640px) 100vw, 800px" fetchpriority="high">`;
-      }
-      const firstCollectionImage = collectionItems && collectionItems.length > 0
-        ? (collectionItems[0]?.image || getField(collectionItems[0], 'icon_url'))
-        : '';
-      if (firstCollectionImage) {
-        return `<link rel="preload" as="image" href="${escapeHtml(getOptimizedImageUrl(firstCollectionImage, 120))}" fetchpriority="high">`;
-      }
-      if (iconSet.headerLogo) {
-        return `<link rel="preload" as="image" href="${escapeHtml(iconSet.headerLogo)}" fetchpriority="high">`;
-      }
-      return '';
-    })()}
     ${!hideIndex ? jsonLdSchema : ''}
   `;
 }

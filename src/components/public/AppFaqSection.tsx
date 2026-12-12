@@ -45,7 +45,7 @@ export default function AppFaqSection({ faqs }: AppFaqSectionProps) {
   };
 
   return (
-    <section aria-labelledby="faq-heading" className="mb-6 sm:mb-10 px-0 sm:px-4 md:px-6 text-left">
+    <section aria-labelledby="faq-heading" className="mb-6 sm:mb-10 px-0 sm:px-4 md:px-6 text-left cv-auto">
       <div className="py-5 sm:py-7 border-t border-black/5 dark:border-white/5">
         <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
           <div className="flex items-center gap-2.5 min-w-0">

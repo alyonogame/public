@@ -267,7 +267,7 @@ export default function VideoDetailPage() {
   };
 
   return (
-    <div className="animate-fade-in max-w-[1550px] mx-auto px-0 sm:px-2 md:px-4 pb-12">
+    <div className="max-w-[1550px] mx-auto px-0 sm:px-2 md:px-4 pb-12">
       <Meta 
         title={videoTitle}
         description={videoDesc}
@@ -283,11 +283,11 @@ export default function VideoDetailPage() {
       <div className="mb-3 sm:mb-5 pt-1 sm:pt-3">
         <Link 
           to="/videos" 
-          className="inline-flex items-center gap-2 min-h-[40px] py-1 text-sm font-medium text-blue-500 hover:text-blue-600 transition-colors group"
+          className="inline-flex items-center gap-2 min-h-[44px] py-1 text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors group"
         >
-          <div className="p-1.5 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform">
+          <span className="inline-flex p-1.5 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
             <ArrowLeft className="w-4 h-4" />
-          </div>
+          </span>
           Videos
         </Link>
       </div>
@@ -312,28 +312,28 @@ export default function VideoDetailPage() {
         
         <div className="py-4 px-0.5 sm:p-10">
             <div className="flex items-center gap-2 mb-3">
-                <span className="bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400 text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-wider">Video Hub</span>
+                <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-wider">Video Hub</span>
             </div>
             <h1 className="text-xl sm:text-4xl font-bold leading-tight mb-3 tracking-tight text-zinc-900 dark:text-zinc-100">
               {videoItem.title}
             </h1>
             
-            <div className="flex items-center gap-2 mb-8 text-sm font-medium text-zinc-500">
-                <Calendar className="w-4 h-4" />
+            <div className="flex items-center gap-2 mb-8 text-sm font-medium text-zinc-600 dark:text-zinc-400">
+                <Calendar className="w-4 h-4" aria-hidden="true" />
                 <span>
-                  {videoItem.created_at ? new Date(videoItem.created_at).toLocaleDateString() : 'Recently Published'}
+                  {videoItem.created_at ? new Date(videoItem.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recently Published'}
                 </span>
             </div>
 
-            <div className="prose prose-zinc dark:prose-invert max-w-none text-zinc-600 dark:text-zinc-400 leading-relaxed text-base">
+            <div className="rich-html-boundary max-w-none text-zinc-700 dark:text-zinc-300 leading-relaxed text-base">
               <p>{videoItem.description}</p>
             </div>
 
             <div className="mt-12 pt-10 border-t border-black/5 dark:border-white/5">
-              <h3 className="text-xl font-bold flex items-center gap-2 mb-8 tracking-tight text-zinc-900 dark:text-zinc-100">
-                <MessageSquare className="w-5 h-5 text-blue-500" />
+              <h2 className="text-xl font-bold flex items-center gap-2 mb-8 tracking-tight text-zinc-900 dark:text-zinc-100">
+                <MessageSquare className="w-5 h-5 text-blue-500" aria-hidden="true" />
                 Comments ({comments.length})
-              </h3>
+              </h2>
               
               <form onSubmit={handleAddComment} className="mb-10">
                 <div className="relative">
@@ -341,6 +341,7 @@ export default function VideoDetailPage() {
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="Add a comment..."
+                    aria-label="Add a comment"
                     className="w-full bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/10 rounded-2xl p-4 pr-16 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/30 transition-all min-h-[120px] resize-y outline-none text-base sm:text-sm font-normal text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400"
                   />
                   <button
@@ -349,7 +350,7 @@ export default function VideoDetailPage() {
                     className="absolute bottom-3.5 right-3.5 w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center hover:bg-blue-700 transition-all disabled:opacity-50 active:scale-[0.95] cursor-pointer"
                     aria-label="Submit comment"
                   >
-                    <Send className="w-4 h-4 mr-0.5" />
+                    <Send className="w-4 h-4 mr-0.5" aria-hidden="true" />
                   </button>
                 </div>
               </form>
@@ -358,23 +359,23 @@ export default function VideoDetailPage() {
                 {comments.map((comment) => (
                   <div 
                     key={comment.id} 
-                    className="bg-white dark:bg-zinc-900 p-6 rounded-[20px] border border-black/5 dark:border-white/5 shadow-sm animate-fade-in"
+                    className="bg-white dark:bg-zinc-900 p-6 rounded-[20px] border border-black/5 dark:border-white/5 shadow-sm"
                   >
                     <div className="flex items-center gap-3 mb-3">
-                        <div className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">
                           {comment.author.charAt(0)}
                         </div>
                         <div>
                           <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 leading-none mb-1">{comment.author}</p>
-                          <p className="text-xs font-medium text-zinc-500">{comment.date}</p>
+                          <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{comment.date}</p>
                         </div>
                     </div>
-                    <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed text-sm">{comment.content}</p>
+                    <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed text-sm">{comment.content}</p>
                   </div>
                 ))}
                 {comments.length === 0 && (
                   <div className="py-16 text-center">
-                     <p className="text-sm font-medium text-zinc-500">No comments yet. Be the first!</p>
+                     <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">No comments yet. Be the first!</p>
                   </div>
                 )}
               </div>

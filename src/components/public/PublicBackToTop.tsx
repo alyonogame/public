@@ -37,6 +37,7 @@ export function PublicBackToTop() {
     <button
       type="button"
       onClick={scrollToTop}
+      disabled={!visible}
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
       className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-6 right-4 sm:right-6 z-[90] w-10 h-10 flex items-center justify-center bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-lg shadow-sm border border-zinc-200 dark:border-zinc-800 transition-all duration-200 cursor-pointer ${

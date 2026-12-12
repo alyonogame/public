@@ -238,7 +238,7 @@ export default function UserReviews({
               </div>
             ) : reviews.length === 0 ? (
               <div className="text-center py-10 border border-dashed border-black/5 dark:border-white/10 rounded-2xl">
-                <span className="text-sm font-semibold text-zinc-400 dark:text-zinc-500">No community reviews yet. Be the first to share!</span>
+                <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">No community reviews yet. Be the first to share!</span>
               </div>
             ) : displayedReviews.length === 0 ? (
               <div className="text-center py-8 px-4 border border-dashed border-black/5 dark:border-white/10 rounded-2xl flex flex-col items-center gap-2.5">

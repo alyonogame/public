@@ -6,7 +6,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContextPublic';
 import { Check } from 'lucide-react';
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Meta from '../components/Meta';
 import { getCleanCanonicalUrl } from '../lib/seoUtils';
 import { useLiveAppStats } from '../hooks/useReviews';
@@ -145,6 +145,22 @@ export default function AppDetails() {
 
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [shareToast, setShareToast] = useState(false);
+  const [mainIconReady, setMainIconReady] = useState<boolean>(() => !app?.icon_url);
+
+  const handleMainIconReady = useCallback(() => {
+    setMainIconReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!app?.icon_url) {
+      setMainIconReady(true);
+      return;
+    }
+    setMainIconReady(false);
+    // Failsafe cap so secondary icons never stall if the main icon CDN is slow or offline
+    const timer = window.setTimeout(() => setMainIconReady(true), 350);
+    return () => window.clearTimeout(timer);
+  }, [app?.slug, app?.icon_url]);
 
   const specificCategory = useMemo(() => {
     return extractPrimaryCategory(app?.category);
@@ -493,7 +509,7 @@ export default function AppDetails() {
         breadcrumbSchema={breadcrumbSchema}
       />
       <article aria-labelledby="app-title" className="w-full">
-        <AppHeader app={app} />
+        <AppHeader app={app} onIconReady={handleMainIconReady} />
 
         <AppSpecsBar 
           rating={realRatingVal} 
@@ -513,6 +529,7 @@ export default function AppDetails() {
           relatedApps={relatedApps} 
           specificCategory={specificCategory} 
           totalCategoryCount={totalCategoryAppsCount}
+          deferImages={!mainIconReady}
           isLoading={relatedApps.length === 0 && (loading || isFetchingDetails || (Array.isArray(mockApps) && mockApps.length <= 1))}
         />
 
@@ -524,7 +541,7 @@ export default function AppDetails() {
       </article>
 
       {relatedNewsArticles.length > 0 && (
-        <aside data-nosnippet aria-labelledby="app-related-news-heading" className="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 text-left">
+        <aside data-nosnippet aria-labelledby="app-related-news-heading" className="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 text-left cv-auto">
           <div className="py-5 border-t border-black/5 dark:border-white/5">
             <h2 id="app-related-news-heading" className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight mb-3">
               Related News &amp; Updates
@@ -553,7 +570,7 @@ export default function AppDetails() {
         </aside>
       )}
 
-      <div className="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8">
+      <section aria-labelledby="ratings-reviews-heading" className="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 cv-auto">
         <UserReviews 
           key={`${app.id}_${app.slug || ''}_${reviewsRefreshKey}`} 
           appId={app.id} 
@@ -563,7 +580,7 @@ export default function AppDetails() {
           overallRating={realRatingVal} 
           totalReviewCount={realReviewCount} 
         />
-      </div>
+      </section>
       
       <AppFaqSection faqs={app.faqs} />
     </div>

@@ -1,20 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { AppConfig } from '../../types';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../seo/utils';
 
 interface AppHeaderProps {
   app: AppConfig;
+  onIconReady?: () => void;
 }
 
-export default function AppHeader({ app }: AppHeaderProps) {
+export default function AppHeader({ app, onIconReady }: AppHeaderProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const notifiedForUrlRef = useRef<string>('');
 
   const initialLetter = (app.name || 'A').trim().substring(0, 1).toUpperCase();
   const rawUrl = app.icon_url || '';
 
+  const signalReady = () => {
+    if (!onIconReady) return;
+    if (notifiedForUrlRef.current === rawUrl) return;
+    notifiedForUrlRef.current = rawUrl;
+    onIconReady();
+  };
+
   useEffect(() => {
     setFailedUrl(null);
+    notifiedForUrlRef.current = '';
+    if (!rawUrl) {
+      signalReady();
+      return;
+    }
+    if (imgRef.current && imgRef.current.complete) {
+      signalReady();
+    }
   }, [rawUrl]);
 
   const optimizedUrl = rawUrl ? (getOptimizedImageUrl(rawUrl, 256) || rawUrl) : '';
@@ -29,6 +47,7 @@ export default function AppHeader({ app }: AppHeaderProps) {
       setFailedUrl(optimizedUrl);
     } else {
       setFailedUrl(rawUrl);
+      signalReady();
     }
   };
 
@@ -38,18 +57,20 @@ export default function AppHeader({ app }: AppHeaderProps) {
       <div className="relative w-[72px] h-[72px] xxs:w-[76px] xxs:h-[76px] xs:w-[84px] xs:h-[84px] ml:w-[92px] ml:h-[92px] sm:w-[112px] sm:h-[112px] md:w-[124px] md:h-[124px] lg:w-[132px] lg:h-[132px] shrink-0">
         <div className="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative">
           {rawUrl && !isFailed ? (
-            <img 
-              src={currentSrc} 
+            <img
+              ref={imgRef}
+              src={currentSrc}
               srcSet={iconSrcSet}
               sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"
-              alt={`${app.name} app icon`} 
+              alt={`${app.name} app icon`}
               itemProp="image"
-              loading="eager" 
-              fetchPriority="high" 
-              decoding="async"
-              width={132} 
-              height={132} 
-              className="w-full h-full object-cover block relative z-10" 
+              loading="eager"
+              fetchPriority="high"
+              decoding="sync"
+              width={132}
+              height={132}
+              className="w-full h-full object-cover block relative z-10"
+              onLoad={signalReady}
               onError={handleImageError}
             />
           ) : (

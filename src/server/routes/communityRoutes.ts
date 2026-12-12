@@ -14,8 +14,73 @@ import {
   maskGeminiApiKey,
   normalizeGeminiModelId
 } from '../services/geminiServerService';
+import { resolveExpressClientIp } from './securityRoutes';
 
 export const communityRouter = Router();
+
+const COMMUNITY_RATE_WINDOW_MS = 10 * 60 * 1000;
+const communityReviewSubmitTracker = new Map<string, number[]>();
+const communityActionTracker = new Map<string, number[]>();
+
+function extractCommunityClientIp(req: any): string {
+  const headerMap: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(req?.headers || {})) {
+    headerMap[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : (v as string | undefined);
+  }
+  return String(resolveExpressClientIp(req, headerMap) || 'unknown').trim().slice(0, 80);
+}
+
+function isCommunityRateLimited(tracker: Map<string, number[]>, ipKey: string, maxRequests: number): boolean {
+  const now = Date.now();
+  if (tracker.size > 2000) {
+    for (const [k, timestamps] of tracker.entries()) {
+      const active = timestamps.filter((t) => now - t < COMMUNITY_RATE_WINDOW_MS);
+      if (active.length === 0) tracker.delete(k);
+      else tracker.set(k, active);
+    }
+  }
+  const existing = (tracker.get(ipKey) || []).filter((t) => now - t < COMMUNITY_RATE_WINDOW_MS);
+  if (existing.length >= maxRequests) {
+    tracker.set(ipKey, existing);
+    return true;
+  }
+  existing.push(now);
+  tracker.set(ipKey, existing);
+  return false;
+}
+
+export function stripPublicReviewHtml(raw: unknown): string {
+  return String(raw || '')
+    .replace(/<[^>]*>?/gm, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
+}
+
+export function toPublicReviewView(r: any) {
+  return {
+    id: r.id,
+    app_id: r.appId,
+    appId: r.appId,
+    appSlug: r.appSlug || '',
+    username: r.userName,
+    userName: r.userName,
+    rating: Number(r.rating) || 5,
+    comment: r.reviewText,
+    reviewText: r.reviewText,
+    created_at: formatReviewDate(r.timestamp),
+    timestamp: r.timestamp,
+    helpful_count: Number(r.helpful_count) || 0,
+    isPinned: Boolean(r.isPinned),
+    source: r.source || 'community',
+    adminReply: r.adminReply && r.adminReply.text
+      ? {
+          author: String(r.adminReply.author || 'Developer Response'),
+          text: String(r.adminReply.text),
+          timestamp: r.adminReply.timestamp || ''
+        }
+      : null
+  };
+}
 
 // ============================================================================
 // 1. AI REVIEW STUDIO BRAIN & DIRECTIVES SERVER PERSISTENCE
@@ -548,13 +613,7 @@ communityRouter.get('/api/v1/public/community/reviews', async (req, res) => {
     const nextCursor = hasMore ? String(cursor + limit) : null;
 
     res.json({
-      reviews: pageItems.map(r => ({
-        ...r,
-        app_id: r.appId,
-        username: r.userName,
-        comment: r.reviewText,
-        created_at: formatReviewDate(r.timestamp)
-      })),
+      reviews: pageItems.map(toPublicReviewView),
       hasMore,
       nextCursor
     });
@@ -629,19 +688,31 @@ communityRouter.get('/api/v1/public/community/stats/:appId', async (req, res) =>
 
 communityRouter.post('/api/v1/public/community/reviews', async (req, res) => {
   try {
+    const clientIp = extractCommunityClientIp(req);
+    if (isCommunityRateLimited(communityReviewSubmitTracker, clientIp, 5)) {
+      return res.status(429).json({
+        success: false,
+        error: 'Too many reviews submitted recently. Please wait a few minutes before posting again.'
+      });
+    }
+
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (typeof body.website_url_confirm === 'string' && body.website_url_confirm.trim().length > 0) {
+      return res.status(400).json({ success: false, error: 'Submission could not be validated.' });
+    }
+
     const appId = String(body.appId || body.app_id || '').trim().slice(0, 120);
     const appSlug = String(body.appSlug || body.app_slug || '').trim().slice(0, 140);
-    const appName = String(body.appName || body.app_name || '').trim().slice(0, 160);
-    const userName = String(body.userName || body.username || 'Player').trim().slice(0, 80) || 'Player';
-    const reviewText = String(body.reviewText || body.comment || '').trim().slice(0, 2000);
+    const appName = stripPublicReviewHtml(body.appName || body.app_name || '').slice(0, 160);
+    const userName = stripPublicReviewHtml(body.userName || body.username || 'Player').slice(0, 80) || 'Player';
+    const reviewText = stripPublicReviewHtml(body.reviewText || body.comment || '').slice(0, 1000);
     const ratingNum = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
 
     if (!appId && !appSlug) {
       return res.status(400).json({ success: false, error: 'Application identifier is required.' });
     }
-    if (!reviewText) {
-      return res.status(400).json({ success: false, error: 'Review text cannot be empty.' });
+    if (reviewText.length < 3) {
+      return res.status(400).json({ success: false, error: 'Review text must be at least 3 characters.' });
     }
 
     const catalogApps = getServerCatalogApps();
@@ -664,7 +735,7 @@ communityRouter.post('/api/v1/public/community/reviews', async (req, res) => {
     }, catalogApps);
     ledger.set(record.id, record);
     persistServerLedgerAndStaticBundles();
-    res.json({ success: true, review: record });
+    res.json({ success: true, review: toPublicReviewView(record) });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Error submitting review' });
   }
@@ -672,6 +743,10 @@ communityRouter.post('/api/v1/public/community/reviews', async (req, res) => {
 
 communityRouter.post('/api/v1/public/community/reviews/helpful', async (req, res) => {
   try {
+    const clientIp = extractCommunityClientIp(req);
+    if (isCommunityRateLimited(communityActionTracker, `helpful:${clientIp}`, 20)) {
+      return res.status(429).json({ success: false, error: 'Too many requests. Please try again later.' });
+    }
     const { reviewId } = req.body || {};
     const ledger = ensureServerLedgerLoaded();
     const existing = ledger.get(String(reviewId || ''));
@@ -688,6 +763,10 @@ communityRouter.post('/api/v1/public/community/reviews/helpful', async (req, res
 
 communityRouter.post('/api/v1/public/community/reviews/report', async (req, res) => {
   try {
+    const clientIp = extractCommunityClientIp(req);
+    if (isCommunityRateLimited(communityActionTracker, `report:${clientIp}`, 20)) {
+      return res.status(429).json({ success: false, error: 'Too many requests. Please try again later.' });
+    }
     const { reviewId } = req.body || {};
     const ledger = ensureServerLedgerLoaded();
     const existing = ledger.get(String(reviewId || ''));

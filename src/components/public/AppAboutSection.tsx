@@ -65,7 +65,7 @@ export default function AppAboutSection({ app, isFetching }: AppAboutSectionProp
   if (!hasAnyContent) return null;
 
   return (
-    <section aria-labelledby="app-overview-heading" className="w-full my-3 px-0 sm:px-4 md:px-6 text-left">
+    <section aria-labelledby="app-overview-heading" className="w-full my-3 px-0 sm:px-4 md:px-6 text-left cv-auto">
       <div className="py-4 sm:py-6 border-t border-zinc-200/80 dark:border-zinc-800">
         
         {/* Header Bar */}

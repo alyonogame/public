@@ -46,7 +46,8 @@ function NewsCardComponent({ item, index, onShare }: NewsCardProps) {
             alt={item.title || 'News article thumbnail'} 
             className="w-full h-full object-cover object-center block transition-transform duration-200 group-hover:scale-[1.02]"
             loading={isEager ? 'eager' : 'lazy'}
-            decoding="async"
+            decoding={index === 0 ? 'sync' : 'async'}
+            fetchPriority={index === 0 ? 'high' : undefined}
             width={600}
             height={338}
             onError={() => setImgError(true)}

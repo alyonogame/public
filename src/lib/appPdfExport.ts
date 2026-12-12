@@ -1,12 +1,42 @@
 import { AppConfig } from '../types';
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  ndash: '–',
+  mdash: '—',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  hellip: '…',
+  bull: '•',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+};
+
 /**
- * Strips or decodes HTML entities into clean readable plaintext.
+ * Decodes HTML entities into clean readable plaintext without touching DOM innerHTML.
  */
 function decodeHtmlEntities(text: string): string {
-  const element = document.createElement('textarea');
-  element.innerHTML = text;
-  return element.value;
+  if (!text) return '';
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, entity: string) => {
+    const lower = entity.toLowerCase();
+    if (lower.startsWith('#x')) {
+      const cp = parseInt(lower.slice(2), 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    }
+    if (lower.startsWith('#')) {
+      const cp = parseInt(lower.slice(1), 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    }
+    return NAMED_HTML_ENTITIES[lower] ?? match;
+  });
 }
 
 /**

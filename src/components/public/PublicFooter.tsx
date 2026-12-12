@@ -51,7 +51,7 @@ export function PublicFooter() {
     'w-9 h-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-300 dark:hover:border-zinc-700 flex items-center justify-center transition-colors';
 
   return (
-    <footer suppressHydrationWarning={true} className="w-full mt-8 sm:mt-12 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/90 transition-colors select-none">
+    <footer suppressHydrationWarning={true} className="w-full mt-8 sm:mt-12 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/90 transition-colors select-none cv-auto">
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
         
         {/* Brand Header Line */}
@@ -87,9 +87,9 @@ export function PublicFooter() {
           
           {/* Column 1: Directory */}
           <div className="flex flex-col">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Directory
-            </h3>
+            </h2>
             <ul className="space-y-0.5">
               {directoryLinks.map((item) => (
                 <li key={item.to}>
@@ -106,9 +106,9 @@ export function PublicFooter() {
 
           {/* Column 2: Compliance & Legal */}
           <div className="flex flex-col">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Compliance
-            </h3>
+            </h2>
             <ul className="space-y-0.5">
               {complianceLinks.map((item) => (
                 <li key={item.to}>
@@ -125,9 +125,9 @@ export function PublicFooter() {
 
           {/* Column 3: Company */}
           <div className="flex flex-col col-span-2 sm:col-span-1">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Company
-            </h3>
+            </h2>
             <ul className="grid grid-cols-2 sm:grid-cols-1 gap-x-6 gap-y-0.5">
               {companyLinks.map((item) => (
                 <li key={item.to}>

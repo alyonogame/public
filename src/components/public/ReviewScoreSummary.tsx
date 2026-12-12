@@ -64,7 +64,7 @@ export function ReviewScoreSummary({
 
   return (
     <div className="w-full">
-      <h2 className="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
+      <h2 id="ratings-reviews-heading" className="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
         Ratings and reviews
       </h2>
       <div className="flex items-center gap-4 sm:gap-6 p-4 sm:p-5 bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">

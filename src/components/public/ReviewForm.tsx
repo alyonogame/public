@@ -149,14 +149,13 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
       </div>
 
       <form onSubmit={handleReviewSubmit} className="space-y-3.5">
-        {/* Invisible CSS Honeypot - Bots auto-fill, humans never see */}
+        {/* Invisible CSS Honeypot - Bots auto-fill, humans & assistive tech never see */}
         <div style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', left: '-9999px', height: 0, width: 0, overflow: 'hidden' }} aria-hidden="true">
-          <label htmlFor="website_url_confirm">Leave this empty</label>
           <input
-            id="website_url_confirm"
             type="text"
             name="website_url_confirm"
             tabIndex={-1}
+            aria-hidden="true"
             autoComplete="off"
             value={honeypot}
             onChange={(e) => setHoneypot(e.target.value)}
@@ -213,7 +212,7 @@ export function ReviewForm({ appId, appSlug, appName, onSuccess }: ReviewFormPro
               <label htmlFor="comment" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
                 Review comment
               </label>
-              <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
+              <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">
                 {comment.length}/1000
               </span>
             </div>

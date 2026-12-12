@@ -20,15 +20,17 @@ interface AppSimilarCarouselProps {
   specificCategory: string;
   totalCategoryCount?: number;
   isLoading?: boolean;
+  deferImages?: boolean;
 }
 
 interface SimilarAppIconProps {
   src?: string;
   srcSet?: string;
   name: string;
+  defer?: boolean;
 }
 
-const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name }) => {
+const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name, defer = false }) => {
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
     setFailed(false);
@@ -37,7 +39,7 @@ const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name }) =>
 
   if (!src || failed) {
     return (
-      <span className="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
+      <span aria-hidden="true" className="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
         {initialLetter}
       </span>
     );
@@ -45,19 +47,22 @@ const SimilarAppIcon: React.FC<SimilarAppIconProps> = ({ src, srcSet, name }) =>
 
   return (
     <span className="block w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
-      <img
-        src={src}
-        srcSet={srcSet}
-        sizes="(max-width: 379px) 66px, (max-width: 419px) 72px, (max-width: 639px) 78px, (max-width: 1023px) 88px, 92px"
-        alt={name}
-        width={92}
-        height={92}
-        decoding="async"
-        fetchPriority="low"
-        onError={() => setFailed(true)}
-        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 block pointer-events-none select-none"
-        loading="lazy"
-      />
+      {!defer && (
+        <img
+          src={src}
+          srcSet={srcSet}
+          sizes="(max-width: 379px) 66px, (max-width: 419px) 72px, (max-width: 639px) 78px, (max-width: 1023px) 88px, 92px"
+          alt=""
+          aria-hidden="true"
+          width={92}
+          height={92}
+          decoding="async"
+          fetchPriority="low"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 block pointer-events-none select-none"
+          loading="lazy"
+        />
+      )}
     </span>
   );
 };
@@ -66,7 +71,8 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
   relatedApps, 
   specificCategory,
   totalCategoryCount,
-  isLoading = false
+  isLoading = false,
+  deferImages = false
 }) => {
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
 
@@ -112,14 +118,14 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
   return (
     <aside data-nosnippet aria-labelledby="related-apps-heading" className="my-5 xs:my-6 px-0 sm:px-4 md:px-6 text-left">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-1.5 xs:gap-2 min-w-0">
-          <h2 id="related-apps-heading" className="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <h2 id="related-apps-heading" className="text-[15px] sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">
             Similar Applications
           </h2>
           {specificCategory && !isRootAllAppsCategory(specificCategory) && (
             <Link
               to={categoryHref}
-              className="inline-flex items-center text-[10px] xs:text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 xs:px-2.5 py-0.5 rounded-full border border-blue-200/50 dark:border-blue-800/50 truncate transition-all no-underline shrink-0"
+              className="inline-flex items-center text-[10px] sm:text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 sm:px-2.5 py-0.5 rounded-full border border-blue-200/50 dark:border-blue-800/50 truncate transition-all no-underline shrink-0 max-w-[96px] sm:max-w-none"
               title={`Browse ${specificCategory} category on storefront`}
             >
               {specificCategory}
@@ -128,7 +134,7 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
         </div>
         <Link 
           to={categoryHref}
-          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0"
+          className="inline-flex items-center gap-1 sm:gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-[11px] sm:text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0"
           title={`Explore all ${displayTotal} ${specificCategory} apps`}
         >
           <span>View all ({displayTotal})</span>
@@ -142,30 +148,31 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain' }}
       >
         {relatedApps.slice(0, 16).map((relatedApp, index) => {
-          const iconSrc = relatedApp.icon_url ? getOptimizedImageUrl(relatedApp.icon_url, 160) : '';
-          const iconSrcSet = relatedApp.icon_url ? (getOptimizedImageSrcSet(relatedApp.icon_url, [120, 180, 240]) || undefined) : undefined;
+          const iconSrc = relatedApp.icon_url ? getOptimizedImageUrl(relatedApp.icon_url, 120) : '';
+          const iconSrcSet = relatedApp.icon_url ? (getOptimizedImageSrcSet(relatedApp.icon_url, [96, 144, 192]) || undefined) : undefined;
 
           return (
             <Link
               key={`${relatedApp.id}-${index}`}
               to={`/app/${relatedApp.slug}`}
+              aria-label={relatedApp.name}
               onMouseEnter={() => preloadAppDetails(relatedApp.slug)}
               onFocus={() => preloadAppDetails(relatedApp.slug)}
               className="flex flex-col items-center justify-start gap-1.5 xs:gap-2 w-full snap-start group shrink-0 active:scale-95 transition-transform duration-150 ease-out"
             >
               <span className="relative inline-block shrink-0">
-                <SimilarAppIcon src={iconSrc} srcSet={iconSrcSet} name={relatedApp.name} />
+                <SimilarAppIcon src={iconSrc} srcSet={iconSrcSet} name={relatedApp.name} defer={deferImages} />
                 {relatedApp.is_hot && relatedApp.is_new ? (
-                  <span className="absolute -top-1.5 -right-1.5 z-20 inline-flex items-center rounded-full overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 font-black text-[8px] xs:text-[9px] uppercase tracking-wider leading-none select-none pointer-events-none">
+                  <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 z-20 inline-flex items-center rounded-full overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 font-black text-[8px] xs:text-[9px] uppercase tracking-wider leading-none select-none pointer-events-none">
                     <span className="bg-[#d32f2f] text-white px-1 xs:px-1.5 py-0.5">HOT</span>
                     <span className="bg-[#008738] text-white px-1 xs:px-1.5 py-0.5">NEW</span>
                   </span>
                 ) : relatedApp.is_hot ? (
-                  <span className="absolute -top-1.5 -right-1.5 z-20 bg-[#d32f2f] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">
+                  <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 z-20 bg-[#d32f2f] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">
                     HOT
                   </span>
                 ) : relatedApp.is_new ? (
-                  <span className="absolute -top-1.5 -right-1.5 z-20 bg-[#008738] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">
+                  <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 z-20 bg-[#008738] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">
                     NEW
                   </span>
                 ) : null}

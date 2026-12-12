@@ -224,7 +224,7 @@ export default function NewsPage() {
           aria-live="polite"
           className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 border border-white/10 dark:border-black/5 animate-fade-in text-xs font-semibold"
         >
-          <Check className="w-3.5 h-3.5 text-green-500" />
+          <Check className="w-3.5 h-3.5 text-green-500" aria-hidden="true" />
           <span>Link copied to clipboard</span>
         </div>
       )}
@@ -232,9 +232,9 @@ export default function NewsPage() {
       <div ref={contentTopRef} className="pt-0.5 pb-1 px-0">
         <Link 
           to="/" 
-          className="inline-flex items-center gap-1.5 min-h-[36px] py-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group shrink-0 no-underline"
+          className="inline-flex items-center gap-1.5 min-h-[44px] py-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group shrink-0 no-underline"
         >
-          <div className="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 group-hover:-translate-x-1 transition-transform">
+          <div className="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
             <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </div>
           <span>Back to storefront</span>
@@ -255,15 +255,15 @@ export default function NewsPage() {
             onChange={(e) => handleSearchChange(e.target.value)}
             aria-label="Search news articles"
           />
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" aria-hidden="true" />
           {searchTerm && (
             <button 
               type="button"
               onClick={() => handleSearchChange('')}
-              className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
               aria-label="Clear search"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -298,7 +298,7 @@ export default function NewsPage() {
       {currentNewsSlice.length === 0 ? (
         <div className="py-16 px-4 text-center bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50">
           <p className="text-base font-bold text-zinc-800 dark:text-zinc-200">No news articles found</p>
-          <p className="text-xs text-zinc-400 mt-1 mb-4">Try adjusting your category or search keywords</p>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 mb-4">Try adjusting your category or search keywords</p>
           {(activeCategory !== 'All' || searchTerm) && (
             <button
               type="button"

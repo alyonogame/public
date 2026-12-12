@@ -524,5 +524,268 @@ test('App Details 360 optimization: CSS precedes JSON-LD, responsive LCP preload
   assert.equal(initialData.settings.news_meta_title, undefined, 'App Details settings must omit news-only meta keys');
 });
 
+test('per-route CSS pruner slashes unused Tailwind rules while preserving escaped, responsive, dark, and base rules', async () => {
+  const { pruneCssForHtml, unescapeCssIdent, extractRequiredClassesFromSelector } = await import('../../seo/cssPruner');
+
+  assert.equal(unescapeCssIdent('w-\\[72px\\]'), 'w-[72px]');
+  assert.equal(unescapeCssIdent('\\32 xl\\:px-8'), '2xl:px-8');
+  assert.equal(unescapeCssIdent('bg-black\\/\\[0\\.08\\]'), 'bg-black/[0.08]');
+
+  assert.deepEqual(
+    extractRequiredClassesFromSelector('.dark\\:bg-zinc-900:where(.dark, .dark *)'),
+    ['dark:bg-zinc-900']
+  );
+  assert.deepEqual(
+    extractRequiredClassesFromSelector('.prose :where(a):not(:where(.not-prose, .not-prose *))'),
+    ['prose']
+  );
+
+  const paddingRules = Array.from({ length: 40 }, (_, i) => `.unused-class-${i}{margin:${i}px;padding:${i}px;}`).join('');
+  const sampleCss = [
+    '@layer base{html{line-height:1.5}body{margin:0}}',
+    '@keyframes spin{to{transform:rotate(360deg)}}',
+    '@layer utilities{',
+    '.w-\\[72px\\]{width:72px}',
+    '.dark\\:bg-zinc-900:where(.dark, .dark *){background:#18181b}',
+    '.text-zinc-900{color:#18181b}',
+    paddingRules,
+    '}',
+  ].join('');
+  const sampleHtml = '<body class="text-zinc-900"><div class="w-[72px] dark:bg-zinc-900">Hello</div></body>';
+  const pruned = pruneCssForHtml(sampleCss, sampleHtml);
+
+  assert.ok(pruned.includes('@layer base{html{line-height:1.5}body{margin:0}}'), 'Base layer must always be preserved');
+  assert.ok(pruned.includes('@keyframes spin'), 'Keyframes must always be preserved');
+  assert.ok(pruned.includes('.w-\\[72px\\]'), 'Escaped arbitrary width utility used in HTML must be kept');
+  assert.ok(pruned.includes('.dark\\:bg-zinc-900'), 'Dark variant utility used in HTML must be kept');
+  assert.ok(!pruned.includes('.unused-class-0'), 'Unused utilities must be pruned out');
+  assert.ok(pruned.length < sampleCss.length * 0.5, 'Pruned CSS must be dramatically smaller than full stylesheet');
+});
+
+test('App Details LCP logo priority, deferred similar icons, font display=optional, and WCAG accessibility parity', async () => {
+  const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+  assert.ok(indexHtml.includes('display=optional'), 'Google Fonts must use display=optional to eliminate font-swap Speed Index delay');
+  assert.ok(!indexHtml.includes('rel="preload" as="style"'), 'Google Fonts must not steal high-priority preload bandwidth from the LCP app logo');
+
+  const richDataset = {
+    settings: { ...MOCK_DATASET.settings },
+    apps: [
+      {
+        id: 'app-main',
+        slug: 'nova-quest',
+        name: 'Nova Quest',
+        category: 'Games',
+        developer: 'Nova Labs',
+        version: '3.2.0',
+        file_size: '54 MB',
+        rating: 4.7,
+        review_count: 18,
+        icon_url: 'https://cdn.example.org/icons/nova-main.png',
+        description_html: '<p>Fast mobile app overview.</p>',
+        faqs: [{ question: 'Is it verified?', answer: '<p>Yes.</p>' }],
+        sync_to_public: true,
+      },
+      {
+        id: 'app-sim-1',
+        slug: 'star-runner',
+        name: 'Star Runner',
+        category: 'Games',
+        icon_url: 'https://cdn.example.org/icons/star-sim.png',
+        sync_to_public: true,
+      },
+    ],
+    news: [],
+    videos: [],
+  };
+
+  const ssrRes = await injectSeoTags(BASE_TEMPLATE, '/app/nova-quest', 'https://example.com', '', richDataset);
+  const head = ssrRes.html.slice(0, ssrRes.html.indexOf('</head>'));
+  const descIdx = head.indexOf('<meta name="description"');
+  const preloadIdx = head.indexOf('rel="preload" as="image"');
+  const ogTitleIdx = head.indexOf('property="og:title"');
+
+  assert.ok(preloadIdx > descIdx && preloadIdx < ogTitleIdx, 'LCP main logo preload must be hoisted right after description and before OG tags');
+  assert.ok(head.includes('<link rel="preconnect" href="https://cdn.example.org" crossorigin>'), 'External icon origin must receive early preconnect');
+
+  const appHtml = renderAppDetails('nova-quest', richDataset.apps, richDataset.settings, []);
+  assert.ok(appHtml.includes('decoding="sync"'), 'Main app icon must use decoding="sync" for fastest LCP paint');
+  assert.ok(appHtml.includes('data-defer-src="https://cdn.example.org/icons/star-sim.png"'), 'Similar app icons in SSR must defer eager fetching so they do not compete with the main app icon');
+  assert.ok(appHtml.includes('aria-label="Star Runner"'), 'Similar app links must expose explicit aria-label');
+  assert.ok(appHtml.includes('<section aria-labelledby="ratings-reviews-heading"'), 'Reviews block must use semantic <section> linked to heading');
+  assert.ok(appHtml.includes('id="ratings-reviews-heading"'), 'Ratings and reviews heading must have matching id');
+  assert.ok(!appHtml.includes('text-zinc-400 dark:text-zinc-500">0/1000'), 'Review counter must use WCAG AA contrast');
+  assert.ok(appHtml.includes('text-zinc-600 dark:text-zinc-400">No community reviews yet.'), 'Empty review prompt must use WCAG AA contrast');
+});
+
+test('security safeguards: spoofed proxy IP rejection, review HTML stripping, and public field allowlisting', async () => {
+  const { resolveExpressClientIp } = await import('../routes/securityRoutes');
+  const { stripPublicReviewHtml, toPublicReviewView } = await import('../routes/communityRoutes');
+
+  // 1. Spoofed CF-Connecting-IP without valid CF-Ray or X-CF-Auth must fall back to req.ip
+  const spoofedIp = resolveExpressClientIp(
+    { ip: '198.51.100.10', socket: { remoteAddress: '198.51.100.10' } as any },
+    { 'cf-connecting-ip': '203.0.113.99', 'x-forwarded-for': '203.0.113.88' },
+    {}
+  );
+  assert.equal(spoofedIp, '198.51.100.10', 'Unauthenticated CF-Connecting-IP / X-Forwarded-For spoofing must be ignored');
+
+  // 2. Valid X-CF-Auth secret allows trusted Cloudflare IP extraction
+  const trustedIp = resolveExpressClientIp(
+    { ip: '198.51.100.10', socket: { remoteAddress: '198.51.100.10' } as any },
+    { 'cf-connecting-ip': '203.0.113.42', 'x-cf-auth': 'secret-cf-token' },
+    { X_CF_AUTH_SECRET: 'secret-cf-token' }
+  );
+  assert.equal(trustedIp, '203.0.113.42', 'Authenticated Cloudflare proxy header should be honored');
+
+  // 3. Review HTML stripping removes raw tags & control characters
+  assert.equal(stripPublicReviewHtml('<script>alert(1)</script>Great <b>app</b>!'), 'alert(1)Great app!');
+
+  // 4. Public review serializer omits internal moderation fields
+  const serialized = toPublicReviewView({
+    id: 'r1',
+    appId: 'app-1',
+    appSlug: 'nova-quest',
+    userName: 'Asha',
+    rating: 5,
+    reviewText: 'Works smoothly',
+    timestamp: '2026-04-01T00:00:00.000Z',
+    helpful_count: 3,
+    isPinned: false,
+    source: 'community',
+    reported: true,
+    report_count: 4,
+    status: 'published',
+    adminReply: null,
+  }) as any;
+  assert.equal(serialized.reported, undefined, 'Public review JSON must not leak internal reported flag');
+  assert.equal(serialized.report_count, undefined, 'Public review JSON must not leak internal report_count');
+  assert.equal(serialized.status, undefined, 'Public review JSON must not leak internal moderation status');
+  assert.equal(serialized.username, 'Asha');
+});
+
+test('all footer pages (legal, company, FAQ, developers, news, videos, categories, new-apps) deliver lean minified HTML, valid headings, zero prose bloat, safe SVG parity, and accurate LCP preloads', async () => {
+  const footerDataset = {
+    settings: {
+      ...MOCK_DATASET.settings,
+      support_email: 'help@example.com',
+      privacy_content: '<h2>Privacy Overview</h2><p>Strict data handling <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle></svg>.</p>',
+      terms_content: '<h2>Terms</h2><p>Standard service terms.</p>',
+      ethics_content: '<h2>Ethics</h2><p>Editorial independence policy.</p>',
+      notice_content: '<h2>Notice</h2><p>Compliance disclosures.</p>',
+      disclaimer_content: '<h2>Disclaimer</h2><p>Informational catalog notice.</p>',
+      about_content: '<h2>About Us</h2><p>Platform mission statement.</p>',
+      responsibility_content: '<h2>Responsibility</h2><p>Transparency standards.</p>',
+      report_removal_content: '<h2>Removal Process</h2><p>Copyright takedown guide.</p>',
+      developers: [
+        {
+          id: 'dev-1',
+          name: 'Kiran Patel',
+          role: 'Lead Reviewer',
+          bio: 'Audits mobile releases.',
+          avatar_url: 'https://res.cloudinary.com/demo/image/upload/v1/dev1.png',
+          github: 'https://github.com/kiran',
+        },
+        {
+          id: 'dev-2',
+          name: 'Sam Lee',
+          role: '',
+          bio: 'Security researcher.',
+        },
+      ],
+      website_faqs: [
+        { id: 'f1', question: 'How are apps checked?', answer: '<p>Each listing is reviewed manually.</p>' },
+      ],
+    },
+    apps: MOCK_DATASET.apps,
+    news: [
+      {
+        id: 'n-1',
+        slug: 'platform-speed-update',
+        title: 'Platform Speed Update',
+        category: 'Updates',
+        image_url: 'https://res.cloudinary.com/demo/image/upload/v1/news-hero.jpg',
+        content: '<p>Full news story.</p>',
+        sync_to_public: true,
+      },
+    ],
+    videos: [
+      {
+        id: 'v-1',
+        slug: 'setup-walkthrough',
+        title: 'Setup Walkthrough',
+        description: 'Complete walkthrough guide.',
+        youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        created_at: '2026-03-10T00:00:00.000Z',
+        sync_to_public: true,
+      },
+    ],
+  };
+
+  const legalAndFaqRoutes = [
+    '/privacy',
+    '/terms',
+    '/ethics',
+    '/notice',
+    '/disclaimer',
+    '/about',
+    '/responsibility',
+    '/report-removal',
+    '/faq',
+  ];
+
+  const allFooterRoutes = [
+    ...legalAndFaqRoutes,
+    '/contact',
+    '/developers',
+    '/categories',
+    '/new-apps',
+    '/news',
+    '/videos',
+    '/videos/setup-walkthrough',
+  ];
+
+  for (const route of allFooterRoutes) {
+    const ssrHtml = await getPagePreRender(route, footerDataset);
+    assert.ok(ssrHtml.includes('<h1'), `Route ${route} must render an <h1>`);
+    assert.ok(!ssrHtml.includes('javascript:void(0)'), `Route ${route} must never emit javascript:void(0)`);
+    assert.ok(!/>\s*\n\s{4,}</.test(ssrHtml), `Route ${route} SSR HTML must be minified`);
+    if (legalAndFaqRoutes.includes(route) || route === '/videos/setup-walkthrough') {
+      assert.ok(!/\bprose\b/.test(ssrHtml), `Route ${route} must omit redundant .prose typography classes`);
+    }
+
+    const mainMatch = ssrHtml.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
+    assert.ok(mainMatch, `Route ${route} must include <main> landmark`);
+    const headingLevels = Array.from(mainMatch[1].matchAll(/<h([1-6])\b/gi)).map((m) => Number(m[1]));
+    assert.ok(headingLevels.length > 0 && headingLevels[0] === 1, `Route ${route} <main> must start heading outline at <h1>`);
+    for (let i = 1; i < headingLevels.length; i++) {
+      assert.ok(
+        headingLevels[i] <= headingLevels[i - 1] + 1,
+        `Route ${route} skipped heading level: h${headingLevels[i - 1]} -> h${headingLevels[i]}`
+      );
+    }
+  }
+
+  const devsHtml = await getPagePreRender('/developers', footerDataset);
+  assert.ok(devsHtml.includes('Lead Reviewer'));
+  assert.ok(devsHtml.includes('fetchpriority="high"'), 'First developer avatar should prioritize eager paint');
+  assert.ok(!devsHtml.includes('text-blue-600 dark:text-blue-400"></span>'), 'Empty developer role must not render an empty badge');
+
+  const privacyInitial = optimizeInitialDataForRoute(footerDataset, '/privacy', null, null, null);
+  assert.ok(privacyInitial.settings.privacy_content.includes('<svg'), 'initialDataOptimizer must preserve safe <svg> in legal content for 1:1 hydration parity');
+  const privacySsr = await getPagePreRender('/privacy', footerDataset);
+  assert.ok(privacySsr.includes('<svg'), 'SSR legal renderer must also preserve safe <svg>');
+
+  const newsRes = await injectSeoTags(BASE_TEMPLATE, '/news', 'https://example.com', '', footerDataset);
+  const newsHead = newsRes.html.slice(0, newsRes.html.indexOf('</head>'));
+  assert.ok(newsHead.includes('rel="preload" as="image" href="https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_600/v1/news-hero.jpg"'), '/news must preload exact w_600 card cover URL');
+  assert.ok(!newsHead.includes('rel="preload" as="image" href="https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_120/v1/news-hero.jpg"'), '/news must not wastefully preload unused w_120 variant');
+
+  const videosRes = await injectSeoTags(BASE_TEMPLATE, '/videos', 'https://example.com', '', footerDataset);
+  const videosHead = videosRes.html.slice(0, videosRes.html.indexOf('</head>'));
+  assert.ok(videosHead.includes('rel="preload" as="image" href="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"'), '/videos must preload first video thumbnail');
+  assert.ok(videosHead.includes('"@type":"CollectionPage"') || videosHead.includes('"@type": "CollectionPage"'), '/videos must emit CollectionPage JSON-LD');
+});
+
+
 
 

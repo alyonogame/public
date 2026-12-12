@@ -565,8 +565,30 @@ export default function Home() {
         breadcrumbSchema={categoryBreadcrumbSchema}
       />
 
-      {!deferredSearchTerm && !isSpecificCategoryView && !isCategoriesView && (
+      {!deferredSearchTerm && !isSpecificCategoryView && !isCategoriesView && !isNewAppsRoute && (
         <WebsiteTitleHero settings={mockSettings} />
+      )}
+
+      {!deferredSearchTerm && isNewAppsRoute && isHomeTab && (
+        <header className="mb-3 sm:mb-4 pt-1">
+          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 mb-2">
+            <Link to="/" className="hover:text-zinc-900 dark:hover:text-zinc-100 no-underline transition-colors">
+              Home
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" aria-hidden="true" />
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200" aria-current="page">
+              New Apps
+            </span>
+          </nav>
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+            <h1 className="text-lg xs:text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight m-0">
+              New Apps
+            </h1>
+            <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">
+              {tabFilteredApps.length} {tabFilteredApps.length === 1 ? 'App' : 'Apps'}
+            </span>
+          </div>
+        </header>
       )}
 
       {isSpecificCategoryView && (
@@ -596,7 +618,7 @@ export default function Home() {
             </div>
             {categoryExplanationHtml && (
               <div
-                className="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 rich-html-boundary prose prose-zinc dark:prose-invert prose-sm max-w-none text-[13.5px] sm:text-[14.5px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text"
+                className="mt-2.5 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 rich-html-boundary max-w-none text-[13.5px] sm:text-[14.5px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text"
                 dangerouslySetInnerHTML={{ __html: categoryExplanationHtml }}
               />
             )}
@@ -662,7 +684,7 @@ export default function Home() {
           ))}
           {mockApps.length === 0 && (
             <div className="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-4 border border-zinc-200 dark:border-zinc-800">
-              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h3>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">No applications available yet</h2>
             </div>
           )}
         </div>
@@ -670,15 +692,18 @@ export default function Home() {
 
       {!deferredSearchTerm && isHomeTab && (
         <div className="px-0 sm:px-1">
+          {tabFilteredApps.length > 0 && (
+            <h2 className="sr-only">{isNewAppsRoute ? 'Latest Applications' : 'Applications'}</h2>
+          )}
           <div className="space-y-1.5">
             {tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />
             ))}
             {tabFilteredApps.length === 0 && (
               <div className="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
-                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                   {ratingFilter !== 'all' ? 'No matching applications' : 'No applications available yet'}
-                </h3>
+                </h2>
                 {ratingFilter !== 'all' && (
                   <button
                     type="button"
@@ -707,7 +732,7 @@ export default function Home() {
       )}
 
       {isSpecificCategoryView && (
-        <div className="animate-fade-in space-y-1.5 px-0 sm:px-1">
+        <div className="space-y-1.5 px-0 sm:px-1">
           {tabFilteredApps.length > 0 ? (
             tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />

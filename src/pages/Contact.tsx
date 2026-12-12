@@ -4,7 +4,7 @@ import { safeHtml } from '../lib/safeHtmlPublic';
  * Integrates directly with Firestore db schemas to log customer inquiries, issues, or direct suggestions.
  */
 
-import { Mail, MessageSquare, MapPin, ArrowLeft, ShieldCheck, Loader2, Check, AlertCircle } from 'lucide-react';
+import { Mail, MessageSquare, MapPin, ArrowLeft, Loader2, Check, AlertCircle } from 'lucide-react';
 import { useData } from '../contexts/DataContextPublic';
 import { Link } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
@@ -31,7 +31,7 @@ export default function Contact() {
     }
   }, [mockSettings?.contact_content, fetchSettings]);
   return (
-    <div className="w-full max-w-5xl mx-auto px-0 sm:px-4 py-3 sm:py-6 animate-fade-in pb-16 min-h-[70vh] text-left">
+    <div className="w-full max-w-5xl mx-auto px-0 sm:px-4 py-3 sm:py-6 pb-16 min-h-[70vh] text-left">
       <Meta 
         title={mockSettings?.contact_meta_title || "Contact Support"}
         description={mockSettings?.contact_meta_description || "Get in touch with support for any queries or assistance."}
@@ -57,15 +57,17 @@ export default function Contact() {
           </div>
 
           <div className="space-y-3 sm:space-y-4">
-            <div className="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div className="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 shrink-0" aria-hidden="true">
-                <Mail className="w-5 h-5 text-blue-500" />
+            {mockSettings?.support_email && (
+              <div className="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
+                <div className="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 shrink-0" aria-hidden="true">
+                  <Mail className="w-5 h-5 text-blue-500" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Email</h2>
+                  <p className="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base break-all">{mockSettings.support_email}</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Email</h2>
-                <p className="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base break-all">{mockSettings.support_email}</p>
-              </div>
-            </div>
+            )}
 
             <div className="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
               <div className="bg-pink-500/10 p-2.5 rounded-xl border border-pink-500/20 shrink-0" aria-hidden="true">
@@ -162,7 +164,7 @@ export default function Contact() {
           <button type="submit" disabled={submitting} className="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.99] text-sm flex items-center justify-center gap-2 cursor-pointer">
             {submitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 <span>Sending message...</span>
               </>
             ) : (

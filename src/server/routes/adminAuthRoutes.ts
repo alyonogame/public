@@ -8,6 +8,7 @@ import {
   LockoutBucketRecord,
   normalizeLockoutIp,
 } from '../security/adminLockout';
+import { resolveExpressClientIp } from './securityRoutes';
 
 export const adminAuthRouter = Router();
 
@@ -251,15 +252,11 @@ function getAdminConfig() {
 }
 
 function getClientIp(req: Request): string {
-  const cfIp = req.headers['cf-connecting-ip'];
-  if (typeof cfIp === 'string' && cfIp.trim()) {
-    return normalizeLockoutIp(cfIp);
+  const headerMap: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(req.headers)) {
+    headerMap[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : v;
   }
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return normalizeLockoutIp(forwarded);
-  }
-  return normalizeLockoutIp(req.ip || req.socket?.remoteAddress || '');
+  return normalizeLockoutIp(resolveExpressClientIp(req, headerMap));
 }
 
 function parseRawCookie(cookieHeader: string | undefined, name: string): string {

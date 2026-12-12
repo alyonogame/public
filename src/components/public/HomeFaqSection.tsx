@@ -90,7 +90,7 @@ const HomeFaqSection = React.memo(function HomeFaqSection({ faqs, searchTerm }: 
 
               <div className="px-4 sm:px-5 pb-4 pt-0.5 sm:pl-[46px] text-[13.5px] sm:text-[14.5px] text-zinc-600 dark:text-zinc-300 leading-relaxed select-text">
                 <div
-                  className="rich-html-boundary open-page-body prose prose-zinc dark:prose-invert prose-sm sm:prose-base max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[14.5px]"
+                  className="rich-html-boundary open-page-body max-w-none w-full break-words whitespace-normal text-[13.5px] sm:text-[14.5px]"
                   dangerouslySetInnerHTML={{ __html: safeHtml(faq.answer) }}
                 />
               </div>
