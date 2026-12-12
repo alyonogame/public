@@ -4,7 +4,7 @@ import { categoryToSlug, isRootAllAppsCategory } from '../../lib/seoUtils';
 import { getRelatedNewsForApp } from '../../lib/newsUtils';
 import communityCatalogStats from '../../lib/communityCatalogStats.json';
 import { formatReviewDate } from '../../lib/communityFirebase';
-import { escapeHtml, sanitizeHtml } from './common';
+import { escapeHtml, sanitizeHtml, minifySsrHtml } from './common';
 
 const AVATAR_COLORS = [
   'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700',
@@ -18,22 +18,7 @@ function getAvatarStyle(name: string): string {
   return AVATAR_COLORS[index];
 }
 
-const RICH_HTML_CONTENT_STYLE = `
-  rich-html-boundary open-page-body w-full text-[15px] sm:text-[15.5px] text-zinc-700 dark:text-zinc-300 leading-[1.7]
-  [&_strong]:text-zinc-900 dark:[&_strong]:text-zinc-100 [&_strong]:font-semibold
-  [&_b]:text-zinc-900 dark:[&_b]:text-zinc-100 [&_b]:font-semibold
-  [&_p]:mb-3 [&_p]:leading-[1.7] [&_p]:text-zinc-700 dark:[&_p]:text-zinc-300
-  [&_a]:text-emerald-700 dark:[&_a]:text-emerald-400 [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_a]:hover:text-emerald-800
-  [&_h1]:text-lg sm:[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h1]:text-zinc-900 dark:[&_h1]:text-zinc-100 [&_h1]:mt-5 [&_h1]:mb-2
-  [&_h2]:text-base sm:[&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:text-zinc-900 dark:[&_h2]:text-zinc-100 [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:pt-3 [&_h2]:border-t [&_h2]:border-zinc-200 dark:[&_h2]:border-zinc-800 [&_h2:first-child]:border-t-0 [&_h2:first-child]:pt-0 [&_h2:first-child]:mt-0
-  [&_h3]:text-[15px] sm:[&_h3]:text-lg [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-zinc-900 dark:[&_h3]:text-zinc-100 [&_h3]:mt-4 [&_h3]:mb-1.5
-  [&_h4]:text-sm sm:[&_h4]:text-base [&_h4]:font-semibold [&_h4]:tracking-tight [&_h4]:text-zinc-900 dark:[&_h4]:text-zinc-100 [&_h4]:mt-3 [&_h4]:mb-1
-  [&_ul]:my-2.5 [&_ul]:space-y-1.5 [&_ul]:list-disc [&_ul]:pl-5
-  [&_ol]:my-2.5 [&_ol]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5
-  [&_li]:leading-[1.65] [&_li]:pl-1 [&_li::marker]:text-zinc-400 dark:[&_li::marker]:text-zinc-500
-  [&_blockquote]:border [&_blockquote]:border-zinc-200 dark:[&_blockquote]:border-zinc-800 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:my-3.5 [&_blockquote]:bg-zinc-50 dark:[&_blockquote]:bg-zinc-900/60 [&_blockquote]:rounded-xl [&_blockquote]:not-italic
-  [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_pre]:overflow-x-auto
-`.trim().replace(/\s+/g, ' ');
+const RICH_HTML_CONTENT_STYLE = 'rich-html-boundary open-page-body w-full text-[15px] sm:text-[15.5px] text-zinc-700 dark:text-zinc-300 leading-[1.7]';
 
 function getYouTubeId(url: string): string | null {
   if (!url) return null;
@@ -167,12 +152,12 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   if (validFaqs.length > 0) {
     faqsHtml = `
-      <section aria-labelledby="faq-heading" class="mb-6 sm:mb-10 px-0 sm:px-4 md:px-6 text-left">
+      <section aria-labelledby="faq-heading" class="mb-6 sm:mb-10 px-0 sm:px-4 md:px-6 text-left cv-auto">
         <div class="py-5 sm:py-7 border-t border-black/5 dark:border-white/5">
           <div class="flex items-center justify-between gap-3 mb-3.5 sm:mb-4">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <div aria-hidden="true" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
               </div>
               <h2 id="faq-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight truncate">
                 Frequently Asked Questions
@@ -193,7 +178,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                       <span class="text-[13.5px] xs:text-[14px] sm:text-[15.5px] font-semibold text-zinc-900 dark:text-zinc-100 leading-snug break-words">${escapeHtml(cleanFaqQuestion(faq.question))}</span>
                     </h3>
                     <span aria-hidden="true" class="w-7 h-7 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center shrink-0 group-open:rotate-180 group-open:bg-blue-50 dark:group-open:bg-blue-900/40 group-open:text-blue-600 dark:group-open:text-blue-400 transition-transform duration-200">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                      <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                     </span>
                   </summary>
                   <div class="px-3.5 sm:px-5 pb-4 pt-1 sm:pl-[56px] text-[13.5px] sm:text-[15px] text-zinc-700 dark:text-zinc-300 leading-relaxed select-text">
@@ -212,7 +197,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   // 1:1 SSR Match for UserReviews.tsx + ReviewScoreSummary.tsx + ReviewItem.tsx
   const renderStarSvg = (filled: boolean, sizeClass: string) =>
-    `<svg class="${sizeClass} ${filled ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+    `<svg aria-hidden="true" class="${sizeClass} ${filled ? 'fill-amber-400 text-amber-400' : 'text-zinc-300 dark:text-zinc-700'}" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
 
   let reviewsCardsHtml = '';
   if (validReviews.length > 0) {
@@ -298,12 +283,12 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   const isRated = typeof ratingVal === 'number' && ratingVal > 0;
   const reviewsSectionHtml = `
-    <div class="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8">
+    <section aria-labelledby="ratings-reviews-heading" class="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 cv-auto">
       <div id="ratings-and-reviews-section" class="py-8 border-t border-black/5 dark:border-white/5 select-none text-left">
         <div class="flex flex-col gap-6 sm:gap-8">
           <div class="w-full">
             <div class="w-full">
-              <h2 class="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
+              <h2 id="ratings-reviews-heading" class="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-3.5 text-zinc-900 dark:text-zinc-100">
                 Ratings and reviews
               </h2>
               <div class="flex items-center gap-4 sm:gap-6 p-4 sm:p-5 bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">
@@ -311,7 +296,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                   <div class="text-3xl xs:text-4xl sm:text-5xl font-bold tabular-nums text-zinc-900 dark:text-white tracking-tight leading-none mb-1.5">
                     ${escapeHtml(rating)}
                   </div>
-                  <div class="flex justify-center gap-0.5 mb-1.5 text-amber-400">
+                  <div role="img" aria-label="${ratingVal > 0 ? `Average rating ${escapeHtml(ratingVal.toFixed(1))} out of 5 stars` : 'No ratings yet'}" class="flex justify-center gap-0.5 mb-1.5 text-amber-400">
                     ${summaryStarsHtml}
                   </div>
                   <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
@@ -345,7 +330,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Your rating</span>
                   <div class="flex items-center gap-0.5" role="group" aria-label="Star rating selector">
-                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" class="w-11 h-11 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 fill-amber-400 text-amber-400" aria-hidden="true" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
+                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" aria-pressed="${s === 5 ? 'true' : 'false'}" class="w-11 h-11 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 fill-amber-400 text-amber-400" aria-hidden="true" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -356,7 +341,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                   <div class="sm:col-span-2">
                     <div class="flex items-center justify-between mb-1.5">
                       <label for="comment" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400">Review comment</label>
-                      <span class="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">0/1000</span>
+                      <span class="text-[11px] font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">0/1000</span>
                     </div>
                     <textarea id="comment" name="comment" rows="2" placeholder="Share your honest experience with this app..." class="w-full bg-zinc-50/70 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 text-base sm:text-sm font-normal text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 outline-none transition-colors resize-none min-h-[44px]" readonly></textarea>
                   </div>
@@ -364,7 +349,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div class="flex-1"></div>
                   <button type="button" class="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg transition-colors shrink-0 w-full sm:w-auto cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                    <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                     <span>Post Review</span>
                   </button>
                 </div>
@@ -378,26 +363,26 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 <div class="flex flex-col gap-3 pb-3 border-b border-black/5 dark:border-white/5">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 -mx-2.5 px-2.5 sm:mx-0 sm:px-0 scrollbar-none">
-                      <button type="button" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm">
+                      <button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm">
                         All Reviews
                       </button>
-                      <button type="button" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 dark:bg-emerald-500/10 hover:bg-emerald-500/10">
-                        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                      <button type="button" aria-pressed="false" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400 dark:bg-emerald-500/10 hover:bg-emerald-500/10">
+                        <svg class="w-3.5 h-3.5 fill-current" aria-hidden="true" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
                         Positive
                       </button>
-                      <button type="button" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 bg-rose-500/5 text-rose-600 dark:text-rose-400 dark:bg-rose-500/10 hover:bg-rose-500/10">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"></circle><line x1="12" y1="8" x2="12" y2="12" stroke-width="2"></line><line x1="12" y1="16" x2="12.01" y2="16" stroke-width="2"></line></svg>
+                      <button type="button" aria-pressed="false" class="min-h-[38px] px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 bg-rose-500/5 text-rose-600 dark:text-rose-400 dark:bg-rose-500/10 hover:bg-rose-500/10">
+                        <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"></circle><line x1="12" y1="8" x2="12" y2="12" stroke-width="2"></line><line x1="12" y1="16" x2="12.01" y2="16" stroke-width="2"></line></svg>
                         Critical
                       </button>
                     </div>
                     <div class="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 shrink-0 select-none">
                       <span>Sort:</span>
                       <div class="flex bg-zinc-100 dark:bg-zinc-800/80 rounded-xl p-1">
-                        <button type="button" class="min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm">
+                        <button type="button" aria-pressed="true" class="min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm">
                           Recent
                         </button>
-                        <button type="button" class="min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">
-                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
+                        <button type="button" aria-pressed="false" class="min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">
+                          <svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
                           <span>Most Helpful</span>
                         </button>
                       </div>
@@ -416,14 +401,14 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 </div>
               ` : `
                 <div class="text-center py-10 border border-dashed border-black/5 dark:border-white/10 rounded-2xl">
-                  <span class="text-sm font-semibold text-zinc-400 dark:text-zinc-500">No community reviews yet. Be the first to share!</span>
+                  <span class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">No community reviews yet. Be the first to share!</span>
                 </div>
               `}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   `;
 
   // Screenshots & YouTube Preview Gallery (Matching AppScreenshots.tsx + YouTubePlayer.tsx)
@@ -431,16 +416,16 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   let screenshotsHtml = '';
   if ((app.screenshots && Array.isArray(app.screenshots) && app.screenshots.length > 0) || ytVideoId) {
     screenshotsHtml = `
-      <div class="w-full mb-6">
+      <section aria-label="App screenshots and preview" class="w-full mb-6">
         <div class="flex overflow-x-auto hide-scrollbar gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 px-2.5 xs:px-3 ml:px-4 sm:px-4 md:px-6 pb-3 snap-x items-center -mx-2.5 xs:-mx-3 ml:-mx-4 sm:mx-0">
           ${ytVideoId ? `
             <button type="button" aria-label="Play video" class="flex-none w-[200px] xs:w-[228px] ml:w-[252px] sm:w-[296px] md:w-[324px] aspect-[16/9] rounded-xl ml:rounded-[14px] sm:rounded-2xl overflow-hidden snap-center bg-zinc-100 dark:bg-zinc-800 shadow-sm border border-black/[0.08] dark:border-white/[0.12] cursor-pointer relative group flex items-center justify-center text-left">
               <img src="https://img.youtube.com/vi/${escapeHtml(ytVideoId)}/hqdefault.jpg" alt="Video thumbnail" loading="lazy" width="324" height="182" class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-black/30 flex items-center justify-center">
-                <div class="w-12 h-12 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-lg">
-                  <svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-                </div>
-              </div>
+              <span aria-hidden="true" class="absolute inset-0 bg-black/30 flex items-center justify-center">
+                <span class="w-12 h-12 rounded-full bg-white/95 text-zinc-900 flex items-center justify-center shadow-lg">
+                  <svg class="w-5 h-5 fill-current ml-0.5" aria-hidden="true" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                </span>
+              </span>
             </button>
           ` : ''}
           ${(Array.isArray(app.screenshots) ? app.screenshots : []).map((imgUrl: string, i: number) => {
@@ -453,7 +438,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
             `;
           }).join('')}
         </div>
-      </div>
+      </section>
     `;
   }
 
@@ -474,11 +459,11 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
     recommendedAppsHtml = `
       <aside data-nosnippet aria-labelledby="related-apps-heading" class="my-5 xs:my-6 px-0 sm:px-4 md:px-6 text-left">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-1.5 xs:gap-2 min-w-0">
-            <h2 id="related-apps-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">Similar Applications</h2>
-            ${similarHeaderCat && !isRootAllAppsCategory(similarHeaderCat) ? `<a href="${similarCatHref}" class="inline-flex items-center text-[10px] xs:text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 xs:px-2.5 py-0.5 rounded-full border border-blue-200/50 dark:border-blue-800/50 truncate transition-all no-underline shrink-0" title="Browse ${escapeHtml(similarHeaderCat)} category on storefront">${escapeHtml(similarHeaderCat)}</a>` : ''}
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <h2 id="related-apps-heading" class="text-[15px] sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 truncate">Similar Applications</h2>
+            ${similarHeaderCat && !isRootAllAppsCategory(similarHeaderCat) ? `<a href="${similarCatHref}" class="inline-flex items-center text-[10px] sm:text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 px-2 sm:px-2.5 py-0.5 rounded-full border border-blue-200/50 dark:border-blue-800/50 truncate transition-all no-underline shrink-0 max-w-[96px] sm:max-w-none" title="Browse ${escapeHtml(similarHeaderCat)} category on storefront">${escapeHtml(similarHeaderCat)}</a>` : ''}
           </div>
-          <a href="${similarCatHref}" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0 no-underline" title="Explore all ${totalCatCount} ${escapeHtml(similarHeaderCat)} apps">
+          <a href="${similarCatHref}" class="inline-flex items-center gap-1 sm:gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-400 font-bold text-[11px] sm:text-xs transition-all border border-blue-200/70 dark:border-blue-800/70 shadow-2xs group shrink-0 no-underline" title="Explore all ${totalCatCount} ${escapeHtml(similarHeaderCat)} apps">
             <span>View all (${totalCatCount})</span>
             <svg class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
           </a>
@@ -488,26 +473,26 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
             const simName = getField(sim, 'name');
             const simSlug = getField(sim, 'slug');
             const rawSimIcon = getField(sim, 'icon_url') || '';
-            const simIcon = rawSimIcon ? optimizeImageUrl(rawSimIcon, 160) : '';
-            const simIconSrcSet = rawSimIcon ? getOptimizedImageSrcSet(rawSimIcon, [120, 180, 240]) : '';
+            const simIcon = rawSimIcon ? optimizeImageUrl(rawSimIcon, 120) : '';
+            const simIconSrcSet = rawSimIcon ? getOptimizedImageSrcSet(rawSimIcon, [96, 144, 192]) : '';
             const simIsHot = checkAppIsHot(sim);
             const simIsNew = checkAppIsNew(sim);
             const imgSrc = escapeHtml(simIcon);
             const simInitial = escapeHtml((simName || 'A').trim().substring(0, 1).toUpperCase());
             return `
-              <a href="/app/${encodeURIComponent(simSlug)}" class="flex flex-col items-center justify-start gap-1.5 xs:gap-2 w-full snap-start group shrink-0 active:scale-95 transition-transform duration-150 ease-out no-underline">
-                <div class="relative inline-block shrink-0">
+              <a href="/app/${encodeURIComponent(simSlug)}" aria-label="${escapeHtml(simName)}" class="flex flex-col items-center justify-start gap-1.5 xs:gap-2 w-full snap-start group shrink-0 active:scale-95 transition-transform duration-150 ease-out no-underline">
+                <span class="relative inline-block shrink-0">
                   ${simIcon ? `
-                    <div class="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
-                      <img src="${imgSrc}"${simIconSrcSet ? ` srcset="${escapeHtml(simIconSrcSet)}" sizes="(max-width: 379px) 66px, (max-width: 419px) 72px, (max-width: 639px) 78px, (max-width: 1023px) 88px, 92px"` : ''} alt="${escapeHtml(simName)}" width="92" height="92" decoding="async" fetchpriority="low" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 block pointer-events-none select-none" loading="lazy" />
-                    </div>
+                    <span data-defer-src="${imgSrc}"${simIconSrcSet ? ` data-defer-srcset="${escapeHtml(simIconSrcSet)}"` : ''} class="block w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
+                      <noscript><img src="${imgSrc}" alt="" aria-hidden="true" width="92" height="92" loading="lazy" class="w-full h-full object-cover block" /></noscript>
+                    </span>
                   ` : `
-                    <div class="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
+                    <span aria-hidden="true" class="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
                       ${simInitial}
-                    </div>
+                    </span>
                   `}
-                  ${simIsHot && simIsNew ? '<span class="absolute -top-1.5 -right-1.5 z-20 inline-flex items-center rounded-full overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 font-black text-[8px] xs:text-[9px] uppercase tracking-wider leading-none select-none pointer-events-none"><span class="bg-[#d32f2f] text-white px-1 xs:px-1.5 py-0.5">HOT</span><span class="bg-[#008738] text-white px-1 xs:px-1.5 py-0.5">NEW</span></span>' : simIsHot ? '<span class="absolute -top-1.5 -right-1.5 z-20 bg-[#d32f2f] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">HOT</span>' : simIsNew ? '<span class="absolute -top-1.5 -right-1.5 z-20 bg-[#008738] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">NEW</span>' : ''}
-                </div>
+                  ${simIsHot && simIsNew ? '<span aria-hidden="true" class="absolute -top-1.5 -right-1.5 z-20 inline-flex items-center rounded-full overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 font-black text-[8px] xs:text-[9px] uppercase tracking-wider leading-none select-none pointer-events-none"><span class="bg-[#d32f2f] text-white px-1 xs:px-1.5 py-0.5">HOT</span><span class="bg-[#008738] text-white px-1 xs:px-1.5 py-0.5">NEW</span></span>' : simIsHot ? '<span aria-hidden="true" class="absolute -top-1.5 -right-1.5 z-20 bg-[#d32f2f] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">HOT</span>' : simIsNew ? '<span aria-hidden="true" class="absolute -top-1.5 -right-1.5 z-20 bg-[#008738] text-white font-black text-[8px] xs:text-[9px] px-1.5 py-0.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.25)] border border-white dark:border-zinc-900 uppercase tracking-wider leading-none select-none pointer-events-none flex items-center justify-center">NEW</span>' : ''}
+                </span>
                 <span class="text-[11px] xs:text-[11.5px] ml:text-xs sm:text-[12.5px] font-semibold text-center text-zinc-800 dark:text-zinc-200 line-clamp-2 w-full px-0.5 leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors pointer-events-none select-none">${escapeHtml(simName)}</span>
               </a>
             `;
@@ -518,7 +503,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   }
 
   const relatedNewsSectionHtml = relatedNewsArticles.length > 0 ? `
-    <aside data-nosnippet aria-labelledby="app-related-news-heading" class="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 text-left">
+    <aside data-nosnippet aria-labelledby="app-related-news-heading" class="px-0 sm:px-4 md:px-6 mb-6 xs:mb-8 text-left cv-auto">
       <div class="py-5 border-t border-black/5 dark:border-white/5">
         <h2 id="app-related-news-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight mb-3">
           Related News &amp; Updates
@@ -541,45 +526,44 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   const safetyStatus = getField(app, 'safety_status', '') || '';
 
+  const ctaSlug = String(getField(app, 'slug') || getField(app, 'id') || '').trim();
+
   // 1:1 Layout Match with AppDetails.tsx
-  return `
+  return minifySsrHtml(`
     <div class="w-full max-w-5xl mx-auto">
-      <!-- 1. AppDetailsNavigation -->
       <nav aria-label="Application navigation" class="flex items-center justify-between gap-2 xs:gap-3 px-0 sm:px-4 md:px-6 mb-2.5 xs:mb-3.5">
         <a href="/" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1 text-xs xs:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline transition-colors group shrink-0 no-underline">
-          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
-            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-          </div>
+          <span class="inline-flex p-1 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+          </span>
           <span>Back to storefront</span>
         </a>
         <a href="${topNewsHref}" class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 hover:bg-zinc-200/90 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-black/5 dark:border-white/10 transition-all shadow-xs group cursor-pointer active:scale-95 shrink-0 no-underline" title="Read latest news and updates for ${escapeHtml(name)}">
-          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" aria-hidden="true">
-            <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
-          </div>
+          <span class="inline-flex p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" aria-hidden="true">
+            <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
+          </span>
           <span>News</span>
           ${relatedNewsCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none">${relatedNewsCount}</span>` : ''}
           <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
         </a>
       </nav>
 
-      <!-- 2. Main App Content Wrapper -->
-      <div class="w-full">
-        <!-- 2.1 AppHeader -->
+      <article aria-labelledby="app-title" class="w-full">
         <div class="flex w-full items-center gap-3.5 xs:gap-4 ml:gap-4.5 sm:gap-6 mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6 mt-1 sm:mt-2 text-left">
           <div class="relative w-[72px] h-[72px] xxs:w-[76px] xxs:h-[76px] xs:w-[84px] xs:h-[84px] ml:w-[92px] ml:h-[92px] sm:w-[112px] sm:h-[112px] md:w-[124px] md:h-[124px] lg:w-[132px] lg:h-[132px] shrink-0">
             <div class="w-full h-full rounded-[18px] xs:rounded-[20px] ml:rounded-[22px] sm:rounded-[26px] md:rounded-[28px] overflow-hidden shadow-sm bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] relative">
               ${icon
-                ? `<img src="${escapeHtml(icon)}"${iconSrcSet ? ` srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} alt="${escapeHtml(name)} app icon" itemprop="image" loading="eager" fetchpriority="high" decoding="async" width="132" height="132" class="w-full h-full object-cover block relative z-10" />`
+                ? `<img src="${escapeHtml(icon)}"${iconSrcSet ? ` srcset="${escapeHtml(iconSrcSet)}" sizes="(max-width: 379px) 76px, (max-width: 419px) 84px, (max-width: 639px) 92px, (max-width: 1023px) 124px, 132px"` : ''} alt="${escapeHtml(name)} app icon" itemprop="image" loading="eager" fetchpriority="high" decoding="sync" width="132" height="132" class="w-full h-full object-cover block relative z-10" />`
                 : `<div class="w-full h-full flex items-center justify-center text-xl xs:text-2xl sm:text-3xl font-bold text-zinc-500 dark:text-zinc-400 select-none">${escapeHtml((name || 'A').trim().substring(0, 1).toUpperCase())}</div>`}
             </div>
           </div>
           <div class="flex flex-col justify-center flex-1 min-w-0">
-            <h1 class="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
+            <h1 id="app-title" class="text-[20px] xs:text-[22px] ml:text-[24px] sm:text-3xl md:text-[34px] font-bold sm:font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight mb-1 break-words [text-wrap:balance]">
               ${escapeHtml(name)}
             </h1>
             ${developer ? `<div class="text-[13px] xs:text-sm sm:text-[15px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 truncate">${escapeHtml(developer)}</div>` : ''}
             ${(() => {
-              const isAppHot = app.is_hot === true || (app.is_hot && app.is_hot.booleanValue === true);
+              const isAppHot = checkAppIsHot(app);
               const isAppNew = checkAppIsNew(app);
               if (!isAppHot && !isAppNew && !safetyStatus) return '';
               return `
@@ -606,7 +590,6 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
           </div>
         </div>
 
-        <!-- 2.2 AppSpecsBar -->
         ${(() => {
           const specCols: string[] = [];
           if (isRated) {
@@ -614,7 +597,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
               <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
                 <div class="min-h-[26px] flex items-center justify-center gap-1 font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
                   <span>${escapeHtml(rating)}</span>
-                  <svg class="w-3.5 h-3.5 fill-current text-amber-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <svg aria-hidden="true" class="w-3.5 h-3.5 fill-current text-amber-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                 </div>
                 <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">Rating</div>
               </div>
@@ -624,15 +607,15 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
             specCols.push(`
               <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
                 <div class="min-h-[26px] flex items-center justify-center font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(size)}</div>
-                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Size</div>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">Size</div>
               </div>
             `);
           }
           if (mainCat) {
             specCols.push(`
               <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
-                <a href="${mainCatHref}" class="min-h-[26px] inline-flex items-center justify-center font-bold text-[13px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 hover:text-emerald-700 dark:hover:text-emerald-400 leading-none truncate max-w-full transition-colors no-underline" title="View all ${escapeHtml(mainCat)} apps">${escapeHtml(mainCat)}</a>
-                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Category</div>
+                <a href="${mainCatHref}" aria-label="Browse ${escapeHtml(mainCat)} apps" class="min-h-[26px] inline-flex items-center justify-center font-bold text-[13px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 hover:text-emerald-700 dark:hover:text-emerald-400 underline-offset-4 hover:underline leading-none truncate max-w-full transition-colors no-underline" title="View all ${escapeHtml(mainCat)} apps">${escapeHtml(mainCat)}</a>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">Category</div>
               </div>
             `);
           }
@@ -640,7 +623,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
             specCols.push(`
               <div class="flex flex-col items-center justify-center px-1.5 xs:px-2 text-center min-w-0${specCols.length > 0 ? ' border-l border-zinc-200 dark:border-zinc-800' : ''}">
                 <div class="min-h-[26px] flex items-center justify-center font-bold tabular-nums text-[13.5px] xs:text-sm sm:text-base text-zinc-900 dark:text-zinc-100 truncate max-w-full">${escapeHtml(version)}</div>
-                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">Version</div>
+                <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">Version</div>
               </div>
             `);
           }
@@ -649,7 +632,6 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
           return `<div class="w-full grid ${colsClass} py-3.5 sm:py-4 mb-5 sm:mb-6 border-y border-zinc-200 dark:border-zinc-800">${specCols.join('')}</div>`;
         })()}
 
-        <!-- 2.3 AppActionButtons -->
         <div class="flex flex-col sm:flex-row w-full justify-center items-center gap-2 xs:gap-2.5 select-none mb-4 ml:mb-5 sm:mb-6 px-0 sm:px-4 md:px-6">
           <div class="w-full sm:flex-1">
             ${Boolean(app.is_coming_soon && (!app.publish_date || new Date(app.publish_date).getTime() > Date.now())) ? `
@@ -660,10 +642,10 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
               </div>
             ` : `
               <div class="w-full flex flex-col items-center gap-1.5">
-                <button type="button" class="w-full premium-action-btn cursor-pointer text-white !text-white font-semibold py-2.5 px-5 rounded-xl flex items-center justify-center gap-2 transition-colors text-sm sm:text-[15px] min-h-[46px] sm:min-h-[48px]">
+                <button type="button" id="gateway-cta-${escapeHtml(ctaSlug)}" aria-label="Download ${escapeHtml(name)}" class="w-full premium-action-btn cursor-pointer text-white !text-white font-semibold py-2.5 px-5 rounded-xl flex items-center justify-center gap-2 transition-colors text-sm sm:text-[15px] min-h-[46px] sm:min-h-[48px]">
                   <span class="flex items-center gap-2 font-semibold text-white !text-white">
                     <span>Download</span>
-                    <svg class="w-4 h-4 text-white !text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7 7 7-7 7"></path></svg>
+                    <svg class="w-4 h-4 text-white !text-white" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7 7 7-7 7"></path></svg>
                   </span>
                 </button>
               </div>
@@ -671,32 +653,26 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
           </div>
           <div class="flex w-full gap-2 xs:gap-2.5 sm:w-auto shrink-0">
             <div class="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
-              <button type="button" class="w-full bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
-                <svg class="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+              <button type="button" aria-label="Share ${escapeHtml(name)}" class="w-full bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 dark:border-zinc-800 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
+                <svg class="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
                 <span class="truncate">Share</span>
               </button>
             </div>
             <div class="flex-1 sm:w-auto sm:min-w-[110px] sm:max-w-[140px]">
-              <button type="button" class="w-full bg-white hover:bg-rose-50/70 dark:bg-zinc-900 dark:hover:bg-rose-950/30 text-zinc-700 hover:text-rose-600 dark:text-zinc-200 dark:hover:text-rose-400 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 hover:border-rose-200 dark:border-zinc-800 dark:hover:border-rose-900/60 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
-                <svg class="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>
+              <button type="button" aria-label="Flag ${escapeHtml(name)}" class="w-full bg-white hover:bg-rose-50/70 dark:bg-zinc-900 dark:hover:bg-rose-950/30 text-zinc-700 hover:text-rose-600 dark:text-zinc-200 dark:hover:text-rose-400 font-medium py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors text-xs sm:text-sm border border-zinc-200 hover:border-rose-200 dark:border-zinc-800 dark:hover:border-rose-900/60 min-h-[46px] sm:min-h-[48px] truncate cursor-pointer">
+                <svg class="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>
                 <span class="truncate">Flag</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 2.4 AppSimilarCarousel (Positioned immediately after share & flag action buttons) -->
         ${recommendedAppsHtml}
 
-        <!-- 2.5 AppScreenshots -->
-        <div>
-          ${screenshotsHtml}
-        </div>
+        ${screenshotsHtml}
 
-        <!-- 2.6 AppAboutSection -->
         ${(app.custom_admin_box_html || desc || features || app.release_notes) ? `
-        <div>
-          <section aria-labelledby="app-overview-heading" class="w-full my-3 px-0 sm:px-4 md:px-6 text-left">
+          <section aria-labelledby="app-overview-heading" class="w-full my-3 px-0 sm:px-4 md:px-6 text-left cv-auto">
             <div class="py-4 sm:py-6 border-t border-zinc-200/80 dark:border-zinc-800">
               <div class="w-full pb-3 mb-4 border-b border-zinc-200/70 dark:border-zinc-800/80 text-left select-none">
                 <h2 id="app-overview-heading" class="text-base xs:text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">About this app</h2>
@@ -724,25 +700,17 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
               </div>
             </div>
           </section>
-        </div>
         ` : ''}
 
-        <!-- 2.7 AppSafetyBoxes -->
-        <div>
-          ${alertsHtml}
-        </div>
-      </div>
+        ${alertsHtml}
+      </article>
 
       ${relatedNewsSectionHtml}
 
-      <!-- 3. Reviews Section -->
       ${reviewsSectionHtml}
 
-      <!-- 4. FAQs Section -->
-      <div>
-        ${faqsHtml}
-      </div>
+      ${faqsHtml}
     </div>
-  `;
+  `);
 }
 

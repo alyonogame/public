@@ -1,3 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
 User-agent: Googlebot
 Allow: /
 Allow: /api/v1/public/
@@ -15,7 +26,7 @@ Allow: /
 User-agent: Google-Favicon
 Allow: /
 
-User-agent: *
+User-agent: Bingbot
 Allow: /
 Allow: /api/v1/public/
 Disallow: /api/
@@ -26,10 +37,101 @@ Disallow: /moreinfo/*
 Disallow: /safety
 Disallow: /safety-status
 
-Sitemap: https://my.alyonogame.com/sitemap.xml
-Sitemap: https://my.alyonogame.com/sitemap-apps.xml
-Sitemap: https://my.alyonogame.com/sitemap-categories.xml
-Sitemap: https://my.alyonogame.com/sitemap-news.xml
-Sitemap: https://my.alyonogame.com/sitemap-static.xml
-Sitemap: https://my.alyonogame.com/sitemap-videos.xml
-Sitemap: https://my.alyonogame.com/sitemap-developers.xml
+User-agent: Applebot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: DuckDuckBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: Baiduspider
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: YandexBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: SemrushBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: AhrefsBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: GPTBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /api/v1/public/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /moreinfo/*
+Disallow: /safety
+Disallow: /safety-status

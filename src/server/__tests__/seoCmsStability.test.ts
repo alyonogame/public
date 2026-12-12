@@ -786,6 +786,137 @@ test('all footer pages (legal, company, FAQ, developers, news, videos, categorie
   assert.ok(videosHead.includes('"@type":"CollectionPage"') || videosHead.includes('"@type": "CollectionPage"'), '/videos must emit CollectionPage JSON-LD');
 });
 
+test('package.json and package-lock.json stay strictly synchronized for Cloudflare npm ci builds', () => {
+  const rootDir = process.cwd();
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(rootDir, 'package-lock.json'), 'utf8'));
+  const lockRoot = lock?.packages?.[''];
+  assert.ok(lockRoot, 'package-lock.json must contain root packages[""] metadata');
 
+  assert.deepEqual(
+    lockRoot.dependencies || {},
+    pkg.dependencies || {},
+    'package-lock.json root dependencies must match package.json dependencies'
+  );
+  assert.deepEqual(
+    lockRoot.devDependencies || {},
+    pkg.devDependencies || {},
+    'package-lock.json root devDependencies must match package.json devDependencies'
+  );
 
+  for (const depName of [...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.devDependencies || {})]) {
+    assert.ok(
+      lock.packages?.[`node_modules/${depName}`],
+      `package-lock.json must resolve node_modules/${depName}`
+    );
+  }
+});
 
+test('GitHub Sync bundles include every public runtime dependency and honor Admin/Public split isolation', () => {
+  const rootDir = process.cwd();
+  const entries = [
+    'src/main.tsx',
+    'src/vite-env.d.ts',
+    'scripts/prerender.ts',
+    'scripts/build-api.js',
+    'scripts/compress-dist.ts',
+    'functions/_middleware.js',
+    'functions/api/[[catchall]].js',
+  ];
+
+  const visited = new Set<string>();
+  const exts = ['', '.ts', '.tsx', '.js', '.jsx', '.json', '.css', '/index.ts', '/index.tsx', '/index.js'];
+  const resolveImport = (fromFile: string, spec: string): string | null => {
+    if (!spec.startsWith('.')) return null;
+    if (fromFile === 'src/main.tsx' && spec === './App') return 'src/AppPublic.tsx';
+    const base = path.resolve(rootDir, path.dirname(fromFile), spec);
+    for (const ext of exts) {
+      const candidate = base + ext;
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return path.relative(rootDir, candidate).replace(/\\/g, '/');
+      }
+    }
+    return null;
+  };
+
+  const walk = (relFile: string) => {
+    if (visited.has(relFile)) return;
+    visited.add(relFile);
+    const fullPath = path.join(rootDir, relFile);
+    if (!fs.existsSync(fullPath)) return;
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const importRe = /(?:from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|require\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["'])/g;
+    let match: RegExpExecArray | null;
+    while ((match = importRe.exec(content)) !== null) {
+      const spec = match[1] || match[2] || match[3] || match[4];
+      if (!spec || spec.includes('?raw')) continue;
+      const resolved = resolveImport(relFile, spec);
+      if (resolved) walk(resolved);
+    }
+  };
+
+  for (const entry of entries) walk(entry);
+
+  const syncRoutesSrc = fs.readFileSync(path.join(rootDir, 'src/server/routes/githubSyncRoutes.ts'), 'utf8');
+  const mCand = syncRoutesSrc.match(/const candidateFiles = \[([\s\S]*?)\];/);
+  assert.ok(mCand, 'githubSyncRoutes.ts must define candidateFiles');
+  const candidateSet = new Set(Array.from(mCand[1].matchAll(/["']([^"']+)["']/g)).map((m) => m[1]));
+
+  const hookSrc = fs.readFileSync(path.join(rootDir, 'src/hooks/useGitHubSync.ts'), 'utf8');
+  const mBund = hookSrc.match(/const BUNDLED_PUBLIC_CORE_FILES[^=]*= \{([\s\S]*?)\n\};/);
+  assert.ok(mBund, 'useGitHubSync.ts must define BUNDLED_PUBLIC_CORE_FILES');
+  const edgeBundleSet = new Set(Array.from(mBund[1].matchAll(/["']([^"']+)["']\s*:/g)).map((m) => m[1]));
+
+  const viteSrc = fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf8');
+  const mOpt = viteSrc.match(/const optionalPublicBundlePaths = \[([\s\S]*?)\];/);
+  assert.ok(mOpt, 'vite.config.ts must define optionalPublicBundlePaths');
+  for (const m of mOpt[1].matchAll(/["']([^"']+)["']/g)) {
+    edgeBundleSet.add(m[1]);
+  }
+
+  const generatedDataFiles = new Set([
+    'src/lib/staticData.json',
+    'src/lib/staticData.ts',
+    'src/lib/secureVault.ts',
+    'src/lib/communityCatalogStats.json',
+    'src/lib/communityStaticReviews.json',
+  ]);
+
+  const missingInServerSync = Array.from(visited).filter((f) => !candidateSet.has(f) && !generatedDataFiles.has(f));
+  const missingInEdgeSync = Array.from(visited).filter((f) => !edgeBundleSet.has(f) && !generatedDataFiles.has(f));
+  assert.deepEqual(missingInServerSync, [], `Missing public runtime files in githubSyncRoutes.ts: ${missingInServerSync.join(', ')}`);
+  assert.deepEqual(missingInEdgeSync, [], `Missing public runtime files in edge GitHub Sync bundle: ${missingInEdgeSync.join(', ')}`);
+
+  for (const f of candidateSet) {
+    assert.ok(fs.existsSync(path.join(rootDir, f)), `candidateFiles entry must exist on disk: ${f}`);
+  }
+
+  const splitSyncYml = fs.readFileSync(path.join(rootDir, '.github/workflows/split-sync.yml'), 'utf8');
+  const mAdminOnly = splitSyncYml.match(/ADMIN_ONLY_FILES=\(([\s\S]*?)\)/);
+  const mPublicOnly = splitSyncYml.match(/PUBLIC_ONLY_FILES=\(([\s\S]*?)\)/);
+  assert.ok(mAdminOnly && mPublicOnly, 'split-sync.yml must define ADMIN_ONLY_FILES and PUBLIC_ONLY_FILES');
+
+  const adminOnlyList = Array.from(mAdminOnly[1].matchAll(/"([^"]+)"/g)).map((m) => m[1]);
+  const publicOnlyList = Array.from(mPublicOnly[1].matchAll(/"([^"]+)"/g)).map((m) => m[1]);
+
+  for (const pubFile of visited) {
+    for (const adminEntry of adminOnlyList) {
+      assert.ok(
+        !(pubFile === adminEntry || (adminEntry.endsWith('/') && pubFile.startsWith(adminEntry))),
+        `Public runtime file ${pubFile} collides with ADMIN_ONLY_FILES (${adminEntry})`
+      );
+    }
+  }
+
+  const rawImportPaths = Array.from(hookSrc.matchAll(/import\s+\w+\s+from\s+["']([^"']+\?raw)["']/g)).map((m) =>
+    path.relative(rootDir, path.resolve(rootDir, 'src/hooks', m[1].replace(/\?raw$/, ''))).replace(/\\/g, '/')
+  );
+  for (const rawPath of rawImportPaths) {
+    for (const pubOnlyEntry of publicOnlyList) {
+      assert.ok(
+        !(rawPath === pubOnlyEntry || (pubOnlyEntry.endsWith('/') && rawPath.startsWith(pubOnlyEntry))),
+        `useGitHubSync.ts static ?raw import ${rawPath} must not reference PUBLIC_ONLY_FILES (${pubOnlyEntry})`
+      );
+    }
+  }
+});

@@ -60,7 +60,7 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
       <article class="group bg-white dark:bg-zinc-900 overflow-hidden flex flex-col hover:shadow-lg transition-shadow duration-200 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 cursor-pointer text-left">
         <a href="${articleUrl}" class="relative w-full aspect-[16/9] overflow-hidden bg-zinc-100 dark:bg-zinc-800/60 block shrink-0 no-underline" aria-label="Read full news article: ${escapeHtml(title)}">
           ${optimizedCover ? `
-            <img src="${escapeHtml(optimizedCover)}" alt="${escapeHtml(title)}" loading="${isEager ? 'eager' : 'lazy'}" decoding="async" width="600" height="338" class="w-full h-full object-cover object-center block transition-transform duration-200 group-hover:scale-[1.02]" />
+            <img src="${escapeHtml(optimizedCover)}" alt="${escapeHtml(title)}" loading="${isEager ? 'eager' : 'lazy'}" decoding="${idx === 0 ? 'sync' : 'async'}"${idx === 0 ? ' fetchpriority="high"' : ''} width="600" height="338" class="w-full h-full object-cover object-center block transition-transform duration-200 group-hover:scale-[1.02]" />
           ` : `
             <div class="w-full h-full flex items-center justify-center bg-zinc-100 dark:bg-zinc-800/70">
               <span class="text-sm font-semibold text-zinc-400 dark:text-zinc-500 tracking-wider uppercase">${escapeHtml(category || 'News')}</span>
@@ -175,8 +175,8 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
   return `
     <div class="w-full text-zinc-900 dark:text-zinc-100 pb-20 text-left min-h-[70vh]">
       <div class="pt-0.5 pb-1 px-0">
-        <a href="/" class="inline-flex items-center gap-1.5 min-h-[36px] py-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group shrink-0 no-underline">
-          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 group-hover:-translate-x-1 transition-transform">
+        <a href="/" class="inline-flex items-center gap-1.5 min-h-[44px] py-1 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group shrink-0 no-underline">
+          <div class="p-1 rounded-full bg-blue-50 dark:bg-blue-900/30 group-hover:-translate-x-1 transition-transform" aria-hidden="true">
             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 12H5M12 19l-7-7 7-7"></path></svg>
           </div>
           <span>Back to storefront</span>
@@ -186,7 +186,7 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
         <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">News &amp; Updates</h1>
         <div class="relative w-full sm:w-80 shrink-0">
           <input type="text" readonly class="w-full py-2.5 pl-10 pr-11 min-h-[44px] text-base sm:text-sm text-zinc-900 dark:text-white bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200 dark:border-zinc-700/80 rounded-xl placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium" placeholder="Search news or topics..." value="" aria-label="Search news articles" />
-          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" stroke-width="2"></circle><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.3-4.3"></path></svg>
+          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" stroke-width="2"></circle><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.3-4.3"></path></svg>
         </div>
       </div>
       ${categories.length > 1 ? `
@@ -202,7 +202,7 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
       ${currentSlice.length === 0 ? `
         <div class="py-16 px-4 text-center bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50">
           <p class="text-base font-bold text-zinc-800 dark:text-zinc-200">No news articles found</p>
-          <p class="text-xs text-zinc-400 mt-1 mb-4">Try adjusting your category or search keywords</p>
+          <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1 mb-4">Try adjusting your category or search keywords</p>
         </div>
       ` : `
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">

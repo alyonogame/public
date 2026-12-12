@@ -87,6 +87,10 @@ import rawSafeHtmlPublicTs from '../lib/safeHtmlPublic.ts?raw';
 import rawLightFallbackTs from '../lib/lightFallback.ts?raw';
 import rawPreloadHelperTs from '../lib/preloadHelper.ts?raw';
 import rawMainTsx from '../main.tsx?raw';
+import rawI18nTs from '../i18n.ts?raw';
+import rawCssPrunerTs from '../seo/cssPruner.ts?raw';
+import rawServiceAccountParserTs from '../lib/serviceAccountParser.ts?raw';
+import rawAdminLockoutTs from '../server/security/adminLockout.ts?raw';
 
 const OPTIONAL_PUBLIC_CORE_FILES: Record<string, string> =
   typeof __BUNDLED_OPTIONAL_PUBLIC_FILES__ === 'object' && __BUNDLED_OPTIONAL_PUBLIC_FILES__ !== null
@@ -134,6 +138,7 @@ const mergeNonEmptySettings = (base: Record<string, any> = {}, incoming?: Record
 const BUNDLED_PUBLIC_CORE_FILES: Record<string, string> = {
   'index.html': rawIndexHtml,
   'src/main.tsx': rawMainTsx,
+  'src/i18n.ts': rawI18nTs,
   'functions/_middleware.js': rawMiddlewareJs,
   'functions/api/[[catchall]].js': rawCatchallJs,
   'public/_headers': rawHeadersFile,
@@ -146,6 +151,7 @@ const BUNDLED_PUBLIC_CORE_FILES: Record<string, string> = {
   'src/lib/sitemapGenerator.ts': rawSitemapGeneratorTs,
   'src/lib/seoUtils.ts': rawSeoUtilsTs,
   'src/lib/slugResolver.ts': rawSlugResolverTs,
+  'src/lib/serviceAccountParser.ts': rawServiceAccountParserTs,
   'src/lib/newsUtils.ts': rawNewsUtilsTs,
   'src/lib/safeHtmlPublic.ts': rawSafeHtmlPublicTs,
   'src/lib/lightFallback.ts': rawLightFallbackTs,
@@ -156,6 +162,7 @@ const BUNDLED_PUBLIC_CORE_FILES: Record<string, string> = {
   'src/seo/sync.ts': rawSeoSyncTs,
   'src/seo/utils.ts': rawSeoSubUtilsTs,
   'src/seo/criticalCss.ts': rawCriticalCssTs,
+  'src/seo/cssPruner.ts': rawCssPrunerTs,
   'src/seo/preRenderEngine.ts': rawPreRenderEngineTs,
   'src/seo/schemaBuilder.ts': rawSchemaBuilderTs,
   'src/seo/metaBuilder.ts': rawMetaBuilderTs,
@@ -180,6 +187,7 @@ const BUNDLED_PUBLIC_CORE_FILES: Record<string, string> = {
   'src/hooks/useClearanceDispatch.ts': rawUseClearanceDispatchTs,
   'src/lib/gateConfig.ts': rawGateConfigTs,
   'src/lib/deviceProbe.ts': rawDeviceProbeTs,
+  'src/server/security/adminLockout.ts': rawAdminLockoutTs,
   'src/server/security/gateCore.ts': rawGateCoreTs,
   'src/server/services/linkService.ts': rawLinkServiceTs
 };

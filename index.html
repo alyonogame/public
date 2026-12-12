@@ -7,12 +7,19 @@
     <link rel="dns-prefetch" href="https://res.cloudinary.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" />
+    <link id="google-fonts-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=optional" media="print" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=optional" /></noscript>
     <link rel="icon" href="data:," />
     <!--SEO_META_TAGS-->
     <script>
       (function() {
         try {
+          var fontLink = document.getElementById('google-fonts-css');
+          if (fontLink) {
+            var activateFonts = function() { fontLink.media = 'all'; };
+            fontLink.addEventListener('load', activateFonts, { once: true });
+            if (fontLink.sheet) activateFonts();
+          }
           var applyTheme = function() {
             var stored = localStorage.getItem('theme');
             var isDark = stored === 'dark' || (!stored && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);

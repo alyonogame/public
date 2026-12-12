@@ -288,8 +288,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return mockVideos;
   });
 
-  const [loading, setLoading] = useState(() => apps.length === 0 && news.length === 0);
-  const [loadedFromServer, setLoadedFromServer] = useState(() => apps.length > 0 || news.length > 0);
+  const [loading, setLoading] = useState(() => !initialCache && apps.length === 0 && news.length === 0);
+  const [loadedFromServer, setLoadedFromServer] = useState(() => Boolean(initialCache) || apps.length > 0 || news.length > 0);
   const [isLive, setIsLive] = useState(true);
 
   // Dedicated lightweight fetchers for each section on-demand when URL/route changes
@@ -328,7 +328,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (res.ok) {
         const payload = await res.json();
         if (payload?.settings && Object.keys(payload.settings).length > 0) {
-          setSettings(prev => mergeSettingsPreservingNonEmpty(prev, payload.settings));
+          setSettings(prev => {
+            const nextObj = mergeSettingsPreservingNonEmpty(prev, payload.settings);
+            try {
+              if (JSON.stringify(prev) === JSON.stringify(nextObj)) return prev;
+            } catch (_) {}
+            return nextObj;
+          });
         }
       }
     } catch (_e) {
@@ -481,12 +487,31 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (initialFetchDoneRef.current) return;
     initialFetchDoneRef.current = true;
 
-    const p = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
+    const p = typeof window !== 'undefined' ? (window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/') : '/';
     const isGateway = p.startsWith('/moreinfo/');
     const isAppDetail = p.startsWith('/app/');
     const isNewsDetail = p.startsWith('/news/') && p !== '/news';
-    const isCatalog = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category') || p === '/developers';
+    const isCatalog = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category');
     const isNewsRoute = p === '/news' || isNewsDetail;
+    const isVideoRoute = p === '/videos' || p.startsWith('/videos/') || p.startsWith('/video/');
+    const isStaticInfoRoute =
+      p === '/about' ||
+      p === '/contact' ||
+      p === '/privacy' ||
+      p === '/terms' ||
+      p === '/responsibility' ||
+      p === '/report-removal' ||
+      p === '/notice' ||
+      p === '/ethics' ||
+      p === '/disclaimer' ||
+      p === '/faq' ||
+      p === '/faqs' ||
+      p === '/developers' ||
+      p === '/developer' ||
+      p.startsWith('/developer/') ||
+      p === '/safety' ||
+      p === '/safety-status';
+    const hasSsrInitialData = Boolean(initialCache);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let idleId: number | undefined;
@@ -498,9 +523,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     if (!isGateway) {
-      const hasSsrCatalog = isCatalog && apps.length >= 25;
+      const hasSsrCatalog = isCatalog && (apps.length >= 25 || hasSsrInitialData);
+      const shouldOnlyPrewarmMemory = isAppDetail || isNewsRoute || isVideoRoute || isStaticInfoRoute || hasSsrCatalog;
       const runPrewarm = () => {
-        if (isAppDetail || isNewsDetail || hasSsrCatalog) {
+        if (shouldOnlyPrewarmMemory) {
           // Pre-warm the static dataset singleton in memory for 0ms next-click navigation,
           // WITHOUT triggering a redundant full-page React re-render over already-hydrated SSR state.
           loadFullStaticDataset().catch(() => {});
@@ -509,27 +535,26 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       };
 
-      if (hasSsrCatalog && typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
+      if (shouldOnlyPrewarmMemory && typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
         idleId = (window as any).requestIdleCallback(runPrewarm, { timeout: 2500 });
       } else {
-        timer = setTimeout(runPrewarm, hasSsrCatalog ? 1500 : 150);
+        timer = setTimeout(runPrewarm, shouldOnlyPrewarmMemory ? 1500 : 150);
       }
     }
 
-    const missingBranding =
-      !String(settings?.logo_url || '').trim() ||
-      !String(settings?.favicon_url || '').trim() ||
-      !String(settings?.site_title || '').trim();
+    const ssrNewsLoaded = Boolean(initialCache?._newsFullListLoaded);
 
-    if (isNewsRoute && news.length === 0) {
+    if (isNewsRoute && news.length === 0 && !ssrNewsLoaded) {
       fetchBackupData(true);
-    } else if (!isGateway && !isAppDetail && (apps.length === 0 || (isCatalog && apps.length < 25))) {
+    } else if (isVideoRoute && videos.length === 0 && !hasSsrInitialData) {
+      fetchVideos();
+    } else if (isCatalog && !hasSsrInitialData && apps.length < 25) {
       fetchBackupData(false);
-    } else if (!isGateway && missingBranding) {
+    } else if (!isGateway && !hasSsrInitialData && !String(settings?.site_title || '').trim()) {
       fetchSettings();
     }
     return cancelPrewarm;
-  }, [apps.length, news.length, settings?.logo_url, settings?.favicon_url, settings?.site_title, fetchBackupData, fetchSettings, hydrateFromStaticDataset]);
+  }, [apps.length, news.length, videos.length, settings?.site_title, initialCache, fetchBackupData, fetchSettings, fetchVideos, hydrateFromStaticDataset]);
 
   // Track whether the full catalog + catalog-only settings (banners, hero, website_faqs, category_metadata)
   // have been hydrated. Direct landings on /app/:slug or /news/:slug receive a route-trimmed payload (~17 apps
@@ -577,9 +602,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const isCatalogOrListing =
         p === '/' ||
         p === '/new-apps' ||
-        p === '/developers' ||
-        p === '/news' ||
-        p === '/videos' ||
         p.startsWith('/categories') ||
         p.startsWith('/category');
       if (isCatalogOrListing) {
