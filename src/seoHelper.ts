@@ -21,7 +21,6 @@ import { buildMetaTags } from './seo/metaBuilder';
 import { optimizeInitialDataForRoute } from './seo/initialDataOptimizer';
 import { getPagePreRender } from './seo/preRenderEngine';
 import { getCriticalCss, getCompiledViteCss } from './seo/criticalCss';
-import { pruneCssForHtml } from './seo/cssPruner';
 import { getLocalFallbackReviewsForApp } from './seo/reviewFallback';
 
 export { resolveAppSlug, SLUG_ALIAS_MAP };
@@ -348,7 +347,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
   let targetApp: any = null;
   let targetNews: any = null;
   let targetVideo: any = null;
-  let collectionItems: Array<{ name: string; url: string; image?: string; preloadImage?: string; imageWidth?: number; description?: string }> | undefined = undefined;
+  let collectionItems: Array<{ name: string; url: string; image?: string; description?: string }> | undefined = undefined;
   let breadcrumbItems: Array<{ name: string; url: string }> | undefined = undefined;
 
   if (cleanPathLower === '/' || cleanPathLower === '') {
@@ -445,12 +444,10 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     collectionItems = sortedNews.slice(0, 30).map((n: any) => {
       const nSlug = getField(n, 'slug') || getField(n, 'id');
       const rawImg = getField(n, 'og_image_url') || getField(n, 'image_url') || getField(n, 'logo_url') || getField(n, 'image');
-      const card600 = rawImg ? optimizeImageUrl(rawImg, 600) : undefined;
       return {
         name: getField(n, 'title'),
         url: `${baseOrigin}/news/${nSlug}`,
-        image: card600,
-        preloadImage: card600,
+        image: rawImg ? optimizeImageUrl(rawImg, 600) : undefined,
         description: cleanSeoDescription(getField(n, 'seo_description') || getField(n, 'meta_description') || getField(n, 'description') || stripHtml(getField(n, 'content') || getField(n, 'description_html')).substring(0, 120))
       };
     });
@@ -462,33 +459,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     title = getField(settings, 'videos_meta_title') || `Video Reviews`;
     description = getField(settings, 'videos_meta_description') || `Watch deep-dive reviews and gameplay analysis.`;
     customCanonicalUrl = `${baseOrigin}/videos`;
-    pageType = 'collection';
-    const publicVideos = (Array.isArray(videos) ? videos : []).filter(
-      (v: any) =>
-        v &&
-        v.sync_to_public !== false &&
-        String(v.sync_to_public) !== 'false' &&
-        v.is_published !== false &&
-        v.is_draft !== true
-    );
-    collectionItems = publicVideos.slice(0, 30).map((v: any) => {
-      const vSlug = getField(v, 'slug') || getField(v, 'id');
-      const rawUrl = getField(v, 'youtube_url') || getField(v, 'url', '');
-      const ytMatch = String(rawUrl).match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([^&?\s]+)/);
-      const ytId = ytMatch?.[1] || '';
-      const rawThumb = getField(v, 'og_image_url') || getField(v, 'thumbnail_url') || getField(v, 'image_url') || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
-      return {
-        name: getField(v, 'title'),
-        url: `${baseOrigin}/videos/${vSlug}`,
-        image: rawThumb || undefined,
-        preloadImage: rawThumb || undefined,
-        description: cleanSeoDescription(getField(v, 'description', ''))
-      };
-    });
-    breadcrumbItems = [
-      { name: 'Home', url: baseOrigin },
-      { name: 'Videos', url: `${baseOrigin}/videos` }
-    ];
+    pageType = 'static';
   } else if (cleanPathLower.startsWith('/news/')) {
     const rawNewsSlug = cleanPath.split('/news/')[1] || '';
     const cleanNewsSlug = decodeURIComponent(rawNewsSlug).toLowerCase().trim().replace(/\/+$/, '').split(/[?#]/)[0];
@@ -778,7 +749,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     favicon32,
     favicon16,
     favicon180,
-    jsonLdSchema: '',
+    jsonLdSchema,
     isNotFound,
     isNoIndex,
     getField,
@@ -813,16 +784,10 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     .replace(/<link\s+[^>]*rel=["'](?:shortcut\s+)?icon["'][^>]*\/?>/gi, '')
     .replace(/<link\s+[^>]*rel=["']apple-touch-icon[^"']*["'][^>]*\/?>/gi, '')
     .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<script>window\.(?:__SSR_PATH__|__INITIAL_DATA__|__FULL_CSS_HREF__)[\s\S]*?<\/script>/gi, '')
+    .replace(/<script>window\.(?:__SSR_PATH__|__INITIAL_DATA__)[\s\S]*?<\/script>/gi, '')
     .replace(/<style\s+id=["']server-critical-css["']>[\s\S]*?<\/style>/gi, '');
 
-  const bodyOpenTagMatch = finalHtml.match(/<body\b[^>]*>/i);
-  const routeCssScanHtml = preRenderedBody
-    ? `${bodyOpenTagMatch ? bodyOpenTagMatch[0] : ''}${preRenderedBody}`
-    : '';
-
   let extractedViteCssBlock = '';
-  let deferredFullCssHref = '';
   const hasInlineStyleBlock = /<style\b[^>]*id=["']vite-inline-css["'][^>]*>/i.test(finalHtml);
 
   if (!hasInlineStyleBlock) {
@@ -834,11 +799,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       const compiledCss = getCompiledViteCss(matchedAsset[1]);
       if (compiledCss) {
         finalHtml = finalHtml.replace(matchedAsset[0], '');
-        const routeCss = routeCssScanHtml ? pruneCssForHtml(compiledCss, routeCssScanHtml) : compiledCss;
-        extractedViteCssBlock = `<style id="vite-inline-css">${routeCss}</style>`;
-        if (routeCss.length < compiledCss.length) {
-          deferredFullCssHref = matchedAsset[1];
-        }
+        extractedViteCssBlock = `<style id="vite-inline-css">${compiledCss}</style>`;
       } else {
         const taggedLink = matchedAsset[0].includes('id="vite-inline-css"')
           ? matchedAsset[0]
@@ -850,24 +811,11 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       extractedViteCssBlock = '<link id="vite-inline-css" rel="stylesheet" href="/src/index.css" />';
     }
   } else {
-    const existingStyleMatch = finalHtml.match(/<style\b[^>]*id=["']vite-inline-css["'][^>]*>([\s\S]*?)<\/style>/i);
+    const existingStyleMatch = finalHtml.match(/<style\b[^>]*id=["']vite-inline-css["'][^>]*>[\s\S]*?<\/style>/i);
     const initMarkerIdx = finalHtml.indexOf('<!--INITIAL_DATA_SCRIPT-->');
-    if (existingStyleMatch) {
-      const fullHrefAttr = existingStyleMatch[0].match(/data-full-css=["']([^"']+)["']/i);
-      const existingCssBody = existingStyleMatch[1] || '';
-      const prunedCssBody = routeCssScanHtml && existingCssBody.length > 20000
-        ? pruneCssForHtml(existingCssBody, routeCssScanHtml)
-        : existingCssBody;
-      const prunedTag = `<style id="vite-inline-css">${prunedCssBody}</style>`;
-      if (fullHrefAttr && fullHrefAttr[1] && prunedCssBody.length < existingCssBody.length) {
-        deferredFullCssHref = fullHrefAttr[1];
-      }
-      if (existingStyleMatch.index !== undefined && initMarkerIdx !== -1 && existingStyleMatch.index > initMarkerIdx) {
-        extractedViteCssBlock = prunedTag;
-        finalHtml = finalHtml.replace(existingStyleMatch[0], '');
-      } else if (prunedCssBody.length < existingCssBody.length) {
-        finalHtml = finalHtml.replace(existingStyleMatch[0], () => prunedTag);
-      }
+    if (existingStyleMatch && existingStyleMatch.index !== undefined && initMarkerIdx !== -1 && existingStyleMatch.index > initMarkerIdx) {
+      extractedViteCssBlock = existingStyleMatch[0];
+      finalHtml = finalHtml.replace(existingStyleMatch[0], '');
     }
   }
 
@@ -891,11 +839,9 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   }
 
-  // Place inline/compiled CSS + critical CSS ahead of heavy JSON-LD structured data and window.__INITIAL_DATA__
-  // so the browser builds the CSSOM immediately in the first TCP window before parsing JSON payloads.
+  // Place inline/compiled CSS + critical CSS immediately before window.__INITIAL_DATA__ so styles and HTML load together
   const cssPrefix = `${extractedViteCssBlock ? extractedViteCssBlock + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
-  const structuredDataBlock = (!isNotFound && !isNoIndex && pageType !== 'gateway' && jsonLdSchema) ? `${jsonLdSchema}\n    ` : '';
-  const trailingHeadPayload = `${cssPrefix}${structuredDataBlock}${initialDataScript}`;
+  const trailingHeadPayload = `${cssPrefix}${initialDataScript}`;
   if (finalHtml.includes('<!--INITIAL_DATA_SCRIPT-->')) {
     finalHtml = finalHtml.replace('<!--INITIAL_DATA_SCRIPT-->', trailingHeadPayload);
   } else if (finalHtml.includes('</head>')) {
@@ -926,15 +872,6 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
 
   if (finalHtml.includes('<!--__SEO_INITIAL_DATA__-->')) {
     finalHtml = finalHtml.replace('<!--__SEO_INITIAL_DATA__-->', '');
-  }
-
-  if (deferredFullCssHref) {
-    const fullCssScript = `<script>window.__FULL_CSS_HREF__=${JSON.stringify(deferredFullCssHref)};</script>`;
-    if (finalHtml.includes('</body>')) {
-      finalHtml = finalHtml.replace('</body>', `    ${fullCssScript}\n  </body>`);
-    } else {
-      finalHtml += fullCssScript;
-    }
   }
 
   return { html: finalHtml, isNotFound, canonicalUrl, pageType, title, description };

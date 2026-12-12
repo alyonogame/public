@@ -11,60 +11,17 @@ export function escapeHtml(unsafe: string): string {
     .replace(/'/g, "&#039;");
 }
 
-/**
- * Losslessly minifies SSR HTML fragments by stripping HTML comments and collapsing
- * template indentation between tags while preserving <pre>, <code>, <textarea>,
- * <script>, and <style> blocks verbatim.
- */
-export function minifySsrHtml(html: string): string {
-  if (!html) return '';
-  const preserved: string[] = [];
-  const placeholder = (idx: number) => `<__ssr_preserved_${idx}__/>`;
-
-  let out = html.replace(/<(pre|code|textarea|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, (match) => {
-    const idx = preserved.length;
-    preserved.push(match);
-    return placeholder(idx);
-  });
-
-  // Strip HTML comments (none of our SSR fragments require client comment markers)
-  out = out.replace(/<!--[\s\S]*?-->/g, '');
-  // Collapse inter-tag newlines + indentation without altering inline text spacing
-  out = out.replace(/>\s*\r?\n\s*</g, '><');
-  // Trim leading/trailing whitespace right inside block tag boundaries caused by template indentation
-  out = out.replace(/>\r?\n[ \t]+/g, '>').replace(/[ \t]+\r?\n[ \t]*</g, '<');
-
-  out = out.replace(/<__ssr_preserved_(\d+)__\/>/g, (_m, idx) => preserved[Number(idx)] ?? '');
-  return out.trim();
-}
-
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
   let clean = structureHtmlFragment(html);
-  clean = clean.replace(/<(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
-  clean = clean.replace(/<\/?(script|style|iframe|object|embed|form|base|meta|link|use)\b[^>]*>/gi, '');
+  clean = clean.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   clean = clean.replace(/<([a-zA-Z][a-zA-Z0-9:-]*)\b([^>]*)>/g, (_match, tag, attrs) => {
-    let safeAttrs = String(attrs || '')
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    safeAttrs = safeAttrs.replace(
-      /\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-      (attrMatch, attrName, dq, sq, bare) => {
-        const rawVal = dq ?? sq ?? bare ?? '';
-        const norm = rawVal.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
-        if (
-          norm.startsWith('javascript:') ||
-          norm.startsWith('vbscript:') ||
-          norm.startsWith('data:text/html') ||
-          norm.startsWith('data:image/svg+xml')
-        ) {
-          return attrName.toLowerCase() === 'href' ? 'href="#"' : '';
-        }
-        return attrMatch;
-      }
-    );
+    const safeAttrs = String(attrs || '').replace(/\s+on\w+\s*=\s*(['"][^'"]*['"]|[^>\s]+)/gi, '');
     return `<${tag}${safeAttrs}>`;
   });
+  clean = clean.replace(/href\s*=\s*['"]\s*javascript:[^'"]*['"]/gi, 'href="#"');
+  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>([\s\S]*?)<\/\1>/gi, '');
+  clean = clean.replace(/<(iframe|object|embed|form|meta|link)\b[^>]*>/gi, '');
   clean = clean.replace(/<!DOCTYPE\s+html[^>]*>/gi, '');
   clean = clean.replace(/<title>[^<]*<\/title>/gi, '');
   clean = clean.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '');
@@ -105,7 +62,7 @@ export function renderHeader(settings: any, currentPath: string = ''): string {
     <header class="sticky top-0 z-50 h-14 sm:h-16 flex items-center transition-shadow duration-200 bg-white dark:bg-[#090d16] sm:bg-white/95 sm:dark:bg-[#090d16]/95 border-b border-zinc-200/70 dark:border-zinc-800/70">
       <div class="w-full max-w-7xl px-3 xs:px-3.5 sm:px-6 lg:px-8 mx-auto relative flex justify-between items-center gap-3 sm:gap-6">
         <a href="/" class="flex items-center gap-2.5 group min-w-0 min-h-[44px] shrink-0" aria-label="${escapeHtml(siteTitle || 'Home')} — Homepage">
-          ${logoUrl ? `<img src="${escapeHtml(optimizedLogo)}" width="36" height="36" loading="eager" fetchpriority="${cleanPath.startsWith('/app/') ? 'auto' : 'high'}" decoding="async" class="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0" alt="" aria-hidden="true"/>` : ''}
+          ${logoUrl ? `<img src="${escapeHtml(optimizedLogo)}" width="36" height="36" loading="eager" fetchpriority="high" decoding="async" class="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0" alt="" aria-hidden="true"/>` : ''}
           ${siteTitle ? `<span class="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-950 dark:text-white truncate max-w-[160px] xs:max-w-[200px] sm:max-w-none whitespace-nowrap">${escapeHtml(siteTitle)}</span>` : ''}
         </a>
         <nav class="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium" aria-label="Primary Navigation">
@@ -184,7 +141,7 @@ export function renderFooter(settings: any): string {
   const socialBtnClass = 'w-9 h-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-300 dark:hover:border-zinc-700 flex items-center justify-center transition-colors';
 
   return `
-    <footer class="w-full mt-8 sm:mt-12 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/90 transition-colors select-none cv-auto">
+    <footer class="w-full mt-8 sm:mt-12 bg-zinc-50 dark:bg-[#060913] text-zinc-600 dark:text-zinc-400 border-t border-zinc-200 dark:border-zinc-800/90 transition-colors select-none">
       <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
         ${hasBrand ? `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-5 border-b border-zinc-200/80 dark:border-zinc-800/80 mb-6">
@@ -196,9 +153,9 @@ export function renderFooter(settings: any): string {
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8 mb-6 sm:mb-8 text-left">
           <div class="flex flex-col">
-            <h2 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Directory
-            </h2>
+            </h3>
             <ul class="space-y-0.5">
               <li><a href="/" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">All Apps</a></li>
               <li><a href="/new-apps" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">New Apps</a></li>
@@ -209,9 +166,9 @@ export function renderFooter(settings: any): string {
           </div>
 
           <div class="flex flex-col">
-            <h2 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Compliance
-            </h2>
+            </h3>
             <ul class="space-y-0.5">
               <li><a href="/privacy" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Privacy Policy</a></li>
               <li><a href="/terms" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Terms of Service</a></li>
@@ -222,9 +179,9 @@ export function renderFooter(settings: any): string {
           </div>
 
           <div class="flex flex-col col-span-2 sm:col-span-1">
-            <h2 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
+            <h3 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider mb-2.5">
               Company
-            </h2>
+            </h3>
             <ul class="grid grid-cols-2 sm:grid-cols-1 gap-x-6 gap-y-0.5">
               <li><a href="/about" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">About Us</a></li>
               <li><a href="/developers" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Developer Team</a></li>

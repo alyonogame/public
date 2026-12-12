@@ -2,14 +2,13 @@ import { getField } from './utils';
 import { resolveAppSlug } from '../lib/slugResolver';
 import { resolveCategoryNameFromSlug, isPublicReadyApp, isPublicReadyNews } from '../lib/seoUtils';
 import * as renderers from './renderers/index';
-import { minifySsrHtml } from './renderers/common';
 import { getLocalFallbackReviewsForApp } from './reviewFallback';
 
 function wrapWithLayout(bodyContent: string, settings: any, currentPath: string = ''): string {
   const headerHtml = renderers.renderHeader(settings, currentPath);
   const tickerHtml = renderers.renderTicker(settings);
   const footerHtml = renderers.renderFooter(settings);
-  return minifySsrHtml(`
+  return `
     <div class="flex flex-col min-h-screen">
       <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[9999] focus:px-4 focus:py-2 focus:bg-blue-600 focus:text-white focus:font-semibold focus:rounded-lg focus:shadow-lg focus:outline-none">Skip to main content</a>
       ${headerHtml}
@@ -21,7 +20,7 @@ function wrapWithLayout(bodyContent: string, settings: any, currentPath: string 
       ${tickerHtml}
       ${footerHtml}
     </div>
-  `);
+  `;
 }
 
 export async function getPagePreRender(urlPath: string, data: any): Promise<string> {
@@ -137,7 +136,7 @@ export async function getPagePreRender(urlPath: string, data: any): Promise<stri
   } else if (cleanPathLower === '/faq' || cleanPathLower === '/faqs') {
     bodyHtml = renderers.renderFaqPage(settings);
   } else if (cleanPathLower === '/safety' || cleanPathLower === '/safety-status') {
-    bodyHtml = renderers.renderSafetyStatus();
+    bodyHtml = renderers.renderResponsibility(settings);
   } else if (cleanPathLower.startsWith('/moreinfo/')) {
     const parts = cleanPathLower.split('/');
     const slug = parts[parts.length - 1];

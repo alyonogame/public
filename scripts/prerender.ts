@@ -282,19 +282,12 @@ async function syncStaticDataAndSitemaps() {
       const robotsPath = path.join(publicPath, 'robots.txt');
       if (fs.existsSync(robotsPath)) {
         let robotsTxt = fs.readFileSync(robotsPath, 'utf-8');
-        const hasRealPublicHost =
-          Boolean(host) &&
-          !/example\.com/i.test(host) &&
-          !host.includes('localhost') &&
-          !host.includes('127.0.0.1');
-        if (hasRealPublicHost) {
-          robotsTxt = robotsTxt
-            .replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);
-          if (!/sitemap-categories\.xml/i.test(robotsTxt)) {
-            robotsTxt = `${robotsTxt.trimEnd()}\nSitemap: ${host}/sitemap-categories.xml\n`;
-          }
-          fs.writeFileSync(robotsPath, robotsTxt, 'utf-8');
+        robotsTxt = robotsTxt
+          .replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);
+        if (!/sitemap-categories\.xml/i.test(robotsTxt)) {
+          robotsTxt = `${robotsTxt.trimEnd()}\nSitemap: ${host}/sitemap-categories.xml\n`;
         }
+        fs.writeFileSync(robotsPath, robotsTxt, 'utf-8');
         if (fs.existsSync(distPath)) {
           fs.writeFileSync(path.join(distPath, 'robots.txt'), robotsTxt, 'utf-8');
         }
@@ -453,14 +446,13 @@ async function prerender() {
   }
   
   try {
-    const rawDistTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
+    let originalTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
 
-    // Build full-CSS SPA fallback template (dist/template.html & dist/index.spa.html) for dynamic non-prerendered routes.
-    // Individual prerendered routes receive `rawDistTemplate` so `injectSeoTags` prunes CSS per route (~85% lighter `<head>`).
-    let spaTemplate = rawDistTemplate;
+    // Inline compiled Vite CSS directly inside <style id="vite-inline-css">...</style> in <head> BEFORE ES module scripts/INITIAL_DATA_SCRIPT
+    // so raw HTML and 100% of component styling arrive in the exact same payload with zero FOUC or blocking CSS roundtrip
     let inlinedCssBlock = '';
     let fallbackExternalCssLinks = '';
-    spaTemplate = spaTemplate.replace(
+    originalTemplate = originalTemplate.replace(
       /<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi,
       (fullMatch) => {
         const hrefMatch = fullMatch.match(/href=["'](\/?assets\/[^"']+\.css)["']/i);
@@ -469,8 +461,7 @@ async function prerender() {
           if (fs.existsSync(cssAssetPath)) {
             try {
               const rawCss = fs.readFileSync(cssAssetPath, 'utf-8').replace(/<\/(style)/gi, '<\\/$1');
-              const normalizedHref = hrefMatch[1].startsWith('/') ? hrefMatch[1] : `/${hrefMatch[1]}`;
-              inlinedCssBlock += `<style id="vite-inline-css" data-full-css="${normalizedHref}">${rawCss}</style>\n    `;
+              inlinedCssBlock += `<style id="vite-inline-css">${rawCss}</style>\n    `;
               return '';
             } catch (_) {}
           }
@@ -485,28 +476,28 @@ async function prerender() {
     );
     const unifiedCssBlock = `${inlinedCssBlock}${fallbackExternalCssLinks}`;
     if (unifiedCssBlock) {
-      const initDataIdx = spaTemplate.indexOf('<!--INITIAL_DATA_SCRIPT-->');
+      const initDataIdx = originalTemplate.indexOf('<!--INITIAL_DATA_SCRIPT-->');
       if (initDataIdx !== -1) {
-        spaTemplate =
-          spaTemplate.slice(0, initDataIdx) +
+        originalTemplate =
+          originalTemplate.slice(0, initDataIdx) +
           unifiedCssBlock +
-          spaTemplate.slice(initDataIdx);
+          originalTemplate.slice(initDataIdx);
       } else {
-        const firstModuleTagMatch = spaTemplate.match(/<(?:script\b[^>]*type=["']module["'][^>]*>|link\b[^>]*rel=["']modulepreload["'][^>]*>)/i);
+        const firstModuleTagMatch = originalTemplate.match(/<(?:script\b[^>]*type=["']module["'][^>]*>|link\b[^>]*rel=["']modulepreload["'][^>]*>)/i);
         if (firstModuleTagMatch && firstModuleTagMatch.index !== undefined) {
-          spaTemplate =
-            spaTemplate.slice(0, firstModuleTagMatch.index) +
+          originalTemplate =
+            originalTemplate.slice(0, firstModuleTagMatch.index) +
             unifiedCssBlock +
-            spaTemplate.slice(firstModuleTagMatch.index);
+            originalTemplate.slice(firstModuleTagMatch.index);
         } else {
-          spaTemplate = spaTemplate.replace('</head>', `${unifiedCssBlock}</head>`);
+          originalTemplate = originalTemplate.replace('</head>', `${unifiedCssBlock}</head>`);
         }
       }
     }
 
     // Persist pristine clean SPA template files with empty <div id="root"></div>
-    fs.writeFileSync(path.join(distPath, 'template.html'), spaTemplate, 'utf-8');
-    fs.writeFileSync(path.join(distPath, 'index.spa.html'), spaTemplate, 'utf-8');
+    fs.writeFileSync(path.join(distPath, 'template.html'), originalTemplate, 'utf-8');
+    fs.writeFileSync(path.join(distPath, 'index.spa.html'), originalTemplate, 'utf-8');
 
     const data = await syncStaticDataAndSitemaps();
     const HOST = resolveBuildHost(data.settings);
@@ -514,8 +505,8 @@ async function prerender() {
     // Helper to generate both directory index.html and direct .html file for any route
     const generateRoute = async (routePath: string) => {
       console.log(`Prerendering route: ${routePath}`);
-      // Prerender static HTML with route-pruned inline CSS for sub-1s FCP/LCP and 0ms FOUC
-      const seoRes = await injectSeoTags(rawDistTemplate, routePath, HOST, '', data);
+      // Prerender static HTML with clean #root for instantaneous React mount and rich noscript semantic crawler fallback
+      const seoRes = await injectSeoTags(originalTemplate, routePath, HOST, '', data);
       const template = typeof seoRes === 'string' ? seoRes : seoRes.html;
       
       const cleanRoute = (routePath.startsWith('/') ? routePath.substring(1) : routePath).trim().replace(/\/+$/, '');
@@ -541,7 +532,7 @@ async function prerender() {
     };
 
     // 1. Generate Home Route
-    const homeRes = await injectSeoTags(rawDistTemplate, '/', HOST, '', data);
+    const homeRes = await injectSeoTags(originalTemplate, '/', HOST, '', data);
     let homeTemplate = typeof homeRes === 'string' ? homeRes : homeRes.html;
     fs.writeFileSync(indexHtmlPath, homeTemplate, 'utf-8');
 
@@ -723,7 +714,7 @@ async function prerender() {
     const publicRobotsPath = path.join(publicPath, 'robots.txt');
     if (fs.existsSync(publicRobotsPath)) {
       let robotsTxt = fs.readFileSync(publicRobotsPath, 'utf-8');
-      if (host && !/example\.com/i.test(host) && !host.includes('localhost') && !host.includes('127.0.0.1')) {
+      if (host && !host.includes('localhost') && !host.includes('127.0.0.1')) {
         robotsTxt = robotsTxt
           .replace(/^Sitemap:\s*https?:\/\/[^/\s]+\/([^\s]+)$/gm, `Sitemap: ${host}/$1`)
           .replace(/^Sitemap:\s*\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);

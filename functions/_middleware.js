@@ -271,36 +271,8 @@ export async function onRequest(context) {
         sourceUrl = rawLogo || rawFavicon;
       }
 
-      const isSafeEdgeExternalUrl = (candidate) => {
-        try {
-          const u = new URL(candidate);
-          if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-          const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-          if (
-            !h ||
-            h === 'localhost' ||
-            h === '0.0.0.0' ||
-            h === '::1' ||
-            h.endsWith('.local') ||
-            h.endsWith('.internal') ||
-            /^127\./.test(h) ||
-            /^10\./.test(h) ||
-            /^169\.254\./.test(h) ||
-            /^192\.168\./.test(h) ||
-            /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
-            /^f[cd][0-9a-f]{2}:/i.test(h) ||
-            /^fe80:/i.test(h)
-          ) {
-            return false;
-          }
-          return true;
-        } catch (_) {
-          return false;
-        }
-      };
-
       const targetIconUrl = getEdgeSizedLogoUrl(sourceUrl, size);
-      if (targetIconUrl && isSafeEdgeExternalUrl(targetIconUrl)) {
+      if (targetIconUrl) {
         try {
           const iconRes = await fetch(targetIconUrl, {
             cf: { cacheEverything: true, cacheTtl: 86400 }

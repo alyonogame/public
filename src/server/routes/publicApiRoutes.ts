@@ -308,3 +308,43 @@ publicApiRouter.get('/api/v1/public/backup-data', async (req, res) => {
   }
 });
 
+publicApiRouter.get('/api/v1/public/backup-data-full', async (req, res) => {
+  try {
+    const data = await fetchStoreData();
+    if ((data as any)?._isAiStudioPreviewSeed) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        apps: [],
+        settings: {},
+        news: [],
+        videos: [],
+        reviews: []
+      });
+    }
+    const staticApps = (staticData as any)?.apps || (staticData as any)?.mockApps || [];
+    const sourceApps = (Array.isArray(data?.apps) && data.apps.length > 0) ? data.apps : staticApps;
+    const rawApps = sourceApps.filter((a: any) => isPublicReadyApp(a));
+    const rawNews = (data?.news || (staticData as any)?.news || (staticData as any)?.mockNews || []).filter((n: any) => isPublicReadyNews(n));
+    const rawVideos = (data?.videos || (staticData as any)?.videos || (staticData as any)?.mockVideos || []).filter(isPublicReadyVideo);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    return res.json({
+      apps: Array.isArray(rawApps) ? rawApps.map((a: any) => sanitizeAppForPublicClient(a, true)) : [],
+      settings: sanitizeSettingsForPublicClient(data?.settings || (staticData as any)?.settings || (staticData as any)?.mockSettings || {}),
+      news: rawNews,
+      videos: rawVideos,
+      reviews: data?.reviews || []
+    });
+  } catch (err) {
+    const fallbackApps = ((staticData as any)?.apps || (staticData as any)?.mockApps || []).filter((a: any) => isPublicReadyApp(a));
+    const fallbackNews = ((staticData as any)?.news || (staticData as any)?.mockNews || []).filter((n: any) => isPublicReadyNews(n));
+    const fallbackVideos = ((staticData as any)?.videos || (staticData as any)?.mockVideos || []).filter(isPublicReadyVideo);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+    return res.json({
+      apps: fallbackApps.map((a: any) => sanitizeAppForPublicClient(a, true)),
+      settings: sanitizeSettingsForPublicClient((staticData as any)?.settings || (staticData as any)?.mockSettings || {}),
+      news: fallbackNews,
+      videos: fallbackVideos,
+      reviews: (staticData as any)?.reviews || []
+    });
+  }
+});

@@ -216,21 +216,6 @@ export function setRamVaultLink(
   if (norm) ramCache.set(norm, cleanUrl);
 }
 
-export function clearRamVaultLink(key: string): void {
-  if (!key) return;
-  const trimmed = String(key).trim();
-  ramCache.delete(trimmed);
-  ramCache.delete(trimmed.toLowerCase());
-  const norm = normalizeIdentifier(trimmed);
-  if (norm) ramCache.delete(norm);
-}
-
-export function clearAllRamVaultLinks(): void {
-  ramCache.clear();
-  t1Loaded = false;
-  t2Loaded = false;
-}
-
 export function primeRamVaultMap(
   linksMap: Record<string, string>,
   env?: Record<string, string | undefined>
@@ -360,151 +345,6 @@ async function loadT1Vault(
     // Ignore malformed JSON
   }
   return {};
-}
-
-interface NodeFsModules {
-  fs: typeof import('node:fs');
-  path: typeof import('node:path');
-}
-
-let nodeFsPromise: Promise<NodeFsModules | null> | null = null;
-const nodeDiskCache = new Map<string, { mtimeMs: number; map: Record<string, string> }>();
-
-function isNodeRuntime(): boolean {
-  return typeof process !== 'undefined' && Boolean(process.versions?.node);
-}
-
-async function getNodeFsModules(): Promise<NodeFsModules | null> {
-  if (!isNodeRuntime()) return null;
-  if (!nodeFsPromise) {
-    nodeFsPromise = (async () => {
-      try {
-        const [fsMod, pathMod] = await Promise.all([
-          import('node:fs'),
-          import('node:path'),
-        ]);
-        return { fs: fsMod, path: pathMod };
-      } catch {
-        return null;
-      }
-    })();
-  }
-  return nodeFsPromise;
-}
-
-export function invalidateNodeDiskVaultCache(): void {
-  nodeDiskCache.clear();
-}
-
-async function readNodeCachedMap(
-  filePath: string,
-  parser: (raw: string) => Promise<Record<string, string>>
-): Promise<Record<string, string>> {
-  const mods = await getNodeFsModules();
-  if (!mods) return {};
-  try {
-    if (!mods.fs.existsSync(filePath)) {
-      nodeDiskCache.delete(filePath);
-      return {};
-    }
-    const stat = mods.fs.statSync(filePath);
-    const cached = nodeDiskCache.get(filePath);
-    if (cached && cached.mtimeMs === stat.mtimeMs) {
-      return cached.map;
-    }
-    const raw = mods.fs.readFileSync(filePath, 'utf8');
-    const parsedMap = await parser(raw);
-    nodeDiskCache.set(filePath, { mtimeMs: stat.mtimeMs, map: parsedMap });
-    return parsedMap;
-  } catch {
-    return {};
-  }
-}
-
-async function resolveFromNodeRuntimeDisk(
-  identifier: string,
-  env?: Record<string, string | undefined>
-): Promise<string | null> {
-  const mods = await getNodeFsModules();
-  if (!mods) return null;
-  const cwd = env?.RUNTIME_VAULT_CWD || process.cwd();
-  const runtimeVaultPath = mods.path.join(cwd, '.data', 'runtimeVault.json');
-  const adminStorePath = mods.path.join(cwd, '.data', 'adminStore.json');
-  const diskSecureVaultPath = mods.path.join(cwd, 'src', 'lib', 'secureVault.ts');
-  const diskStaticDataPath = mods.path.join(cwd, 'src', 'lib', 'staticData.json');
-
-  // 1. Live encrypted/sealed runtime vault written by Admin Dashboard (.data/runtimeVault.json)
-  const runtimeVaultMap = await readNodeCachedMap(runtimeVaultPath, async (raw) => {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.ciphertext === 'string' && parsed.ciphertext.trim()) {
-      const plain = await decryptVaultValue(parsed.ciphertext.trim(), env);
-      if (plain) {
-        return normalizeVaultPayloadToMap(JSON.parse(plain), env);
-      }
-    }
-    if (parsed && parsed.links && typeof parsed.links === 'object') {
-      return normalizeVaultPayloadToMap(parsed.links, env);
-    }
-    return normalizeVaultPayloadToMap(parsed, env);
-  });
-  const fromRuntimeVault = lookupInRecord(runtimeVaultMap, identifier, env);
-  if (fromRuntimeVault) {
-    setRamVaultLink(identifier, fromRuntimeVault, env);
-    return fromRuntimeVault;
-  }
-
-  // 2. Complete unstripped admin dataset persisted on disk (.data/adminStore.json)
-  const adminStoreMap = await readNodeCachedMap(adminStorePath, async (raw) => {
-    const parsed = JSON.parse(raw);
-    const apps = Array.isArray(parsed?.apps) ? parsed.apps : [];
-    const publicApps = apps.filter(
-      (a: Record<string, unknown>) => a && a.sync_to_public !== false
-    );
-    return normalizeVaultPayloadToMap(publicApps, env);
-  });
-  const fromAdminStore = lookupInRecord(adminStoreMap, identifier, env);
-  if (fromAdminStore) {
-    setRamVaultLink(identifier, fromAdminStore, env);
-    return fromAdminStore;
-  }
-
-  // 3. Disk src/lib/secureVault.ts (catches live vault seals in compiled dist/server.cjs without rebuild)
-  const diskVaultMap = await readNodeCachedMap(diskSecureVaultPath, async (raw) => {
-    const match = raw.match(/export\s+const\s+ENCRYPTED_LINKS\s*(?::\s*string)?\s*=\s*(['"`])([\s\S]*?)\1/);
-    const cipher = match?.[2]?.trim() || '';
-    if (!cipher) return {};
-    const plain = await decryptVaultValue(cipher, env);
-    if (!plain) return {};
-    return normalizeVaultPayloadToMap(JSON.parse(plain), env);
-  });
-  const fromDiskVault = lookupInRecord(diskVaultMap, identifier, env);
-  if (fromDiskVault) {
-    setRamVaultLink(identifier, fromDiskVault, env);
-    return fromDiskVault;
-  }
-
-  // 4. Disk src/lib/staticData.json (catches live static updates in compiled dist/server.cjs)
-  const diskStaticMap = await readNodeCachedMap(diskStaticDataPath, async (raw) => {
-    const parsed = JSON.parse(raw);
-    const out: Record<string, string> = {};
-    if (parsed?.encrypted_links && typeof parsed.encrypted_links === 'string') {
-      const dec = await decryptVaultValue(parsed.encrypted_links, env);
-      if (dec) {
-        Object.assign(out, await normalizeVaultPayloadToMap(JSON.parse(dec), env));
-      }
-    }
-    if (Array.isArray(parsed?.apps)) {
-      Object.assign(out, await normalizeVaultPayloadToMap(parsed.apps, env));
-    }
-    return out;
-  });
-  const fromDiskStatic = lookupInRecord(diskStaticMap, identifier, env);
-  if (fromDiskStatic) {
-    setRamVaultLink(identifier, fromDiskStatic, env);
-    return fromDiskStatic;
-  }
-
-  return null;
 }
 
 async function loadStaticDataSnapshot(): Promise<Record<string, any> | null> {
@@ -939,13 +779,7 @@ export async function resolveDestinationUrl(
     return { url: t0, tier: 'T0_RAM' };
   }
 
-  // T0.5 (Node runtime only): Live persisted runtime vault & adminStore on disk (survives restarts without rebuild)
-  const tDisk = await resolveFromNodeRuntimeDisk(cleanId, env);
-  if (tDisk) {
-    return { url: tDisk, tier: 'T1_VAULT' };
-  }
-
-  // T1: ENCRYPTED_LINKS from bundled src/lib/secureVault.ts
+  // T1: ENCRYPTED_LINKS from src/lib/secureVault.ts
   const t1Map = await loadT1Vault(env);
   const t1 = lookupInRecord(t1Map, cleanId, env);
   if (t1) {
@@ -959,7 +793,7 @@ export async function resolveDestinationUrl(
     return { url: t2, tier: 'T2_BACKUP' };
   }
 
-  // T3: Last-resort Edge REST lookup (strictly opt-in via ALLOW_T3_FIRESTORE_FALLBACK=true)
+  // T3: Last-resort Edge REST lookup (for newly added apps on clones before GitHub vault rebuild)
   const t3 = await resolveFromT3FirestoreRest(cleanId, env);
   if (t3) {
     return { url: t3, tier: 'T4_STORE_DATA' };

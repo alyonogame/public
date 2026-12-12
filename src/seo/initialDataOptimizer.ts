@@ -18,38 +18,18 @@ export function optimizeInitialDataForRoute(
   const isGatewayPage = cleanPathLower.startsWith('/moreinfo/');
   const isNewsDetailPage = cleanPathLower.startsWith('/news/') && cleanPathLower !== '/news';
   const isNewsIndexPage = cleanPathLower === '/news';
-  const isVideoPage = cleanPathLower === '/videos' || cleanPathLower.startsWith('/videos/') || cleanPathLower.startsWith('/video/');
   const isHomePage = cleanPathLower === '/' || cleanPathLower === '';
-  const isStaticFooterOrMediaRoute =
-    cleanPathLower === '/about' ||
-    cleanPathLower === '/contact' ||
-    cleanPathLower === '/privacy' ||
-    cleanPathLower === '/terms' ||
-    cleanPathLower === '/responsibility' ||
-    cleanPathLower === '/report-removal' ||
-    cleanPathLower === '/notice' ||
-    cleanPathLower === '/ethics' ||
-    cleanPathLower === '/disclaimer' ||
-    cleanPathLower === '/faq' ||
-    cleanPathLower === '/faqs' ||
-    cleanPathLower === '/developers' ||
-    cleanPathLower === '/developer' ||
-    cleanPathLower.startsWith('/developer/') ||
-    cleanPathLower === '/safety' ||
-    cleanPathLower === '/safety-status' ||
-    isVideoPage ||
-    isNewsIndexPage;
 
   const isAdminPath = cleanPathLower.startsWith('/admin') || cleanPathLower.startsWith('/masterworld') || cleanPathLower === '/login' || cleanPathLower.startsWith('/login/');
   const baseApps = Array.isArray(data.apps) ? data.apps : (Array.isArray(data.mockApps) ? data.mockApps : []);
 
   if (isAdminPath) {
     return {
-      apps: [],
-      settings: {},
-      news: [],
-      videos: [],
-      developers: []
+      apps: baseApps,
+      settings: data.settings || {},
+      news: data.news || [],
+      videos: data.videos || [],
+      developers: data.developers || data.settings?.developers || []
     };
   }
 
@@ -103,7 +83,6 @@ export function optimizeInitialDataForRoute(
       news: [],
       videos: [],
       developers: [],
-      _ssrPath: cleanPathLower,
     };
   }
 
@@ -192,19 +171,36 @@ export function optimizeInitialDataForRoute(
       _isFullApp: true
     };
 
-    const trimmedSimilar = similarAppsList.map((app: any, idx: number) => ({
-      id: app.id,
-      name: app.name,
-      slug: app.slug,
-      icon_url: app.icon_url || '',
-      category: app.category || '',
-      serial_number: app.serial_number !== undefined ? Number(app.serial_number) : 0,
-      is_new: checkAppIsNew(app),
-      is_hot: checkAppIsHot(app),
-      _similarOrder: idx,
-      _similarForSlug: targetAppSlug || '',
-      _isTrimmed: true
-    }));
+    const trimmedSimilar = similarAppsList.map((app: any, idx: number) => {
+      const hasSimSecureLink = Boolean(
+        app.has_secure_link ||
+        app.link_configured ||
+        app.more_information_url ||
+        app.encrypted_link ||
+        app.download_url
+      );
+      return {
+        id: app.id,
+        name: app.name,
+        slug: app.slug,
+        icon_url: app.icon_url || '',
+        category: app.category || '',
+        developer: app.developer || '',
+        version: app.version || '',
+        file_size: app.file_size || '',
+        rating: Number(app.rating) || 0,
+        serial_number: app.serial_number !== undefined ? Number(app.serial_number) : 0,
+        is_new: checkAppIsNew(app),
+        is_hot: checkAppIsHot(app),
+        popular: Boolean(app.popular),
+        active: app.active !== false,
+        has_secure_link: hasSimSecureLink,
+        link_configured: hasSimSecureLink,
+        _similarOrder: idx,
+        _similarForSlug: targetAppSlug || '',
+        _isTrimmed: true
+      };
+    });
 
     optimizedApps = [fullTargetApp, ...trimmedSimilar];
   } else if (isNewsDetailPage && targetNews) {
@@ -258,10 +254,6 @@ export function optimizeInitialDataForRoute(
     }
 
     optimizedApps = collectedNewsApps;
-  } else if (isStaticFooterOrMediaRoute) {
-    // Footer, legal, FAQ, developers, videos, and news index routes do not display the app catalog.
-    // Omitting apps here keeps the SSR HTML document ultra-lightweight for users and Googlebot.
-    optimizedApps = [];
   } else {
     optimizedApps = publicBaseApps.map((app: any) => {
       if (!isPublicReadyApp(app)) return null;
@@ -510,6 +502,7 @@ export function optimizeInitialDataForRoute(
   }
 
   // Optimized Videos: Only include on Video routes to keep Home HTML and JSON.parse ultra-light
+  const isVideoPage = cleanPathLower === '/videos' || cleanPathLower.startsWith('/videos/') || cleanPathLower.startsWith('/video/');
   const rawVideos = isVideoPage
     ? (Array.isArray(data.videos) ? data.videos : (Array.isArray(data.mockVideos) ? data.mockVideos : []))
         .filter((v: any) => v && v.sync_to_public !== false && v.sync_to_public !== 'false' && v.is_published !== false && v.is_draft !== true)
@@ -545,7 +538,8 @@ export function optimizeInitialDataForRoute(
     'site_title', 'logo_url', 'favicon_url', 'seo_title', 'seo_description', 'seo_keywords',
     'meta_title', 'meta_description', 'social_links', 'categories', 'trending_searches',
     'ticker_text', 'ticker_enabled', 'support_email', 'last_updated', 'animations_enabled',
-    'helpline_whatsapp', 'helpline_telegram'
+    'quick_links', 'helpline_whatsapp', 'helpline_telegram',
+    'news_meta_title', 'news_meta_description'
   ];
 
   const isHomeCatalogRoute =
@@ -564,8 +558,6 @@ export function optimizeInitialDataForRoute(
       'new_apps_meta_title', 'new_apps_meta_description', 'categories_meta_title', 'categories_meta_description',
       'category_metadata'
     );
-  } else if (isNewsIndexPage || isNewsDetailPage) {
-    routeSpecificKeys.push('news_meta_title', 'news_meta_description');
   } else if (cleanPathLower === '/about') {
     routeSpecificKeys.push('about_meta_title', 'about_meta_description', 'about_content', 'about_us');
   } else if (cleanPathLower === '/contact') {
@@ -606,13 +598,14 @@ export function optimizeInitialDataForRoute(
     if (rawSettings[k] !== undefined) {
       const val = rawSettings[k];
       if (htmlContentKeys.has(k) && typeof val === 'string' && val.length > 0) {
-        optimizedSettings[k] = structureHtmlFragment(val)
+        optimizedSettings[k] = val
           .replace(/<!DOCTYPE[^>]*>/gi, '')
           .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '')
           .replace(/<\/?(html|head|body)[^>]*>/gi, '')
           .replace(/<(meta|link)\b[^>]*>/gi, '')
           .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
           .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+          .replace(/<svg[^>]*>[\s\S]*?<\/svg>/gi, '')
           .trim();
       } else {
         optimizedSettings[k] = val;
@@ -654,7 +647,6 @@ export function optimizeInitialDataForRoute(
     news: optimizedNews,
     videos: optimizedVideos,
     settings: optimizedSettings,
-    _ssrPath: cleanPathLower || '/',
     ...(isNewsIndexPage || isNewsDetailPage ? { _newsFullListLoaded: true } : {}),
     ...(appReviewsData ? { appReviews: appReviewsData } : {})
   };

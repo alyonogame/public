@@ -93,7 +93,7 @@ function normalizeEmbeddedHtmlHygiene(html: string): string {
           newAttrs += ' target="_blank"';
         }
         if (!/\brel\s*=/i.test(newAttrs)) {
-          newAttrs += ' rel="noopener noreferrer"';
+          newAttrs += ' rel="noopener"';
         }
         return `<a${newAttrs}>`;
       }
@@ -105,16 +105,17 @@ function serverSanitize(html: string): string {
   if (!html || typeof html !== 'string') return '';
   return normalizeEmbeddedHtmlHygiene(html)
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<use\b[^>]*>[\s\S]*?<\/use>/gi, '')
+    .replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_m, _attrs, css) => {
+      const safeCss = sanitizeScopedStyleContent(css);
+      return safeCss ? `<style>${safeCss}</style>` : '';
+    })
     .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
     .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
     .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
     .replace(/<applet\b[^<]*(?:(?!<\/applet>)<[^<]*)*<\/applet>/gi, '')
     .replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, '')
     // Strip unclosed or self-closing dangerous elements as well
-    .replace(/<\/?(?:script|style|use|iframe|object|embed|applet|form|base|meta)\b[^>]*>/gi, '')
-    .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<\/?(?:script|iframe|object|embed|applet|form|base|meta)\b[^>]*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*(["'][^"']*["']|[^\s>]+)/gi, '')
     .replace(/j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/gi, 'blocked-scheme:')
     .replace(/v\s*b\s*s\s*c\s*r\s*i\s*p\s*t\s*:/gi, 'blocked-scheme:')
@@ -132,20 +133,34 @@ export function structureHtmlFragment(rawHtml: string): string {
 
   let str = rawHtml.trim();
 
-  // 1. Strip document wrappers, style blocks, SVG <use> references, and scripts
+  // Extract any <style> blocks inside <head> before stripping <head> wrapper
+  const extractedHeadStyles: string[] = [];
+  str = str.replace(/<head\b[^>]*>([\s\S]*?)<\/head>/gi, (_match, headInner) => {
+    String(headInner || '').replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_sm, cssContent) => {
+      const cleaned = sanitizeScopedStyleContent(cssContent);
+      if (cleaned.trim()) extractedHeadStyles.push(`<style>${cleaned}</style>`);
+      return '';
+    });
+    return '';
+  });
+
+  // 1. Strip document wrappers while preserving SVGs, links, images, and safe <style> blocks
   str = str
-    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '')
     .replace(/<!DOCTYPE[^>]*>/gi, '')
     .replace(/<\/?(html|head|body)[^>]*>/gi, '')
     .replace(/<title>[^<]*<\/title>/gi, '')
     .replace(/<(meta|link)\b[^>]*>/gi, '')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<use\b[^>]*>[\s\S]*?<\/use>/gi, '')
-    .replace(/<\/?(?:style|use|base)\b[^>]*>/gi, '')
-    .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_m, cssContent) => {
+      const cleaned = sanitizeScopedStyleContent(cssContent);
+      return cleaned.trim() ? `<style>${cleaned}</style>` : '';
+    })
     .replace(/<div\b[^>]*class=["'][^"']*rd-news-meta[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, '')
     .trim();
+
+  if (extractedHeadStyles.length > 0) {
+    str = `${extractedHeadStyles.join('\n')}\n${str}`;
+  }
 
   // 2. Enforce content hygiene: demote embedded <h1> to <h2>, sanitize inline styles, optimize Cloudinary images & external links
   str = normalizeEmbeddedHtmlHygiene(str);
@@ -286,12 +301,10 @@ export function enhanceAndCleanHtml(rawHtml: string): string {
 
 const DOMPURIFY_OPTIONS = {
   FORCE_BODY: true,
-  ALLOW_DATA_ATTR: false,
-  FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed', 'form', 'base', 'meta', 'use'],
-  FORBID_ATTR: ['xlink:href', 'xmlns:xlink'],
+  ALLOW_DATA_ATTR: true,
   ADD_TAGS: [
-    'svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon',
-    'g', 'defs', 'linearGradient', 'radialGradient', 'stop', 'symbol',
+    'style', 'svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon',
+    'g', 'defs', 'linearGradient', 'radialGradient', 'stop', 'use', 'symbol',
     'clipPath', 'mask', 'pattern', 'text', 'tspan', 'desc', 'title',
     'figure', 'figcaption', 'details', 'summary', 'mark', 'kbd', 'sub', 'sup',
     'hr', 'br', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
@@ -303,7 +316,7 @@ const DOMPURIFY_OPTIONS = {
     'href', 'src', 'srcset', 'sizes', 'width', 'height', 'loading', 'decoding',
     'fetchpriority', 'referrerpolicy', 'open', 'colspan', 'rowspan', 'scope',
     'role', 'aria-label', 'aria-hidden', 'aria-expanded', 'aria-labelledby',
-    'viewBox', 'viewbox', 'xmlns', 'preserveAspectRatio',
+    'viewBox', 'viewbox', 'xmlns', 'xmlns:xlink', 'xlink:href', 'preserveAspectRatio',
     'fill', 'fill-rule', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-linecap',
     'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-miterlimit',
     'stroke-opacity', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1',
