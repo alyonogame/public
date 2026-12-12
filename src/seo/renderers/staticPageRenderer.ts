@@ -255,18 +255,6 @@ export function renderDisclaimer(settings: any): string {
   return renderStandardLegalLayout(heading, 'Notice Type', 'Liability Disclaimer', 'Support Desk', email, content);
 }
 
-export function renderSafetyStatus(slug: string = ''): string {
-  return `
-    <div class="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-      <h1 class="text-lg font-bold text-zinc-800 dark:text-zinc-200 mb-2">Resource Node Updating</h1>
-      <p class="text-xs text-zinc-500 mb-6 max-w-sm">The requested resource index for "${escapeHtml(slug)}" is syncing. Please check back shortly or explore the app directory.</p>
-      <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-wider transition-all hover:opacity-90">
-        Return to Hub
-      </a>
-    </div>
-  `;
-}
-
 export function render404(urlPath: string, settings: any): string {
   const siteTitle = getField(settings, 'site_title') || '';
   return `

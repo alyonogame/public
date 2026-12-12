@@ -636,55 +636,12 @@ function isIosBelow16_4(ua: string): boolean {
   return major < 16 || (major === 16 && minor < 4);
 }
 
-function extractHostname(raw: string | undefined): string {
-  const first = String(raw || '').split(',')[0].trim().toLowerCase();
-  if (!first) return '';
-  const bracketed = first.match(/^\[([^\]]+)\](?::\d+)?$/);
-  if (bracketed) return bracketed[1];
-  const colonCount = (first.match(/:/g) || []).length;
-  if (colonCount === 1) {
-    return first.slice(0, first.indexOf(':'));
-  }
-  return first;
-}
-
-function isLoopbackOrInternalHost(hostname: string): boolean {
-  const clean = extractHostname(hostname);
-  if (!clean) return true;
-  if (
-    clean === 'localhost' ||
-    clean === '127.0.0.1' ||
-    clean === '::1' ||
-    clean === '0.0.0.0' ||
-    clean.endsWith('.localhost') ||
-    clean.endsWith('.local') ||
-    clean.endsWith('.internal')
-  ) {
-    return true;
-  }
-  // Single-label internal Docker/container service hostnames (e.g. `app`, `web`, `server`)
-  if (/^[a-z0-9-]+$/.test(clean)) {
-    return true;
-  }
-  const ipv4 = clean.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const a = Number(ipv4[1]);
-    const b = Number(ipv4[2]);
-    if (a === 127 || a === 10 || a === 0) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 169 && b === 254) return true;
-  }
-  return false;
-}
-
 function isDevOrPreviewHost(hostname: string): boolean {
-  const clean = extractHostname(hostname);
+  const clean = hostname.trim().toLowerCase().split(':')[0];
   return (
     clean === 'localhost' ||
     clean === '127.0.0.1' ||
-    clean === '::1' ||
+    clean === '[::1]' ||
     clean.endsWith('.run.app')
   );
 }
@@ -725,8 +682,8 @@ function resolveRequestHostname(
   trustedForwardedCf: boolean
 ): string {
   const h = ctx.headers;
-  const hostHdr = extractHostname(h['host']);
-  const xfhHdr = extractHostname(h['x-forwarded-host']);
+  const hostHdr = (h['host'] || '').split(',')[0].trim().toLowerCase().split(':')[0];
+  const xfhHdr = (h['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase().split(':')[0];
 
   if (trustedForwardedCf) {
     return xfhHdr || hostHdr;
@@ -735,10 +692,9 @@ function resolveRequestHostname(
     return hostHdr || xfhHdr;
   }
   // Without verified X-CF-Auth on Express/Vercel, never let spoofed X-Forwarded-Host: localhost or *.run.app
-  // downgrade a real public Host header. Only promote X-Forwarded-Host when Host is missing or loopback/internal
-  // (e.g. cloudflared tunnel / local reverse proxy forwarding to 127.0.0.1, [::1], 0.0.0.0, Docker service name, or RFC1918 IP).
+  // downgrade a real Host header. Only promote x-forwarded-host when Host is missing or local proxy forwarding to a non-dev host.
   if (
-    (!hostHdr || isLoopbackOrInternalHost(hostHdr)) &&
+    (!hostHdr || hostHdr === 'localhost' || hostHdr === '127.0.0.1') &&
     xfhHdr &&
     !isDevOrPreviewHost(xfhHdr)
   ) {
@@ -780,14 +736,14 @@ export function evaluateGateG1(
   // 1. Origin Auth (X-CF-Auth on Express/Vercel adapters) — verified before trusting forwarded headers
   const expectedCfAuth = (env.X_CF_AUTH_SECRET || '').trim();
   const providedCfAuth = h['x-cf-auth'];
-  const hostCandidate = extractHostname(h['host']);
+  const hostCandidate = (h['host'] || '').split(',')[0].trim().toLowerCase().split(':')[0];
   const cleanIp = String(ctx.ip || '').trim().toLowerCase();
   const isLoopbackIp =
     cleanIp === '127.0.0.1' ||
     cleanIp === '::1' ||
     cleanIp === '::ffff:127.0.0.1';
   const isLocalHostOrigin =
-    (hostCandidate === 'localhost' || hostCandidate === '127.0.0.1' || hostCandidate === '::1') &&
+    (hostCandidate === 'localhost' || hostCandidate === '127.0.0.1') &&
     (!isProductionGateEnv(env) || isLoopbackIp);
   let trustedForwardedCf = false;
 

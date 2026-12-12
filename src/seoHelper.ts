@@ -749,7 +749,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     favicon32,
     favicon16,
     favicon180,
-    jsonLdSchema: '',
+    jsonLdSchema,
     isNotFound,
     isNoIndex,
     getField,
@@ -839,11 +839,9 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   }
 
-  // Place inline/compiled CSS + critical CSS ahead of heavy JSON-LD structured data and window.__INITIAL_DATA__
-  // so the browser builds the CSSOM immediately in the first TCP window before parsing JSON payloads.
+  // Place inline/compiled CSS + critical CSS immediately before window.__INITIAL_DATA__ so styles and HTML load together
   const cssPrefix = `${extractedViteCssBlock ? extractedViteCssBlock + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
-  const structuredDataBlock = (!isNotFound && !isNoIndex && pageType !== 'gateway' && jsonLdSchema) ? `${jsonLdSchema}\n    ` : '';
-  const trailingHeadPayload = `${cssPrefix}${structuredDataBlock}${initialDataScript}`;
+  const trailingHeadPayload = `${cssPrefix}${initialDataScript}`;
   if (finalHtml.includes('<!--INITIAL_DATA_SCRIPT-->')) {
     finalHtml = finalHtml.replace('<!--INITIAL_DATA_SCRIPT-->', trailingHeadPayload);
   } else if (finalHtml.includes('</head>')) {

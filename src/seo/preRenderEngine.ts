@@ -136,7 +136,7 @@ export async function getPagePreRender(urlPath: string, data: any): Promise<stri
   } else if (cleanPathLower === '/faq' || cleanPathLower === '/faqs') {
     bodyHtml = renderers.renderFaqPage(settings);
   } else if (cleanPathLower === '/safety' || cleanPathLower === '/safety-status') {
-    bodyHtml = renderers.renderSafetyStatus();
+    bodyHtml = renderers.renderResponsibility(settings);
   } else if (cleanPathLower.startsWith('/moreinfo/')) {
     const parts = cleanPathLower.split('/');
     const slug = parts[parts.length - 1];

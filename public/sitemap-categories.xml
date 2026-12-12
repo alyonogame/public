@@ -1,15 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://example.com/categories</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/categories</loc>
+    <lastmod>2026-12-12T08:16:23+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>AllYonoGame - Categories</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/new-apps</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/new-apps</loc>
+    <lastmod>2026-12-12T08:16:23+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>AllYonoGame - New Apps</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/category/yono-slots</loc>
+    <lastmod>2026-12-12T08:16:23+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797063375/uploads/zgzv2ntnwfj8wgjoju34.webp</image:loc>
+      <image:title>AllYonoGame - Yono Slots</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/category/yono-cards</loc>
+    <lastmod>2026-12-12T06:23:01+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>AllYonoGame - Yono Cards</image:title>
+    </image:image>
   </url>
 </urlset>
