@@ -117,6 +117,7 @@ jobs:
             "SEO_ARCHITECTURE.md"
             "SEO_MAP.md"
             "AI_SEO_CHEAT_SHEET.md"
+            "CLOUDFLARE_OPTIMIZATION_GUIDE.md"
             "metadata.json"
             "src/lib/public_backup.json"
           )
@@ -250,7 +251,7 @@ jobs:
                   cp -f src/lib/communityCatalogStats.json /tmp/public_catalog_preserve/communityCatalogStats.json 2>/dev/null || true
                   cp -f src/lib/communityStaticReviews.json /tmp/public_catalog_preserve/communityStaticReviews.json 2>/dev/null || true
                   cp -f public/sitemap*.xml* /tmp/public_catalog_preserve/sitemaps/ 2>/dev/null || true
-                  cp -f public/robots.txt /tmp/public_catalog_preserve/sitemaps/robots.txt 2>/dev/null || true
+                  cp -f public/robots.txt /tmp/public_catalog_preserve/prev_robots.txt 2>/dev/null || true
                   if node -e 'const d=JSON.parse(require("fs").readFileSync("src/lib/staticData.json","utf8")); process.exit((String(d?.settings?.logo_url||"").trim()||String(d?.settings?.favicon_url||"").trim())?0:1)' 2>/dev/null; then
                     cp -f public/site.webmanifest /tmp/public_catalog_preserve/sitemaps/site.webmanifest 2>/dev/null || true
                     cp -f public/opensearch.xml /tmp/public_catalog_preserve/sitemaps/opensearch.xml 2>/dev/null || true
@@ -273,6 +274,20 @@ jobs:
                 [ -f "/tmp/public_catalog_preserve/communityStaticReviews.json" ] && cp -f /tmp/public_catalog_preserve/communityStaticReviews.json src/lib/communityStaticReviews.json 2>/dev/null || true
                 cp -f /tmp/public_catalog_preserve/sitemaps/* public/ 2>/dev/null || true
                 cp -f /tmp/public_catalog_preserve/icons/* public/ 2>/dev/null || true
+                # Keep the updated source public/robots.txt rules, only preserving the target domain in the Sitemap line
+                if [ -f "public/robots.txt" ] && [ -f "/tmp/public_catalog_preserve/prev_robots.txt" ]; then
+                  node -e '
+                    const fs = require("fs");
+                    const prev = fs.readFileSync("/tmp/public_catalog_preserve/prev_robots.txt", "utf8");
+                    const m = prev.match(/^Sitemap:\s*(https?:\/\/[^/\s]+)\//mi);
+                    if (m && m[1]) {
+                      const origin = m[1].replace(/\/+$/, "");
+                      const cur = fs.readFileSync("public/robots.txt", "utf8");
+                      const next = cur.replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${origin}/$1`);
+                      fs.writeFileSync("public/robots.txt", next, "utf8");
+                    }
+                  ' 2>/dev/null || true
+                fi
               fi
 
               # Always strip any stale/deleted turnstile_site_key or turnstile_secret_key from staticData.json and staticData.ts in public repo

@@ -113,16 +113,12 @@ export function buildMetaTags(params: MetaBuilderParams): string {
 
   const iconLinksHtml = hasBrandIcon
     ? `
-    <link data-rh="true" rel="icon" type="image/x-icon" sizes="48x48" href="${escapeHtml(resolvedFaviconIco)}">
+    <link data-rh="true" rel="icon" type="image/x-icon" href="${escapeHtml(resolvedFaviconIco)}" sizes="any">
     <link data-rh="true" rel="icon" type="image/png" sizes="48x48" href="${escapeHtml(resolvedFavicon48)}">
     <link data-rh="true" rel="icon" type="image/png" sizes="96x96" href="${escapeHtml(resolvedFavicon96)}">
     <link data-rh="true" rel="icon" type="image/png" sizes="144x144" href="${escapeHtml(resolvedFavicon144)}">
     <link data-rh="true" rel="icon" type="image/png" sizes="192x192" href="${escapeHtml(resolvedFavicon192)}">
-    <link data-rh="true" rel="icon" type="image/png" sizes="512x512" href="${escapeHtml(resolvedFavicon512)}">
-    <link data-rh="true" rel="icon" type="image/png" sizes="32x32" href="${escapeHtml(resolvedFavicon32)}">
-    <link data-rh="true" rel="icon" type="image/png" sizes="16x16" href="${escapeHtml(resolvedFavicon16)}">
-    <link data-rh="true" rel="shortcut icon" type="image/x-icon" href="${escapeHtml(resolvedFaviconIco)}">
-    <link data-rh="true" rel="apple-touch-icon" type="image/png" sizes="180x180" href="${escapeHtml(resolvedFavicon180)}">
+    <link data-rh="true" rel="apple-touch-icon" sizes="180x180" href="${escapeHtml(resolvedFavicon180)}">
     <link data-rh="true" rel="manifest" href="/site.webmanifest">`
     : `
     <link data-rh="true" rel="icon" href="data:,">

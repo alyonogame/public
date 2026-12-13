@@ -1,16 +1,26 @@
+# Agency-grade robots.txt
+# Sitemaps are intentionally crawlable so search engines can parse URLs and read X-Robots-Tag: noindex, follow.
+# Never block *.xml, /assets/, or favicon files.
+
 User-agent: Googlebot
 Allow: /
 Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
 Disallow: /api/
 Disallow: /admin/
+Disallow: /masterworld/
 Disallow: /login/
 Disallow: /moreinfo/
-Disallow: /moreinfo/*
 Disallow: /safety
 Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
 
 User-agent: Googlebot-Image
 Allow: /
+Disallow: /admin/
+Disallow: /moreinfo/
 
 User-agent: Google-Favicon
 Allow: /
@@ -18,18 +28,16 @@ Allow: /
 User-agent: *
 Allow: /
 Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
 Disallow: /api/
 Disallow: /admin/
+Disallow: /masterworld/
 Disallow: /login/
 Disallow: /moreinfo/
-Disallow: /moreinfo/*
 Disallow: /safety
 Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
 
-Sitemap: https://my.alyonogame.com/sitemap.xml
-Sitemap: https://my.alyonogame.com/sitemap-apps.xml
-Sitemap: https://my.alyonogame.com/sitemap-categories.xml
-Sitemap: https://my.alyonogame.com/sitemap-news.xml
-Sitemap: https://my.alyonogame.com/sitemap-static.xml
-Sitemap: https://my.alyonogame.com/sitemap-videos.xml
-Sitemap: https://my.alyonogame.com/sitemap-developers.xml
+Sitemap: /sitemap.xml

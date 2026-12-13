@@ -155,11 +155,11 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+          "value": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800"
         },
         {
-          "key": "Expires",
-          "value": "Thu, 31 Dec 2026 23:59:59 GMT"
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
         },
         {
           "key": "Vary",
@@ -175,12 +175,16 @@
           "value": "application/manifest+json; charset=utf-8"
         },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
+          "key": "X-Robots-Tag",
+          "value": "noindex"
         },
         {
-          "key": "Expires",
-          "value": "Thu, 31 Dec 2026 23:59:59 GMT"
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
         }
       ]
     },
@@ -192,17 +196,8 @@
           "value": "text/plain; charset=utf-8"
         },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=3600, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
-      "source": "/(sitemap.*\\.xml|rss\\.xml|opensearch\\.xml)",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/xml; charset=utf-8"
+          "key": "X-Robots-Tag",
+          "value": "noindex"
         },
         {
           "key": "X-Content-Type-Options",
@@ -210,7 +205,49 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=60, s-maxage=60, stale-while-revalidate=600"
+          "value": "public, max-age=300, stale-while-revalidate=3600"
+        }
+      ]
+    },
+    {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(sitemap.*\\.xml(?:\\.gz)?|rss\\.xml|opensearch\\.xml)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml; charset=utf-8"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, must-revalidate"
         },
         {
           "key": "Vary",

@@ -428,14 +428,26 @@ function adminAuthDevPlugin(env: Record<string, string>) {
           const HOST = (env.PUBLIC_DOMAIN || env.VITE_PUBLIC_DOMAIN || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim().replace(/\/+$/, '');
 
           if (req.url === '/robots.txt') {
-            res.writeHead(200, { 'Content-Type': 'text/plain' });
-            res.end(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /login/\nDisallow: /moreinfo/\n${HOST ? `\nSitemap: ${HOST}/sitemap.xml\nSitemap: ${HOST}/sitemap-categories.xml\nSitemap: ${HOST}/sitemap-news.xml\nSitemap: ${HOST}/sitemap-apps.xml\n` : ''}`);
+            res.writeHead(200, {
+              'Content-Type': 'text/plain; charset=utf-8',
+              'X-Robots-Tag': 'noindex',
+              'X-Content-Type-Options': 'nosniff',
+            });
+            res.end(
+              `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n${HOST ? `\nSitemap: ${HOST}/sitemap.xml\n` : ''}`
+            );
             return;
           }
 
+          const xmlDevHeaders = {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'X-Robots-Tag': 'noindex, follow',
+            'X-Content-Type-Options': 'nosniff',
+          };
+
           if (req.url === '/sitemap.xml' || req.url === '/sitemap_index.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateMasterSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateMasterSitemapXml(staticData.apps || [], staticData.news || [], staticData.videos || [], HOST, staticData.settings || {}));
             });
             return;
@@ -443,7 +455,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-categories.xml' || req.url === '/sitemap_categories.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateCategoriesSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateCategoriesSitemapXml(staticData.apps || [], staticData.settings || {}, HOST));
             });
             return;
@@ -451,7 +463,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-news.xml' || req.url === '/sitemap_news.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateNewsSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateNewsSitemapXml(staticData.news || [], HOST));
             });
             return;
@@ -459,7 +471,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-apps.xml' || req.url === '/sitemap_apps.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateAppsSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateAppsSitemapXml(staticData.apps || [], HOST));
             });
             return;
@@ -467,7 +479,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-static.xml' || req.url === '/sitemap_static.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateStaticSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateStaticSitemapXml(HOST));
             });
             return;
@@ -475,7 +487,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-videos.xml' || req.url === '/sitemap_videos.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateVideosSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateVideosSitemapXml(staticData.videos || [], HOST));
             });
             return;
@@ -483,7 +495,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
 
           if (req.url === '/sitemap-developers.xml' || req.url === '/sitemap_developers.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateDevelopersSitemapXml }) => {
-              res.writeHead(200, { 'Content-Type': 'application/xml' });
+              res.writeHead(200, xmlDevHeaders);
               res.end(generateDevelopersSitemapXml(HOST));
             });
             return;

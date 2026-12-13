@@ -128,18 +128,30 @@ const Meta: React.FC<MetaProps> = ({
     // 2b. Synchronize Favicon, Apple Touch Icon, and Google Search Result Multi-Size Icons in <head>
     const hasBrandIcon = Boolean(iconSet.masterFavicon || iconSet.masterLogo);
     if (!hasBrandIcon) {
-      document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(el => el.remove());
-      const blankIcon = document.createElement('link');
-      blankIcon.setAttribute('rel', 'icon');
-      blankIcon.setAttribute('href', 'data:,');
-      document.head.appendChild(blankIcon);
+      // Never wipe valid server-rendered brand favicons while client settings are still hydrating
+      const hasExistingServerBrandIcon = Boolean(
+        document.head.querySelector('link[rel="icon"]:not([href="data:,"])')
+      );
+      if (!hasExistingServerBrandIcon) {
+        document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(el => el.remove());
+        const blankIcon = document.createElement('link');
+        blankIcon.setAttribute('rel', 'icon');
+        blankIcon.setAttribute('href', 'data:,');
+        document.head.appendChild(blankIcon);
+      }
     } else {
-      document.head.querySelectorAll('link[rel="icon"][href="data:,"], link[rel="icon"][type="image/svg+xml"], link[rel="icon"]:not([sizes])').forEach(el => el.remove());
+      document.head
+        .querySelectorAll(
+          'link[rel="icon"][href="data:,"], link[rel="icon"][type="image/svg+xml"], link[rel="icon"][sizes="16x16"], link[rel="icon"][sizes="32x32"], link[rel="icon"][sizes="512x512"], link[rel="shortcut icon"]'
+        )
+        .forEach(el => el.remove());
       const upsertIconLink = (rel: string, sizes: string | null, type: string | null, href: string) => {
         if (!href) return;
-        const selector = sizes
-          ? `link[rel="${rel}"][sizes="${sizes}"][type="${type || ''}"]`
-          : `link[rel="${rel}"]:not([sizes])`;
+        const selector = sizes && type
+          ? `link[rel="${rel}"][sizes="${sizes}"][type="${type}"]`
+          : sizes
+            ? `link[rel="${rel}"][sizes="${sizes}"]`
+            : `link[rel="${rel}"]:not([sizes])`;
         let linkEl = document.head.querySelector(selector) as HTMLLinkElement | null;
         if (!linkEl) {
           linkEl = document.createElement('link');
@@ -159,16 +171,12 @@ const Meta: React.FC<MetaProps> = ({
         linkEl.setAttribute('href', href);
       };
       const sameOriginPrefix = origin || '';
-      upsertIconLink('icon', '48x48', 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
+      upsertIconLink('icon', 'any', 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
       upsertIconLink('icon', '48x48', 'image/png', `${sameOriginPrefix}/favicon-48x48.png`);
       upsertIconLink('icon', '96x96', 'image/png', `${sameOriginPrefix}/favicon-96x96.png`);
       upsertIconLink('icon', '144x144', 'image/png', `${sameOriginPrefix}/favicon-144x144.png`);
       upsertIconLink('icon', '192x192', 'image/png', `${sameOriginPrefix}/android-chrome-192x192.png`);
-      upsertIconLink('icon', '512x512', 'image/png', `${sameOriginPrefix}/android-chrome-512x512.png`);
-      upsertIconLink('icon', '32x32', 'image/png', `${sameOriginPrefix}/favicon-32x32.png`);
-      upsertIconLink('icon', '16x16', 'image/png', `${sameOriginPrefix}/favicon-16x16.png`);
-      upsertIconLink('shortcut icon', null, 'image/x-icon', `${sameOriginPrefix}/favicon.ico`);
-      upsertIconLink('apple-touch-icon', '180x180', 'image/png', `${sameOriginPrefix}/apple-touch-icon.png`);
+      upsertIconLink('apple-touch-icon', '180x180', null, `${sameOriginPrefix}/apple-touch-icon.png`);
     }
 
     if (!isIndexable) {

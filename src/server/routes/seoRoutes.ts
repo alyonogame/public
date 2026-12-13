@@ -48,6 +48,8 @@ async function getLiveData() {
 function sendXmlOrGzip(req: Request, res: Response, rawXml: string, maxAgeSeconds: number = 60) {
   const xml = enforceNonWwwXml(rawXml);
   res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${Math.min(maxAgeSeconds, 60)}, must-revalidate`);
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Vary', 'Accept-Encoding');
   if (req.path.endsWith('.gz')) {
     const gzBuffer = zlib.gzipSync(Buffer.from(xml, 'utf8'), { level: 9 });
@@ -56,7 +58,7 @@ function sendXmlOrGzip(req: Request, res: Response, rawXml: string, maxAgeSecond
     res.send(gzBuffer);
     return;
   }
-  res.type('application/xml');
+  res.type('application/xml; charset=utf-8');
   res.send(xml);
 }
 
@@ -185,7 +187,9 @@ seoRouter.get('/site.webmanifest', async (req, res) => {
   const hasCustomBrand = Boolean(icons.masterFavicon || icons.masterLogo);
 
   res.setHeader('Cache-Control', hasCustomBrand ? 'public, max-age=3600, s-maxage=3600' : 'no-cache, no-store, must-revalidate');
-  res.type('application/manifest+json');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.type('application/manifest+json; charset=utf-8');
   res.json({
     id: '/',
     start_url: '/',
@@ -280,58 +284,50 @@ ${iconTags}  <Url type="text/html" template="${host}/?q={searchTerms}"/>
 });
 
 seoRouter.get('/robots.txt', (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, must-revalidate');
-  res.type('text/plain');
-  const namedAgents = [
-    'Googlebot',
-    'Googlebot-Image',
-    'Google-Favicon',
-    'Bingbot',
-    'Applebot',
-    'DuckDuckBot',
-    'Baiduspider',
-    'YandexBot',
-    'SemrushBot',
-    'AhrefsBot',
-    'GPTBot',
-    'ClaudeBot',
-    'PerplexityBot',
-  ];
-  const blockRules = `Allow: /
-Allow: /api/v1/public/
-Disallow: /api/
-Disallow: /admin/
-Disallow: /login/
-Disallow: /moreinfo/
-Disallow: /moreinfo/*
-Disallow: /safety
-Disallow: /safety-status`;
-
-  const agentBlocks = namedAgents
-    .map((ua) => `User-agent: ${ua}\n${blockRules}`)
-    .join('\n\n');
-
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.type('text/plain; charset=utf-8');
   const host = resolveHost(req);
-  res.send(`User-agent: *
+  res.send(`User-agent: Googlebot
 Allow: /
 Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
 Disallow: /api/
 Disallow: /admin/
+Disallow: /masterworld/
 Disallow: /login/
 Disallow: /moreinfo/
-Disallow: /moreinfo/*
 Disallow: /safety
 Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
 
-${agentBlocks}
+User-agent: Googlebot-Image
+Allow: /
+Disallow: /admin/
+Disallow: /moreinfo/
+
+User-agent: Google-Favicon
+Allow: /
+
+User-agent: *
+Allow: /
+Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
+Disallow: /api/
+Disallow: /admin/
+Disallow: /masterworld/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /safety
+Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
 
 Sitemap: ${host}/sitemap.xml
-Sitemap: ${host}/sitemap-news.xml
-Sitemap: ${host}/sitemap-apps.xml
-Sitemap: ${host}/sitemap-categories.xml
-Sitemap: ${host}/sitemap-static.xml
-Sitemap: ${host}/sitemap-videos.xml
-Sitemap: ${host}/sitemap-developers.xml
 `);
 });
 
@@ -422,8 +418,10 @@ seoRouter.get(['/sitemap-categories.xml', '/sitemap_categories.xml', '/sitemap-c
 seoRouter.get('/rss.xml', async (req, res) => {
   const host = resolveHost(req);
   res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Vary', 'Accept-Encoding');
-  res.type('application/xml');
+  res.type('application/xml; charset=utf-8');
   const data = await getLiveData();
   const settings = data?.settings || {};
   const siteTitle = (settings.site_title || process.env.VITE_SITE_NAME || '').trim();

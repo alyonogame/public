@@ -969,3 +969,185 @@ test('GitHub Sync bundles include every public runtime dependency and honor Admi
   }
 });
 
+test('XML sitemaps enforce X-Robots-Tag: noindex, follow across all layers, robots.txt stays crawlable, and Google Search favicons follow 48px-multiple guidelines', async () => {
+  const rootDir = process.cwd();
+  const headersSrc = fs.readFileSync(path.join(rootDir, 'public/_headers'), 'utf8');
+  const robotsSrc = fs.readFileSync(path.join(rootDir, 'public/robots.txt'), 'utf8');
+  const vercelSrc = fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8');
+  const mwSrc = fs.readFileSync(path.join(rootDir, 'functions/_middleware.js'), 'utf8');
+  const seoRoutesSrc = fs.readFileSync(path.join(rootDir, 'src/server/routes/seoRoutes.ts'), 'utf8');
+
+  // 1. No layer may ever send X-Robots-Tag: all on sitemaps
+  assert.ok(!mwSrc.includes("'X-Robots-Tag', 'all'"), 'functions/_middleware.js must never emit X-Robots-Tag: all');
+
+  // 2. All layers send X-Robots-Tag: noindex, follow for XML sitemaps
+  assert.ok(/\/\*\.xml[\s\S]*?X-Robots-Tag:\s*noindex,\s*follow/.test(headersSrc), 'public/_headers must set X-Robots-Tag: noindex, follow on /*.xml');
+  assert.ok(/\/\*\.xml\.gz[\s\S]*?X-Robots-Tag:\s*noindex,\s*follow/.test(headersSrc), 'public/_headers must set X-Robots-Tag: noindex, follow on /*.xml.gz');
+  assert.ok(vercelSrc.includes('"value": "noindex, follow"'), 'vercel.json must set X-Robots-Tag: noindex, follow on XML sitemaps');
+  assert.ok(!vercelSrc.includes('31 Dec 2026'), 'vercel.json must not retain expiring 2026 Expires headers');
+  assert.ok(seoRoutesSrc.includes("res.setHeader('X-Robots-Tag', 'noindex, follow')"), 'seoRoutes.ts must set X-Robots-Tag: noindex, follow on XML sitemaps and RSS');
+
+  // 3. Agency-grade robots.txt rules: sitemaps & favicons crawlable, private/search-query paths disallowed
+  assert.ok(!/Disallow:\s*\/?\*\.xml/i.test(robotsSrc), 'robots.txt must NEVER disallow *.xml sitemaps');
+  assert.ok(!/Disallow:\s*\/sitemap/i.test(robotsSrc), 'robots.txt must NEVER disallow /sitemap*');
+  assert.ok(!/Disallow:\s*\/favicon/i.test(robotsSrc), 'robots.txt must NEVER disallow /favicon*');
+  assert.ok(robotsSrc.includes('User-agent: Google-Favicon') && robotsSrc.includes('User-agent: Googlebot-Image'));
+  assert.ok(robotsSrc.includes('Allow: /sitemap.xml'));
+  assert.ok(robotsSrc.includes('Sitemap: /sitemap.xml'));
+  assert.ok(!robotsSrc.includes('https://example.com'), 'Master public/robots.txt must remain white-label');
+
+  // 4. Execute Cloudflare Pages _middleware.js onRequest directly to verify headers & favicon healing
+  const { onRequest } = await import('../../../functions/_middleware.js');
+
+  const sitemapRes = await onRequest({
+    request: new Request('https://brand.test/sitemap-categories.xml'),
+    env: {},
+    next: async () => new Response('<?xml version="1.0"?><urlset><url><loc>https://example.com/categories</loc></url></urlset>', {
+      status: 200,
+      headers: { 'Content-Type': 'application/xml; charset=utf-8' }
+    })
+  });
+  assert.equal(sitemapRes.status, 200);
+  assert.equal(sitemapRes.headers.get('x-robots-tag'), 'noindex, follow');
+  assert.equal(sitemapRes.headers.get('content-type'), 'application/xml; charset=utf-8');
+  const sitemapXml = await sitemapRes.text();
+  assert.ok(sitemapXml.includes('https://brand.test/categories'));
+
+  const robotsRes = await onRequest({
+    request: new Request('https://brand.test/robots.txt'),
+    env: {},
+    next: async () => new Response(robotsSrc, {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    })
+  });
+  assert.equal(robotsRes.status, 200);
+  assert.equal(robotsRes.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(robotsRes.headers.get('x-robots-tag'), 'noindex');
+  const robotsBody = await robotsRes.text();
+  assert.ok(robotsBody.includes('Sitemap: https://brand.test/sitemap.xml'));
+
+  const aiCatalogRes = await onRequest({
+    request: new Request('https://brand.test/ai-catalog.json'),
+    env: {},
+    next: async () => new Response('{"name":"test"}', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    })
+  });
+  assert.equal(aiCatalogRes.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(aiCatalogRes.headers.get('x-robots-tag'), 'noindex');
+
+  const searchQueryRes = await onRequest({
+    request: new Request('https://brand.test/?q=poker'),
+    env: {},
+    next: async () => new Response('<!doctype html><html><head><title>Home</title></head><body></body></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    })
+  });
+  assert.equal(searchQueryRes.headers.get('x-robots-tag'), 'noindex, follow');
+
+  const healedHtmlRes = await onRequest({
+    request: new Request('https://brand.test/'),
+    env: { VITE_SITE_LOGO_URL: 'https://res.cloudinary.com/demo/image/upload/v1/brand.png', VITE_SITE_NAME: 'BrandTest' },
+    next: async () => new Response('<!doctype html><html><head><link data-rh="true" rel="icon" href="data:,"></head><body></body></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    })
+  });
+  const healedHtml = await healedHtmlRes.text();
+  assert.ok(!healedHtml.includes('href="data:,"'), 'Edge branding heal must replace blank data:, icon');
+  assert.ok(healedHtml.includes('href="https://brand.test/favicon-48x48.png"'));
+  assert.ok(healedHtml.includes('href="https://brand.test/favicon.ico"'));
+  assert.ok(!healedHtml.includes('sizes="16x16"'), 'Healed icons must not emit discouraged 16x16 favicon');
+
+  // 5. SSR injectSeoTags emits Google-compliant 48px-multiple favicons (no 16x16 / 32x32)
+  const ssrBrand = await injectSeoTags(BASE_TEMPLATE, '/', 'https://brand.test', '', MOCK_DATASET);
+  assert.ok(ssrBrand.html.includes('href="https://brand.test/favicon.ico" sizes="any"'));
+  assert.ok(ssrBrand.html.includes('sizes="48x48" href="https://brand.test/favicon-48x48.png"'));
+  assert.ok(ssrBrand.html.includes('sizes="96x96" href="https://brand.test/favicon-96x96.png"'));
+  assert.ok(ssrBrand.html.includes('sizes="144x144" href="https://brand.test/favicon-144x144.png"'));
+  assert.ok(ssrBrand.html.includes('sizes="192x192" href="https://brand.test/android-chrome-192x192.png"'));
+  assert.ok(ssrBrand.html.includes('rel="apple-touch-icon" sizes="180x180"'));
+  assert.ok(!ssrBrand.html.includes('sizes="16x16"'), 'SSR head must not emit Google-discouraged 16x16 favicon');
+  assert.ok(!ssrBrand.html.includes('sizes="32x32"'), 'SSR head must not emit non-48px-multiple 32x32 favicon');
+});
+
+test('Cloudflare Pages build, edge middleware, _headers, and split-sync enforce artifact isolation, lean deploys, and preview noindex', async () => {
+  const rootDir = process.cwd();
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const compressSrc = fs.readFileSync(path.join(rootDir, 'scripts/compress-dist.ts'), 'utf8');
+  const splitSyncYml = fs.readFileSync(path.join(rootDir, '.github/workflows/split-sync.yml'), 'utf8');
+  const headersSrc = fs.readFileSync(path.join(rootDir, 'public/_headers'), 'utf8');
+
+  // 1. package.json skips dist/server.cjs and build-api.js when CF_PAGES=1
+  assert.ok(
+    pkg.scripts.build.includes('test "$CF_PAGES" != "1" && test -f server.ts'),
+    'package.json build script must skip dist/server.cjs on CF_PAGES=1 so Node bundles are never uploaded to Cloudflare static CDN'
+  );
+  assert.ok(
+    pkg.scripts.build.includes('test "$CF_PAGES" != "1" && test -f scripts/build-api.js'),
+    'package.json build script must skip Vercel-only build-api.js on CF_PAGES=1'
+  );
+
+  // 2. scripts/compress-dist.ts skips redundant .gz/.br sibling generation on CF_PAGES=1
+  assert.ok(
+    compressSrc.includes("process.env.CF_PAGES === '1'"),
+    'scripts/compress-dist.ts must skip redundant .gz/.br sibling files on CF_PAGES=1 to protect Cloudflare Pages 20,000-file limit'
+  );
+
+  // 3. split-sync.yml isolates CLOUDFLARE_OPTIMIZATION_GUIDE.md and preserves Sitemap domain without clobbering updated robots.txt rules
+  assert.ok(
+    splitSyncYml.includes('"CLOUDFLARE_OPTIMIZATION_GUIDE.md"'),
+    'split-sync.yml ADMIN_ONLY_FILES must include CLOUDFLARE_OPTIMIZATION_GUIDE.md'
+  );
+  assert.ok(
+    !splitSyncYml.includes('cp -f public/robots.txt /tmp/public_catalog_preserve/sitemaps/robots.txt'),
+    'split-sync.yml must not overwrite updated source public/robots.txt with stale target copy'
+  );
+  assert.ok(
+    splitSyncYml.includes('prev_robots.txt'),
+    'split-sync.yml must preserve only the target Sitemap origin into the updated public/robots.txt'
+  );
+
+  // 4. public/_headers covers exact security paths and stays well below Cloudflare Pages 100-rule limit
+  for (const exactPath of ['/moreinfo', '/moreinfo/*', '/admin', '/admin/*', '/masterworld', '/masterworld/*', '/login', '/login/*']) {
+    assert.ok(
+      headersSrc.includes(`\n${exactPath}\n`),
+      `public/_headers must include explicit no-store/noindex block for ${exactPath}`
+    );
+  }
+  const headerRuleBlocks = headersSrc
+    .split('\n')
+    .filter((line) => line.startsWith('/') && !line.startsWith('/#'));
+  assert.ok(
+    headerRuleBlocks.length <= 100,
+    `public/_headers must stay within Cloudflare Pages 100-rule limit (found ${headerRuleBlocks.length})`
+  );
+
+  // 5. Edge middleware hard-blocks /server.cjs, /.env, /.git and enforces noindex on *.pages.dev
+  const { onRequest } = await import('../../../functions/_middleware.js');
+  for (const blockedPath of ['/server.cjs', '/server.cjs.map', '/.env', '/.git/config']) {
+    const blockedRes = await onRequest({
+      request: new Request(`https://brand.test${blockedPath}`),
+      env: {},
+      next: async () => new Response('should-not-leak', { status: 200 }),
+    });
+    assert.equal(blockedRes.status, 404, `Edge middleware must hard-block ${blockedPath} with 404`);
+  }
+
+  const previewRes = await onRequest({
+    request: new Request('https://my-site.pages.dev/'),
+    env: {},
+    next: async () => new Response('<!doctype html><html><head><title>Preview</title></head><body></body></html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }),
+  });
+  assert.equal(
+    previewRes.headers.get('x-robots-tag'),
+    'noindex, nofollow, noarchive',
+    'Edge middleware must force X-Robots-Tag: noindex on *.pages.dev preview hosts'
+  );
+});

@@ -168,7 +168,17 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
 
     schemas.push(softwareAppSchema);
 
-    // 2. WebPage schema referencing the primary SoftwareApplication entity via @id
+    // 2. WebPage schema referencing the primary SoftwareApplication entity via @id and linking site Organization logo
+    const appOrgLogo = params.logoUrl
+      ? {
+          "logo": {
+            "@type": "ImageObject",
+            "url": params.logoUrl,
+            "width": 512,
+            "height": 512
+          }
+        }
+      : {};
     schemas.push({
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -178,6 +188,19 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       "headline": params.title,
       "description": desc,
       "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": `${hostOrigin}/#website`,
+        "name": params.siteTitle,
+        "url": hostOrigin
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": `${hostOrigin}/#organization`,
+        "name": params.siteTitle,
+        "url": hostOrigin,
+        ...appOrgLogo
+      },
       "mainEntity": {
         "@id": `${appPageUrl}#software`
       }
@@ -266,14 +289,19 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       },
       "publisher": {
         "@type": "Organization",
+        "@id": `${hostOrigin}/#organization`,
         "name": params.siteTitle,
         "url": hostOrigin,
-        "logo": {
-          "@type": "ImageObject",
-          "url": params.logoUrl,
-          "width": 512,
-          "height": 512
-        }
+        ...(params.logoUrl
+          ? {
+              "logo": {
+                "@type": "ImageObject",
+                "url": params.logoUrl,
+                "width": 512,
+                "height": 512
+              }
+            }
+          : {})
       }
     });
 
@@ -285,7 +313,13 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       "name": exactTitle,
       "headline": exactTitle,
       "description": desc,
-      "inLanguage": "en"
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": `${hostOrigin}/#website`,
+        "name": params.siteTitle,
+        "url": hostOrigin
+      }
     });
 
     schemas.push({

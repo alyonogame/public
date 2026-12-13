@@ -57,6 +57,13 @@ async function collectFiles(dir: string, fileList: string[] = []) {
 }
 
 export async function runCompression() {
+  if (process.env.CF_PAGES === '1' && process.env.VERCEL !== '1') {
+    console.log(
+      '[Compression] Cloudflare Pages environment detected (CF_PAGES=1). Skipping redundant .gz/.br sibling pre-compression because Cloudflare Edge applies Brotli/Gzip natively (keeps deploy lean and well under the 20,000-file Pages cap).'
+    );
+    return;
+  }
+
   const distDir = path.resolve(process.cwd(), 'dist');
   console.log('[Compression] Generating pre-compressed .gz and .br assets for maximum performance...');
   const start = Date.now();

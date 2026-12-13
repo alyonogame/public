@@ -47,21 +47,60 @@
   Access-Control-Allow-Origin: *
   Timing-Allow-Origin: *
 
-# 3. Web Crawler Acceleration (Sitemaps, RSS & Robots.txt)
+# 3. Web Crawler Acceleration (Sitemaps, RSS, OpenSearch, Robots.txt & Machine Metadata)
+# Sitemaps MUST remain crawlable (never blocked in robots.txt) while X-Robots-Tag: noindex, follow prevents them from appearing in Google Search results.
 /*.xml
+  Content-Type: application/xml; charset=utf-8
   Cache-Control: public, max-age=0, s-maxage=60, must-revalidate
   CDN-Cache-Control: public, max-age=60, must-revalidate
   Cloudflare-CDN-Cache-Control: public, max-age=60, must-revalidate
+  X-Robots-Tag: noindex, follow
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
+
+/*.xml.gz
+  Content-Type: application/gzip
+  Cache-Control: public, max-age=0, s-maxage=60, must-revalidate
+  CDN-Cache-Control: public, max-age=60, must-revalidate
+  Cloudflare-CDN-Cache-Control: public, max-age=60, must-revalidate
+  X-Robots-Tag: noindex, follow
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
 
 /robots.txt
+  Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=0, s-maxage=300, must-revalidate
   CDN-Cache-Control: public, max-age=300, must-revalidate
   Cloudflare-CDN-Cache-Control: public, max-age=300, must-revalidate
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
 
 /llms.txt
+  Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600, s-maxage=7200
   CDN-Cache-Control: public, max-age=7200
   Cloudflare-CDN-Cache-Control: public, max-age=7200
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+
+/ai-catalog.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600, s-maxage=7200
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+
+/.well-known/ai-catalog.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600, s-maxage=7200
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+
+/site.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=3600, s-maxage=3600
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Origin: *
 
 # 4. Prerendered HTML Page Delivery (Always-fresh HTML paired with immutable hashed /assets/* CSS & JS bundles)
 /app/*
@@ -178,13 +217,17 @@
   Cloudflare-CDN-Cache-Control: public, max-age=60, must-revalidate
   X-Robots-Tag: index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1
 
-/faqs
-  Cache-Control: public, max-age=0, must-revalidate
-  CDN-Cache-Control: public, max-age=60, must-revalidate
-  Cloudflare-CDN-Cache-Control: public, max-age=60, must-revalidate
-  X-Robots-Tag: index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1
-
 # 5. Clearance Gateway & Non-Indexed Security Routes (Strict no-store & noindex)
+/moreinfo
+  Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+
 /moreinfo/*
   Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
   CDN-Cache-Control: no-store, private
@@ -195,20 +238,52 @@
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin
 
+/admin
+  Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+
 /admin/*
   Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+
+/masterworld
+  Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+
+/masterworld/*
+  Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+
+/login
+  Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
 
 /login/*
   Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
 
 /safety
   Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
 
 /safety-status
   Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0
+  CDN-Cache-Control: no-store, private
+  Cloudflare-CDN-Cache-Control: no-store, private
   X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
 
 # 6. HTML entry point fallback (Always-fresh HTML paired with immutable /assets/* CSS & JS bundles)

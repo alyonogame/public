@@ -245,6 +245,8 @@ async function startServer() {
     const catalogPath = path.join(process.cwd(), 'public', 'ai-catalog.json');
     if (fs.existsSync(catalogPath)) {
       res.setHeader('Content-Type', 'application/ai-catalog+json; charset=utf-8');
+      res.setHeader('X-Robots-Tag', 'noindex');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.sendFile(catalogPath);
     }

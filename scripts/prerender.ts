@@ -290,8 +290,8 @@ async function syncStaticDataAndSitemaps() {
         if (hasRealPublicHost) {
           robotsTxt = robotsTxt
             .replace(/^Sitemap:\s*(?:https?:\/\/[^/\s]+)?\/([^\s]+)$/gm, `Sitemap: ${host}/$1`);
-          if (!/sitemap-categories\.xml/i.test(robotsTxt)) {
-            robotsTxt = `${robotsTxt.trimEnd()}\nSitemap: ${host}/sitemap-categories.xml\n`;
+          if (!/^Sitemap:/im.test(robotsTxt)) {
+            robotsTxt = `${robotsTxt.trimEnd()}\n\nSitemap: ${host}/sitemap.xml\n`;
           }
           fs.writeFileSync(robotsPath, robotsTxt, 'utf-8');
         }
