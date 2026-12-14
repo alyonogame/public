@@ -1,9 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://example.com/</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/app/joy-rummy</loc>
+    <lastmod>2026-12-14T09:04:12+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797148947/mve8t4tuakz8eujwfw5f.webp</image:loc>
+      <image:title>JOY RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/rummy-91</loc>
+    <lastmod>2026-12-14T08:59:01+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797148508/gei6ccu8mqynjpmkfrmk.webp</image:loc>
+      <image:title>RUMMY 91</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/rummy-77</loc>
+    <lastmod>2026-12-14T08:56:06+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797148111/e9jy4gk2rb0mvwbukcty.webp</image:loc>
+      <image:title>RUMMY 77</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/1-2-3-rummy</loc>
+    <lastmod>2026-12-14T08:51:40+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797095718/uploads/svvj2ywgjy4l87yjxrnt.png</image:loc>
+      <image:title>1 2 3 RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/jaiho-91</loc>
+    <lastmod>2026-12-14T08:47:54+00:00</lastmod>
     <changefreq>daily</changefreq>
-    <priority>1.0</priority>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797094879/uploads/xxdommc3q9rmkr7megwt.webp</image:loc>
+      <image:title>JAIHO 91</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/spin-dost</loc>
+    <lastmod>2026-12-14T08:08:23+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797063375/uploads/zgzv2ntnwfj8wgjoju34.webp</image:loc>
+      <image:title>SPIN DOST</image:title>
+    </image:image>
   </url>
 </urlset>
