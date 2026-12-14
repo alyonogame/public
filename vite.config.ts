@@ -878,6 +878,7 @@ export default defineConfig(({mode}) => {
     'src/types.ts',
     'src/typesPublic.ts',
     'src/lib/communityFirebase.ts',
+    'src/lib/contactUtils.ts',
     'src/lib/defaultLegalContent.ts',
     'src/lib/lazyWithRetry.ts',
     'src/lib/routePreloader.ts',

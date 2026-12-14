@@ -99,6 +99,7 @@ githubSyncRouter.get('/api/github-sync/public-core-files', (req, res) => {
       'src/lib/routePreloader.ts',
       'src/lib/utilsPublic.ts',
       'src/lib/defaultLegalContent.ts',
+      'src/lib/contactUtils.ts',
       'src/lib/communityReviewsData.ts',
       'src/lib/react-helmet-async-shim.tsx',
       'src/lib/gateConfig.ts',

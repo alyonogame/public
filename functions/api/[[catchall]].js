@@ -17,6 +17,7 @@ import {
   extractPkcs8Base64,
   buildFirestore403Hint,
 } from '../../src/lib/serviceAccountParser';
+import { validateContactSubmission } from '../../src/lib/contactUtils';
 
 const EDGE_SESSION_COOKIE = '__adm_sid';
 const EDGE_SESSION_LIFETIME_MS = 55 * 60 * 1000;
@@ -1251,11 +1252,31 @@ export async function onRequest(context) {
           readAppsFromFirestore ? edgeReadDoc('store_data', 'secure_links').catch(() => ({ exists: false, data: null })) : Promise.resolve({ exists: false, data: null }),
         ]);
 
+        const CLEARABLE_LEGAL_KEYS = new Set([
+          'about_content',
+          'privacy_content',
+          'terms_content',
+          'responsibility_content',
+          'report_removal_content',
+          'disclaimer_text',
+          'disclaimer_heading',
+          'ethics_discrimination_text',
+          'ethics_heading',
+          'important_notice',
+          'important_notice_heading',
+          'contact_content',
+          'support_email',
+          'helpline_telegram',
+          'contact_telegram_warning',
+          'contact_response_time_text',
+          'contact_directory_disclaimer_text',
+        ]);
         const mergeDefinedSettings = (base, incoming) => {
           if (!incoming || typeof incoming !== 'object') return base;
           const next = { ...base };
           for (const [k, v] of Object.entries(incoming)) {
-            if (v !== undefined && v !== null && v !== '') {
+            if (v === undefined || v === null) continue;
+            if (v !== '' || CLEARABLE_LEGAL_KEYS.has(k) || k.endsWith('_meta_title') || k.endsWith('_meta_description')) {
               next[k] = v;
             }
           }
@@ -1466,6 +1487,28 @@ export async function onRequest(context) {
     return new Response(JSON.stringify({ status: 'OK', videos: catalog.videos }), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+  }
+
+  if (url.pathname === '/api/v1/public/contact' && request.method === 'POST') {
+    let body = {};
+    try { body = JSON.parse(rawBody || '{}'); } catch (_) {}
+    const validation = validateContactSubmission({
+      name: body?.name ?? body?.username,
+      email: body?.email,
+      category: body?.category,
+      targetUrl: body?.targetUrl ?? body?.target_url,
+      message: body?.message ?? body?.comment,
+    });
+    if (!validation.ok) {
+      return new Response(JSON.stringify({ success: false, error: validation.error }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
+    return new Response(JSON.stringify({ success: true, persisted: false }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
 

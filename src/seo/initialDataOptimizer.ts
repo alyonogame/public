@@ -569,7 +569,13 @@ export function optimizeInitialDataForRoute(
   } else if (cleanPathLower === '/about') {
     routeSpecificKeys.push('about_meta_title', 'about_meta_description', 'about_content', 'about_us');
   } else if (cleanPathLower === '/contact') {
-    routeSpecificKeys.push('contact_meta_title', 'contact_meta_description', 'contact_content');
+    routeSpecificKeys.push(
+      'contact_meta_title',
+      'contact_meta_description',
+      'contact_telegram_warning',
+      'contact_response_time_text',
+      'contact_directory_disclaimer_text'
+    );
   } else if (cleanPathLower === '/privacy') {
     routeSpecificKeys.push('privacy_meta_title', 'privacy_meta_description', 'privacy_content');
   } else if (cleanPathLower === '/terms') {

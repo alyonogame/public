@@ -248,8 +248,28 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
       setTestingCloudinary(false);
     }
   };
+  const legalHydrationSig = [
+    settings.about_content?.length || 0,
+    settings.privacy_content?.length || 0,
+    settings.terms_content?.length || 0,
+    settings.responsibility_content?.length || 0,
+    settings.report_removal_content?.length || 0,
+    settings.disclaimer_text?.length || 0,
+    settings.disclaimer_heading?.length || 0,
+    settings.ethics_discrimination_text?.length || 0,
+    settings.ethics_heading?.length || 0,
+    settings.important_notice?.length || 0,
+    settings.important_notice_heading?.length || 0,
+    settings.contact_content?.length || 0,
+    settings.support_email?.length || 0,
+    settings.helpline_telegram?.length || 0,
+    settings.contact_telegram_warning?.length || 0,
+    settings.contact_response_time_text?.length || 0,
+    settings.contact_directory_disclaimer_text?.length || 0,
+  ].join('-');
   const settingsFormKey = [
-    settings.last_updated || (settings.privacy_content ? 'loaded' : 'unloaded') || settings.site_title || 'settings-form',
+    settings.last_updated || settings.site_title || 'settings-form',
+    legalHydrationSig,
     settings.cloudinary_cloud_name || '',
     settings.cloudinary_api_key ? 'ak1' : 'ak0',
     settings.cloudinary_api_secret ? 'as1' : 'as0',
@@ -644,63 +664,159 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-black/5 dark:border-white/5 pb-2">Legal Content</h3>
+        <div className="border-b border-black/5 dark:border-white/5 pb-3">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white">Legal &amp; Policy Pages Content (Exact URL Alignment)</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Each box below maps 1:1 to the exact public footer URL shown on its badge. Verify the URL badge before editing, then Save and Push to GitHub.
+          </p>
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {[
+              { id: 'legal-about', label: 'About Us', path: '/about' },
+              { id: 'legal-privacy', label: 'Privacy Policy', path: '/privacy' },
+              { id: 'legal-terms', label: 'Terms & Conditions', path: '/terms' },
+              { id: 'legal-disclaimer', label: 'Disclaimer', path: '/disclaimer' },
+              { id: 'legal-responsibility', label: 'Responsibility', path: '/responsibility' },
+              { id: 'legal-report-removal', label: 'Report & Removal', path: '/report-removal' },
+              { id: 'legal-ethics', label: 'Ethics & Safety', path: '/ethics' },
+              { id: 'legal-notice', label: 'Legal Notice', path: '/notice' },
+            ].map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/30 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-colors"
+              >
+                <span>{item.label}</span>
+                <code className="text-[10px] font-mono text-blue-600 dark:text-blue-400">{item.path}</code>
+              </a>
+            ))}
+          </div>
+        </div>
+
         <div className="grid gap-6">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">About Us Page Content (HTML)</label>
-            <textarea name="about_content" rows={12} defaultValue={settings.about_content} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+          <div id="legal-about" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-about_content" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                1. About Us Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /about</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">about_content</span>
+              </div>
+            </div>
+            <textarea id="field-about_content" name="about_content" rows={10} defaultValue={settings.about_content ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Privacy Policy Body (HTML)</label>
-            <textarea name="privacy_content" rows={12} defaultValue={settings.privacy_content} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+
+          <div id="legal-privacy" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-privacy_content" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                2. Privacy Policy Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /privacy</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">privacy_content</span>
+              </div>
+            </div>
+            <textarea id="field-privacy_content" name="privacy_content" rows={10} defaultValue={settings.privacy_content ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Terms & Conditions Body (HTML)</label>
-            <textarea name="terms_content" rows={12} defaultValue={settings.terms_content} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+
+          <div id="legal-terms" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-terms_content" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                3. Terms &amp; Conditions Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /terms</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">terms_content</span>
+              </div>
+            </div>
+            <textarea id="field-terms_content" name="terms_content" rows={10} defaultValue={settings.terms_content ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Platform Responsibility Clause (HTML)</label>
-            <textarea name="responsibility_content" rows={12} defaultValue={settings.responsibility_content} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all" placeholder="<p>Our commitment to user safety...</p>"></textarea>
+
+          <div id="legal-disclaimer" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-disclaimer_text" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                4. Disclaimer Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /disclaimer</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">disclaimer_text</span>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="field-disclaimer_heading" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Disclaimer Page Heading (Optional H1)</label>
+              <input id="field-disclaimer_heading" type="text" name="disclaimer_heading" defaultValue={settings.disclaimer_heading ?? ''} placeholder="Disclaimer" className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
+            </div>
+            <textarea id="field-disclaimer_text" name="disclaimer_text" rows={10} defaultValue={settings.disclaimer_text ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Report & Removal Policy Body (HTML)</label>
-            <textarea name="report_removal_content" rows={12} defaultValue={settings.report_removal_content} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all" placeholder="<h2>1. Overview</h2>..."></textarea>
+
+          <div id="legal-responsibility" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-responsibility_content" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                5. Platform Responsibility Clause Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /responsibility</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">responsibility_content</span>
+              </div>
+            </div>
+            <textarea id="field-responsibility_content" name="responsibility_content" rows={10} defaultValue={settings.responsibility_content ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all" placeholder="<p>Our commitment to user safety...</p>"></textarea>
+          </div>
+
+          <div id="legal-report-removal" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-report_removal_content" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                6. Report &amp; Removal Policy Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /report-removal</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">report_removal_content</span>
+              </div>
+            </div>
+            <textarea id="field-report_removal_content" name="report_removal_content" rows={10} defaultValue={settings.report_removal_content ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all" placeholder="<h2>1. Overview</h2>..."></textarea>
+          </div>
+
+          <div id="legal-ethics" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-ethics_discrimination_text" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                7. Ethics &amp; Safety Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /ethics</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">ethics_discrimination_text</span>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="field-ethics_heading" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Ethics &amp; Safety Page Heading (Optional H1)</label>
+              <input id="field-ethics_heading" type="text" name="ethics_heading" defaultValue={settings.ethics_heading ?? ''} placeholder="Ethics &amp; Anti-Discrimination" className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
+            </div>
+            <textarea id="field-ethics_discrimination_text" name="ethics_discrimination_text" rows={10} defaultValue={settings.ethics_discrimination_text ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+          </div>
+
+          <div id="legal-notice" className="scroll-mt-24 bg-slate-50/70 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700/70 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="field-important_notice" className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                8. Legal Notice Page Content (HTML)
+              </label>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">URL: /notice</span>
+                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">important_notice</span>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="field-important_notice_heading" className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Legal Notice Page Heading (Optional H1)</label>
+              <input id="field-important_notice_heading" type="text" name="important_notice_heading" defaultValue={settings.important_notice_heading ?? ''} placeholder="Important Legal Notice" className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
+            </div>
+            <textarea id="field-important_notice" name="important_notice" rows={10} defaultValue={settings.important_notice ?? ''} className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs font-mono dark:text-slate-300 focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
           </div>
         </div>
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-black/5 dark:border-white/5 pb-2">App Store & Disclaimers</h3>
+        <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-black/5 dark:border-white/5 pb-2">App Store Portal Display</h3>
         <div className="grid gap-6">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Portal Main Heading</label>
-            <input type="text" name="portal_heading" defaultValue={settings.portal_heading} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Disclaimer Heading</label>
-              <input type="text" name="disclaimer_heading" defaultValue={settings.disclaimer_heading} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Ethics Heading</label>
-              <input type="text" name="ethics_heading" defaultValue={settings.ethics_heading} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Disclaimer Text (HTML supported)</label>
-            <textarea name="disclaimer_text" rows={3} defaultValue={settings.disclaimer_text} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Ethics Text (HTML supported)</label>
-            <textarea name="ethics_discrimination_text" rows={3} defaultValue={settings.ethics_discrimination_text} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Important Notice Heading (More Details Page)</label>
-            <input type="text" name="important_notice_heading" defaultValue={settings.important_notice_heading} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Important Notice Content</label>
-            <textarea name="important_notice" rows={2} defaultValue={settings.important_notice} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"></textarea>
+            <input type="text" name="portal_heading" defaultValue={settings.portal_heading ?? ''} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
           </div>
         </div>
       </div>
@@ -764,23 +880,98 @@ export const AdminSettingsTab = React.memo(({ settings: rawSettings, handleSaveS
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-black/5 dark:border-white/5 pb-2">Support & Ticker</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 dark:border-white/5 pb-3">
+          <div>
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white">Contact Us Page Settings</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Controls every editable value shown on the public Contact Us page. No hardcoded domains, addresses, or phone numbers are used.
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 font-mono text-[11px] font-semibold">
+            URL: /contact
+          </span>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="field-support_email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              1. Official Support &amp; Abuse Email
+            </label>
+            <input
+              id="field-support_email"
+              type="email"
+              name="support_email"
+              defaultValue={settings.support_email ?? ''}
+              placeholder="Enter official support and abuse email"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"
+            />
+            <span className="text-[11px] text-slate-400 mt-1 block">Displayed with a clickable mailto link and one-click copy button.</span>
+          </div>
+          <div>
+            <label htmlFor="field-helpline_telegram" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              2. Official Telegram Support Link or @Handle
+            </label>
+            <input
+              id="field-helpline_telegram"
+              type="text"
+              name="helpline_telegram"
+              defaultValue={settings.helpline_telegram ?? ''}
+              placeholder="https://t.me/your_official_handle or @your_official_handle"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"
+            />
+            <span className="text-[11px] text-slate-400 mt-1 block">Accepts a full t.me URL or @handle.</span>
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="field-contact_telegram_warning" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              2b. Telegram Anti-Impersonation Warning
+            </label>
+            <textarea
+              id="field-contact_telegram_warning"
+              name="contact_telegram_warning"
+              rows={2}
+              defaultValue={settings.contact_telegram_warning ?? ''}
+              placeholder="Only trust the official Telegram link listed here. Our team will never message you first or ask for passwords, OTPs, or payments."
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"
+            ></textarea>
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="field-contact_response_time_text" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              4. Response Time Commitment Banner Text
+            </label>
+            <textarea
+              id="field-contact_response_time_text"
+              name="contact_response_time_text"
+              rows={2}
+              defaultValue={settings.contact_response_time_text ?? ''}
+              placeholder="All valid inquiries, broken link reports, and copyright or content removal requests are reviewed within 24 to 72 hours."
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"
+            ></textarea>
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="field-contact_directory_disclaimer_text" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              5. Directory Scope Disclaimer Box Text
+            </label>
+            <textarea
+              id="field-contact_directory_disclaimer_text"
+              name="contact_directory_disclaimer_text"
+              rows={3}
+              defaultValue={settings.contact_directory_disclaimer_text ?? ''}
+              placeholder="This website is an independent informational directory. We are not the developer, publisher, or payment operator of any listed third-party apps..."
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+        <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b border-black/5 dark:border-white/5 pb-2">Announcement Ticker &amp; Optional Helpline</h3>
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Announcement Ticker Text</label>
-            <input type="text" name="ticker_text" defaultValue={settings.ticker_text} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
+            <input type="text" name="ticker_text" defaultValue={settings.ticker_text ?? ''} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Support Email</label>
-            <input type="email" name="support_email" defaultValue={settings.support_email} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Telegram Link</label>
-            <input type="text" name="helpline_telegram" defaultValue={settings.helpline_telegram} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">WhatsApp Link</label>
-            <input type="text" name="helpline_whatsapp" defaultValue={settings.helpline_whatsapp} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Optional WhatsApp Link (Gateway Widget Only)</label>
+            <input type="text" name="helpline_whatsapp" defaultValue={settings.helpline_whatsapp ?? ''} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white focus:ring-2 focus:ring-blue-500 transition-all" />
           </div>
         </div>
       </div>

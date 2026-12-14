@@ -36,16 +36,18 @@ export default function LegalPageLayout({
 }: LegalPageLayoutProps) {
   const { settings, fetchSettings } = useData();
   const navigate = useNavigate();
-  const fetchAttemptedRef = React.useRef(false);
+  const fetchedRouteRef = React.useRef<string>('');
 
   useEffect(() => {
-    if (fetchAttemptedRef.current || !fetchSettings) return;
+    if (!fetchSettings) return;
+    const normalizedRoute = routePath.toLowerCase();
+    if (fetchedRouteRef.current === normalizedRoute) return;
     const ssrPath =
       typeof window !== 'undefined'
         ? String((window as any).__INITIAL_DATA__?._ssrPath || '').toLowerCase()
         : '';
-    if (!rawContent && ssrPath !== routePath.toLowerCase()) {
-      fetchAttemptedRef.current = true;
+    if (!rawContent && ssrPath !== normalizedRoute) {
+      fetchedRouteRef.current = normalizedRoute;
       fetchSettings();
     }
   }, [rawContent, routePath, fetchSettings]);

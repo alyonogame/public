@@ -616,6 +616,53 @@ export function useGitHubSync(
     // while preserving non-empty Firestore fields (such as logo_url / favicon_url) if stateSettings is unhydrated!
     const targetSettings = mergeNonEmptySettings(liveBackup?.settings || {}, stateSettings || {});
 
+    // Legal & static page fields are strictly authoritative from live Admin stateSettings so clearing or
+    // moving misplaced text between legal pages never resurrects stale content from liveBackup.
+    const AUTHORITATIVE_LEGAL_KEYS = [
+      'about_content',
+      'privacy_content',
+      'terms_content',
+      'responsibility_content',
+      'report_removal_content',
+      'disclaimer_text',
+      'disclaimer_heading',
+      'ethics_discrimination_text',
+      'ethics_heading',
+      'important_notice',
+      'important_notice_heading',
+      'contact_content',
+      'support_email',
+      'helpline_telegram',
+      'contact_telegram_warning',
+      'contact_response_time_text',
+      'contact_directory_disclaimer_text',
+      'about_meta_title',
+      'about_meta_description',
+      'privacy_meta_title',
+      'privacy_meta_description',
+      'terms_meta_title',
+      'terms_meta_description',
+      'responsibility_meta_title',
+      'responsibility_meta_description',
+      'report_removal_meta_title',
+      'report_removal_meta_description',
+      'disclaimer_meta_title',
+      'disclaimer_meta_description',
+      'ethics_meta_title',
+      'ethics_meta_description',
+      'notice_meta_title',
+      'notice_meta_description',
+      'contact_meta_title',
+      'contact_meta_description',
+    ];
+    if (stateSettings && typeof stateSettings === 'object') {
+      for (const legalKey of AUTHORITATIVE_LEGAL_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(stateSettings, legalKey) && typeof stateSettings[legalKey] === 'string') {
+          targetSettings[legalKey] = stateSettings[legalKey];
+        }
+      }
+    }
+
     // Explicitly guarantee arrays from stateSettings (developers, faqs, quick_links, categories, banners) take precedence
     if (Array.isArray(stateSettings?.developers)) {
       targetSettings.developers = stateSettings.developers;

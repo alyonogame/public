@@ -640,7 +640,7 @@ export async function onRequest(context) {
         }).join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>`;
       } else if (lowerPath === '/sitemap-static.xml') {
-        const staticPages = ['', 'news', 'videos', 'categories', 'new-apps', 'developers', 'about', 'contact', 'privacy', 'terms', 'disclaimer', 'faq'];
+        const staticPages = ['', 'news', 'videos', 'categories', 'new-apps', 'developers', 'about', 'contact', 'privacy', 'terms', 'disclaimer', 'ethics', 'notice', 'responsibility', 'report-removal', 'faq'];
         const urlEntries = staticPages.map(p => {
           const loc = p ? `${canonicalOrigin}/${p}` : `${canonicalOrigin}/`;
           return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${p === '' ? '1.0' : '0.7'}</priority>\n  </url>`;

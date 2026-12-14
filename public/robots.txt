@@ -1,3 +1,7 @@
+# Agency-grade robots.txt
+# Sitemaps are intentionally crawlable so search engines can parse URLs and read X-Robots-Tag: noindex, follow.
+# Never block *.xml, /assets/, or favicon files.
+
 User-agent: Googlebot
 Allow: /
 Allow: /api/v1/public/
@@ -36,4 +40,4 @@ Disallow: /safety-status
 Disallow: /*?q=
 Disallow: /*?s=
 
-Sitemap: https://my.alyonogame.com/sitemap.xml
+Sitemap: /sitemap.xml

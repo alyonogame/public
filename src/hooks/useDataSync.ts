@@ -3,13 +3,37 @@ import { AppConfig, GlobalSettings, NewsItem, VideoItem } from '../types';
 import { adminFetch, loadSession } from '../services/adminAuthService';
 import { isFirebaseReal, hydrateFirebaseRuntimeConfig, readFirestoreDoc } from '../lib/firebase';
 
+const CLEARABLE_ADMIN_LEGAL_KEYS = new Set([
+  'about_content',
+  'privacy_content',
+  'terms_content',
+  'responsibility_content',
+  'report_removal_content',
+  'disclaimer_text',
+  'disclaimer_heading',
+  'ethics_discrimination_text',
+  'ethics_heading',
+  'important_notice',
+  'important_notice_heading',
+  'contact_content',
+  'support_email',
+  'helpline_telegram',
+  'contact_telegram_warning',
+  'contact_response_time_text',
+  'contact_directory_disclaimer_text',
+]);
+
 const mergeNonEmptySettings = <T extends Record<string, any>>(base: T, incoming?: Record<string, any> | null): T => {
   if (!incoming || typeof incoming !== 'object') return base;
   const next: Record<string, any> = { ...(base || {}) };
   for (const [k, v] of Object.entries(incoming)) {
     if (v === undefined || v === null) continue;
     if (typeof v === 'string') {
-      if (v.trim().length > 0 || !next[k] || String(next[k]).trim().length === 0) {
+      const isClearable =
+        CLEARABLE_ADMIN_LEGAL_KEYS.has(k) ||
+        k.endsWith('_meta_title') ||
+        k.endsWith('_meta_description');
+      if (isClearable || v.trim().length > 0 || !next[k] || String(next[k]).trim().length === 0) {
         next[k] = v;
       }
       continue;

@@ -9,6 +9,14 @@ import {
   DEFAULT_NOTICE_HTML,
   DEFAULT_ABOUT_HTML
 } from '../../lib/defaultLegalContent';
+import {
+  CONTACT_FORM_CATEGORIES,
+  DEFAULT_CONTACT_DISCLAIMER,
+  DEFAULT_CONTACT_RESPONSE_TIME,
+  DEFAULT_CONTACT_TELEGRAM_WARNING,
+  normalizeSupportEmail,
+  normalizeTelegramSupport,
+} from '../../lib/contactUtils';
 import { escapeHtml, sanitizeHtml } from './common';
 
 export function renderCategoriesList(categoriesList: Array<{ name: string; slug: string; count: number }>, settings: any): string {
@@ -150,8 +158,22 @@ export function renderAbout(settings: any): string {
 }
 
 export function renderContact(settings: any): string {
-  const content = sanitizeHtml(getField(settings, 'contact_content') || '');
-  const email = getField(settings, 'support_email', '');
+  const email = normalizeSupportEmail(getField(settings, 'support_email', ''));
+  const telegram = normalizeTelegramSupport(getField(settings, 'helpline_telegram', ''));
+  const telegramWarning =
+    String(getField(settings, 'contact_telegram_warning', '') || '').trim() ||
+    DEFAULT_CONTACT_TELEGRAM_WARNING;
+  const responseTimeText =
+    String(getField(settings, 'contact_response_time_text', '') || '').trim() ||
+    DEFAULT_CONTACT_RESPONSE_TIME;
+  const directoryDisclaimerText =
+    String(getField(settings, 'contact_directory_disclaimer_text', '') || '').trim() ||
+    DEFAULT_CONTACT_DISCLAIMER;
+
+  const categoryOptionsHtml = CONTACT_FORM_CATEGORIES.map(
+    (opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`
+  ).join('');
+
   return `
     <div class="w-full max-w-5xl mx-auto px-0 sm:px-4 py-3 sm:py-6 pb-16 min-h-[70vh] text-left">
       <div class="mb-3 sm:mb-5">
@@ -160,64 +182,93 @@ export function renderContact(settings: any): string {
           Home
         </a>
       </div>
-      <div class="grid lg:grid-cols-12 gap-6 sm:gap-10 items-start">
-        <div class="lg:col-span-12 xl:col-span-5 space-y-5">
-          <div>
-            <h1 class="text-xl xs:text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 pb-3 mb-4 border-b border-zinc-200/80 dark:border-zinc-800/80">Contact Us</h1>
-            <div class="rich-html-boundary open-page-body markdown-body text-[15px] sm:text-base text-zinc-700 dark:text-zinc-300 leading-[1.7] font-medium">${content}</div>
-          </div>
-          <div class="space-y-3 sm:space-y-4">
-            ${email ? `
-              <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-                <div class="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 shrink-0" aria-hidden="true">
-                  <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                </div>
-                <div class="min-w-0">
-                  <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Email</h2>
-                  <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base break-all">${escapeHtml(email)}</p>
-                </div>
-              </div>
-            ` : ''}
-            <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div class="bg-pink-500/10 p-2.5 rounded-xl border border-pink-500/20 shrink-0" aria-hidden="true">
-                <svg class="w-5 h-5 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg>
-              </div>
-              <div>
-                <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Live Chat</h2>
-                <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base">Monday to Saturday, 10:00 AM - 3:00 PM (Instant reply in every section)</p>
-              </div>
-            </div>
-            <div class="flex items-start gap-3.5 p-3.5 sm:p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-              <div class="bg-purple-500/10 p-2.5 rounded-xl border border-purple-500/20 shrink-0" aria-hidden="true">
-                <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-              </div>
-              <div>
-                <h2 class="font-bold text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-0.5">Office</h2>
-                <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-sm sm:text-base">Plot No. 18, 4th Floor, Commercial Complex, Sector 12, Dwarka, New Delhi, Delhi 110075, India</p>
-              </div>
-            </div>
-          </div>
+      <header class="pb-4 mb-6 border-b border-zinc-200/80 dark:border-zinc-800/80">
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100 text-balance">Contact Us</h1>
+      </header>
+      <section aria-label="Response Time Commitment" class="mb-6 sm:mb-8 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-4 sm:p-5 flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
         </div>
-        <form action="#" method="post" class="lg:col-span-12 xl:col-span-7 pt-4 lg:pt-0 border-t lg:border-t-0 border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
-          <div class="pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
-            <h2 class="text-lg sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">Send a Message</h2>
+        <div class="min-w-0">
+          <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-1">Response Time Commitment</h2>
+          <p class="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">${escapeHtml(responseTimeText)}</p>
+        </div>
+      </section>
+      <div class="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+        <div class="lg:col-span-5 space-y-4">
+          <section aria-labelledby="contact-email-heading" class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:p-5 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+              </div>
+              <h2 id="contact-email-heading" class="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">Official Support &amp; Abuse Email</h2>
+            </div>
+            ${email ? `
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <a href="mailto:${escapeHtml(email)}" class="text-sm sm:text-[15px] font-semibold text-blue-700 dark:text-blue-400 hover:underline break-all rounded">${escapeHtml(email)}</a>
+                <button type="button" aria-label="Copy ${escapeHtml(email)}" class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-xs font-semibold text-zinc-800 dark:text-zinc-100 shrink-0 whitespace-nowrap">
+                  <span>Copy Email</span>
+                </button>
+              </div>
+            ` : `
+              <p class="text-sm text-zinc-600 dark:text-zinc-400">Official support email is currently unavailable. Please use the Contact &amp; Report Form.</p>
+            `}
+          </section>
+          <section aria-labelledby="contact-telegram-heading" class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:p-5 space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              </div>
+              <h2 id="contact-telegram-heading" class="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">Official Telegram Support</h2>
+            </div>
+            ${telegram ? `
+              <div class="pt-0.5">
+                <a href="${escapeHtml(telegram.href)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold whitespace-nowrap">
+                  <span>${escapeHtml(telegram.handleLabel)}</span>
+                </a>
+              </div>
+            ` : `
+              <p class="text-sm text-zinc-600 dark:text-zinc-400">Official Telegram support link is currently unavailable. Please use the Contact &amp; Report Form.</p>
+            `}
+            <div class="flex items-start gap-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <p>${escapeHtml(telegramWarning)}</p>
+            </div>
+          </section>
+          <section aria-labelledby="contact-disclaimer-heading" class="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 p-4 sm:p-5 space-y-2">
+            <h2 id="contact-disclaimer-heading" class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Directory Scope Disclaimer</h2>
+            <p class="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">${escapeHtml(directoryDisclaimerText)}</p>
+          </section>
+        </div>
+        <section aria-labelledby="contact-form-heading" class="lg:col-span-7 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 sm:p-6">
+          <div class="pb-3 mb-5 border-b border-zinc-200/80 dark:border-zinc-800/80">
+            <h2 id="contact-form-heading" class="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100">Contact &amp; Report Form</h2>
           </div>
-          <div>
-            <label for="contact-name" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Name</label>
-            <input id="contact-name" readonly type="text" placeholder="Your Name" value="" class="w-full min-h-[46px] p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
-          </div>
-          <div>
-            <label for="contact-email" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Email</label>
-            <input id="contact-email" readonly type="email" placeholder="Your Email" value="" class="w-full min-h-[46px] p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
-          </div>
-          <div>
-            <label for="contact-message" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Message</label>
-            <textarea id="contact-message" readonly class="w-full p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 h-36 sm:h-44 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium resize-none" placeholder="How can we help?"></textarea>
-          </div>
-          <button type="button" class="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg transition-all active:scale-[0.99] text-sm flex items-center justify-center gap-2 cursor-pointer">
-            <span>Send Message</span>
-          </button>
-        </form>
+          <form action="#" method="post" class="space-y-4">
+            <div>
+              <label for="contact-name" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Name</label>
+              <input id="contact-name" name="name" readonly type="text" placeholder="Your full name" value="" class="w-full min-h-[46px] px-3.5 py-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium" />
+            </div>
+            <div>
+              <label for="contact-email" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Email</label>
+              <input id="contact-email" name="email" readonly type="email" placeholder="Your email address" value="" class="w-full min-h-[46px] px-3.5 py-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium" />
+            </div>
+            <div>
+              <label for="contact-category" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Category</label>
+              <select id="contact-category" name="category" disabled class="w-full min-h-[46px] pl-3.5 pr-9 py-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium">${categoryOptionsHtml}</select>
+            </div>
+            <div>
+              <label for="contact-target-url" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Target Page URL (Optional)</label>
+              <input id="contact-target-url" name="target_url" readonly type="text" inputmode="url" placeholder="https://... or /app/..." value="" class="w-full min-h-[46px] px-3.5 py-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium" />
+            </div>
+            <div>
+              <label for="contact-message" class="block text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Message</label>
+              <textarea id="contact-message" name="message" readonly class="w-full px-3.5 py-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 h-36 sm:h-40 text-base sm:text-sm text-zinc-900 dark:text-zinc-100 font-medium resize-y" placeholder="Describe your inquiry, broken link, removal request, or listing update..."></textarea>
+            </div>
+            <button type="button" class="w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg text-sm flex items-center justify-center gap-2 cursor-pointer">
+              <span>Submit Request</span>
+            </button>
+          </form>
+        </section>
       </div>
     </div>
   `;

@@ -318,6 +318,21 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const fetchSettings = useCallback(async () => {
+    // Hydrate immediately from the pre-warmed static dataset so SPA navigation across
+    // route-trimmed legal/footer pages populates stripped fields in 0ms even if API is unavailable.
+    try {
+      const full = await loadFullStaticDataset();
+      if (full?.settings && Object.keys(full.settings).length > 0) {
+        setSettings(prev => {
+          const nextObj = mergeSettingsPreservingNonEmpty(prev, full.settings);
+          try {
+            if (JSON.stringify(prev) === JSON.stringify(nextObj)) return prev;
+          } catch (_) {}
+          return nextObj;
+        });
+      }
+    } catch (_e) {}
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 4000);
     try {
@@ -338,7 +353,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     } catch (_e) {
-      // Static fallback settings already active
+      // Static dataset settings already hydrated above
     } finally {
       clearTimeout(timeoutId);
     }

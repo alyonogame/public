@@ -206,9 +206,36 @@ export async function syncFromFirestore(): Promise<any> {
       const pubParsed = pubSettingsRes?.fields ? parseFirestoreDoc(pubSettingsRes.fields) : {};
       const rawParsed = rawSettingsRes?.fields ? parseFirestoreDoc(rawSettingsRes.fields) : {};
       const remoteSettings: Record<string, any> = { ...pubParsed };
+      const AUTHORITATIVE_CLEARABLE_KEYS = new Set([
+        'about_content',
+        'privacy_content',
+        'terms_content',
+        'responsibility_content',
+        'report_removal_content',
+        'disclaimer_text',
+        'disclaimer_heading',
+        'ethics_discrimination_text',
+        'ethics_heading',
+        'important_notice',
+        'important_notice_heading',
+        'contact_content',
+        'support_email',
+        'helpline_telegram',
+        'contact_telegram_warning',
+        'contact_response_time_text',
+        'contact_directory_disclaimer_text',
+      ]);
       for (const [k, v] of Object.entries(rawParsed)) {
         if (v === undefined || v === null) continue;
-        if (typeof v === 'string' && v.trim() === '' && typeof remoteSettings[k] === 'string' && remoteSettings[k].trim() !== '') {
+        if (
+          typeof v === 'string' &&
+          v.trim() === '' &&
+          !AUTHORITATIVE_CLEARABLE_KEYS.has(k) &&
+          !k.endsWith('_meta_title') &&
+          !k.endsWith('_meta_description') &&
+          typeof remoteSettings[k] === 'string' &&
+          remoteSettings[k].trim() !== ''
+        ) {
           continue;
         }
         remoteSettings[k] = v;

@@ -15,6 +15,13 @@ import { generateNewsSitemapXml } from '../../lib/sitemapGenerator';
 import { getAllPublicCategories } from '../../lib/seoUtils';
 import { getAllSiteIconUrls } from '../../seo/utils';
 import { renderHeader, renderFooter, minifySsrHtml } from '../../seo/renderers/common';
+import {
+  CONTACT_FORM_CATEGORIES,
+  normalizeSupportEmail,
+  normalizeTelegramSupport,
+  isValidOptionalTargetUrl,
+  validateContactSubmission,
+} from '../../lib/contactUtils';
 
 const BASE_TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -290,8 +297,10 @@ test('SSR Home, Header, App, News, Video, and Contact match React 1:1 parity rul
   // 5. Contact & Video Detail parity: interactive form controls & comments footer
   const contactHtml = renderContact({ support_email: 'support@example.com' });
   assert.ok(contactHtml.includes('<input id="contact-name"'));
+  assert.ok(contactHtml.includes('<select id="contact-category"'));
+  assert.ok(contactHtml.includes('<input id="contact-target-url"'));
   assert.ok(contactHtml.includes('<textarea id="contact-message"'));
-  assert.ok(contactHtml.includes('>Send Message</span>'));
+  assert.ok(contactHtml.includes('>Submit Request</span>'));
 
   const videoDetailHtml = renderVideoDetail('guide-1', [{
     id: 'v1',
@@ -670,9 +679,9 @@ test('all footer pages (legal, company, FAQ, developers, news, videos, categorie
       support_email: 'help@example.com',
       privacy_content: '<h2>Privacy Overview</h2><p>Strict data handling <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle></svg>.</p>',
       terms_content: '<h2>Terms</h2><p>Standard service terms.</p>',
-      ethics_content: '<h2>Ethics</h2><p>Editorial independence policy.</p>',
-      notice_content: '<h2>Notice</h2><p>Compliance disclosures.</p>',
-      disclaimer_content: '<h2>Disclaimer</h2><p>Informational catalog notice.</p>',
+      ethics_discrimination_text: '<h2>Ethics</h2><p>Editorial independence policy.</p>',
+      important_notice: '<h2>Notice</h2><p>Compliance disclosures.</p>',
+      disclaimer_text: '<h2>Disclaimer</h2><p>Informational catalog notice.</p>',
       about_content: '<h2>About Us</h2><p>Platform mission statement.</p>',
       responsibility_content: '<h2>Responsibility</h2><p>Transparency standards.</p>',
       report_removal_content: '<h2>Removal Process</h2><p>Copyright takedown guide.</p>',
@@ -1150,4 +1159,348 @@ test('Cloudflare Pages build, edge middleware, _headers, and split-sync enforce 
     'noindex, nofollow, noarchive',
     'Edge middleware must force X-Robots-Tag: noindex on *.pages.dev preview hosts'
   );
+
+  // 6. linkService.ts must not contain static literal import('node:fs') / import('node:path') calls that trigger Cloudflare Wrangler warnings
+  const linkServiceSrc = fs.readFileSync(path.join(rootDir, 'src/server/services/linkService.ts'), 'utf8');
+  assert.ok(
+    !/(?<!typeof\s)import\(\s*['"]node:(?:fs|path)['"]\s*\)/.test(linkServiceSrc),
+    'linkService.ts must avoid static literal import("node:fs")/import("node:path") so Cloudflare Wrangler compiles Workers with zero warnings'
+  );
 });
+
+test('all 8 legal/footer pages maintain strict 1:1 field-to-URL alignment across Admin, initialDataOptimizer, SSR pre-render, metaBuilder, and React pages with zero cross-contamination', async () => {
+  const rootDir = process.cwd();
+
+  const LEGAL_SPEC = [
+    {
+      route: '/about',
+      pageFile: 'src/pages/About.tsx',
+      contentKey: 'about_content',
+      metaTitleKey: 'about_meta_title',
+      metaDescKey: 'about_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_ABOUT_PAGE_01',
+      metaTitle: 'About Sentinel Title 01',
+      metaDesc: 'About Sentinel Description 01',
+    },
+    {
+      route: '/privacy',
+      pageFile: 'src/pages/Privacy.tsx',
+      contentKey: 'privacy_content',
+      metaTitleKey: 'privacy_meta_title',
+      metaDescKey: 'privacy_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_PRIVACY_PAGE_02',
+      metaTitle: 'Privacy Sentinel Title 02',
+      metaDesc: 'Privacy Sentinel Description 02',
+    },
+    {
+      route: '/terms',
+      pageFile: 'src/pages/Terms.tsx',
+      contentKey: 'terms_content',
+      metaTitleKey: 'terms_meta_title',
+      metaDescKey: 'terms_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_TERMS_PAGE_03',
+      metaTitle: 'Terms Sentinel Title 03',
+      metaDesc: 'Terms Sentinel Description 03',
+    },
+    {
+      route: '/disclaimer',
+      pageFile: 'src/pages/Disclaimer.tsx',
+      contentKey: 'disclaimer_text',
+      headingKey: 'disclaimer_heading',
+      metaTitleKey: 'disclaimer_meta_title',
+      metaDescKey: 'disclaimer_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_DISCLAIMER_PAGE_04',
+      headingSentinel: 'UNIQUE_HEADING_DISCLAIMER_04',
+      metaTitle: 'Disclaimer Sentinel Title 04',
+      metaDesc: 'Disclaimer Sentinel Description 04',
+    },
+    {
+      route: '/responsibility',
+      pageFile: 'src/pages/Responsibility.tsx',
+      contentKey: 'responsibility_content',
+      metaTitleKey: 'responsibility_meta_title',
+      metaDescKey: 'responsibility_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_RESPONSIBILITY_PAGE_05',
+      metaTitle: 'Responsibility Sentinel Title 05',
+      metaDesc: 'Responsibility Sentinel Description 05',
+    },
+    {
+      route: '/report-removal',
+      pageFile: 'src/pages/ReportRemoval.tsx',
+      contentKey: 'report_removal_content',
+      metaTitleKey: 'report_removal_meta_title',
+      metaDescKey: 'report_removal_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_REPORT_REMOVAL_PAGE_06',
+      metaTitle: 'Report Removal Sentinel Title 06',
+      metaDesc: 'Report Removal Sentinel Description 06',
+    },
+    {
+      route: '/ethics',
+      pageFile: 'src/pages/Ethics.tsx',
+      contentKey: 'ethics_discrimination_text',
+      headingKey: 'ethics_heading',
+      metaTitleKey: 'ethics_meta_title',
+      metaDescKey: 'ethics_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_ETHICS_PAGE_07',
+      headingSentinel: 'UNIQUE_HEADING_ETHICS_07',
+      metaTitle: 'Ethics Sentinel Title 07',
+      metaDesc: 'Ethics Sentinel Description 07',
+    },
+    {
+      route: '/notice',
+      pageFile: 'src/pages/Notice.tsx',
+      contentKey: 'important_notice',
+      headingKey: 'important_notice_heading',
+      metaTitleKey: 'notice_meta_title',
+      metaDescKey: 'notice_meta_description',
+      sentinel: 'UNIQUE_SENTINEL_NOTICE_PAGE_08',
+      headingSentinel: 'UNIQUE_HEADING_NOTICE_08',
+      metaTitle: 'Notice Sentinel Title 08',
+      metaDesc: 'Notice Sentinel Description 08',
+    },
+  ] as const;
+
+  const settingsPayload: Record<string, any> = {
+    ...MOCK_DATASET.settings,
+    support_email: 'legal@example.com',
+  };
+  for (const spec of LEGAL_SPEC) {
+    settingsPayload[spec.contentKey] = `<p>${spec.sentinel}</p>`;
+    settingsPayload[spec.metaTitleKey] = spec.metaTitle;
+    settingsPayload[spec.metaDescKey] = spec.metaDesc;
+    if ('headingKey' in spec && spec.headingKey && 'headingSentinel' in spec && spec.headingSentinel) {
+      settingsPayload[spec.headingKey] = spec.headingSentinel;
+    }
+  }
+  const isolatedDataset = { ...MOCK_DATASET, settings: settingsPayload };
+
+  const adminTabSrc = fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminSettingsTab.tsx'), 'utf8');
+  const appPublicSrc = fs.readFileSync(path.join(rootDir, 'src/AppPublic.tsx'), 'utf8');
+  const publicFooterSrc = fs.readFileSync(path.join(rootDir, 'src/components/public/PublicFooter.tsx'), 'utf8');
+  const commonSsrSrc = fs.readFileSync(path.join(rootDir, 'src/seo/renderers/common.ts'), 'utf8');
+
+  for (const spec of LEGAL_SPEC) {
+    // 1. AdminSettingsTab binds the exact field name and displays the exact public URL badge
+    assert.ok(
+      adminTabSrc.includes(`name="${spec.contentKey}"`),
+      `AdminSettingsTab.tsx must expose input/textarea name="${spec.contentKey}"`
+    );
+    assert.ok(
+      adminTabSrc.includes(`URL: ${spec.route}`),
+      `AdminSettingsTab.tsx must display explicit URL badge "URL: ${spec.route}" for ${spec.contentKey}`
+    );
+
+    // 2. Client React page component reads ONLY its own canonical field and declares its own routePath
+    const pageSrc = fs.readFileSync(path.join(rootDir, spec.pageFile), 'utf8');
+    assert.ok(
+      pageSrc.includes(`routePath="${spec.route}"`),
+      `${spec.pageFile} must bind routePath="${spec.route}"`
+    );
+    assert.ok(
+      pageSrc.includes(`settings?.${spec.contentKey}`),
+      `${spec.pageFile} must read settings?.${spec.contentKey}`
+    );
+    for (const other of LEGAL_SPEC) {
+      if (other.route === spec.route) continue;
+      assert.ok(
+        !pageSrc.includes(other.contentKey),
+        `${spec.pageFile} must never reference another legal page field (${other.contentKey})`
+      );
+    }
+
+    // 3. Router and both CSR/SSR footers link to the exact route
+    assert.ok(appPublicSrc.includes(`path="${spec.route}"`), `AppPublic.tsx must route path="${spec.route}"`);
+    assert.ok(
+      publicFooterSrc.includes(`to: '${spec.route}'`) || publicFooterSrc.includes(`to="${spec.route}"`),
+      `PublicFooter.tsx must link to "${spec.route}"`
+    );
+    assert.ok(commonSsrSrc.includes(`href="${spec.route}"`), `SSR footer in common.ts must link href="${spec.route}"`);
+
+    // 4. initialDataOptimizer keeps ONLY this route's content key and strips all 7 sibling legal fields
+    const optimized = optimizeInitialDataForRoute(isolatedDataset, spec.route, null, null, null);
+    assert.ok(
+      String(optimized.settings?.[spec.contentKey] || '').includes(spec.sentinel),
+      `optimizeInitialDataForRoute("${spec.route}") must preserve ${spec.contentKey}`
+    );
+    for (const other of LEGAL_SPEC) {
+      if (other.route === spec.route) continue;
+      assert.equal(
+        optimized.settings?.[other.contentKey],
+        undefined,
+        `optimizeInitialDataForRoute("${spec.route}") must strip sibling field ${other.contentKey}`
+      );
+    }
+
+    // 5. Full SSR pre-render + injectSeoTags renders ONLY this route's sentinel, canonical, meta title & description
+    const rendered = await injectSeoTags(BASE_TEMPLATE, spec.route, 'https://example.com', '', isolatedDataset);
+    assert.ok(
+      rendered.html.includes(spec.sentinel),
+      `SSR output for ${spec.route} must include its own content sentinel (${spec.sentinel})`
+    );
+    assert.ok(
+      rendered.html.includes(`rel="canonical" href="https://example.com${spec.route}"`),
+      `SSR output for ${spec.route} must emit exact canonical URL`
+    );
+    assert.ok(
+      rendered.html.includes(spec.metaTitle),
+      `SSR output for ${spec.route} must emit its own meta title`
+    );
+    assert.ok(
+      rendered.html.includes(spec.metaDesc),
+      `SSR output for ${spec.route} must emit its own meta description`
+    );
+    if ('headingSentinel' in spec && spec.headingSentinel) {
+      assert.ok(
+        rendered.html.includes(spec.headingSentinel),
+        `SSR output for ${spec.route} must emit its custom heading (${spec.headingSentinel})`
+      );
+    }
+    for (const other of LEGAL_SPEC) {
+      if (other.route === spec.route) continue;
+      assert.ok(
+        !rendered.html.includes(other.sentinel),
+        `Cross-contamination detected! Route ${spec.route} leaked ${other.route}'s content (${other.sentinel})`
+      );
+    }
+  }
+});
+
+test('Contact Us page enforces ONLY the 5 required options, Admin editability, strict validation, and zero hardcoded domains or fake contact details', async () => {
+  // 1. Pure contactUtils validation & normalization
+  assert.equal(normalizeSupportEmail('  abuse@desk.test  '), 'abuse@desk.test');
+  assert.equal(normalizeSupportEmail('mailto:abuse@desk.test'), 'abuse@desk.test');
+  assert.equal(normalizeSupportEmail('not-an-email'), '');
+
+  assert.deepEqual(normalizeTelegramSupport('@official_desk'), {
+    href: 'https://t.me/official_desk',
+    handleLabel: '@official_desk',
+  });
+  assert.deepEqual(normalizeTelegramSupport('https://t.me/official_desk'), {
+    href: 'https://t.me/official_desk',
+    handleLabel: '@official_desk',
+  });
+  assert.equal(normalizeTelegramSupport('javascript:alert(1)'), null);
+  assert.equal(normalizeTelegramSupport('data:text/html,boom'), null);
+
+  assert.equal(isValidOptionalTargetUrl(''), true);
+  assert.equal(isValidOptionalTargetUrl('/app/sample-slug'), true);
+  assert.equal(isValidOptionalTargetUrl('https://portal.test/app/sample'), true);
+  assert.equal(isValidOptionalTargetUrl('javascript:alert(1)'), false);
+  assert.equal(isValidOptionalTargetUrl('ftp://invalid.test/file'), false);
+
+  assert.deepEqual([...CONTACT_FORM_CATEGORIES], [
+    'General Inquiry',
+    'Report Broken Link',
+    'Content / Copyright Removal Request',
+    'App Listing Update',
+  ]);
+
+  const invalidCategoryRes = validateContactSubmission({
+    name: 'Sam',
+    email: 'sam@desk.test',
+    category: 'Billing Support',
+    targetUrl: '',
+    message: 'Testing invalid category rejection.',
+  });
+  assert.equal(invalidCategoryRes.ok, false);
+
+  const invalidUrlRes = validateContactSubmission({
+    name: 'Sam',
+    email: 'sam@desk.test',
+    category: 'Report Broken Link',
+    targetUrl: 'javascript:alert(1)',
+    message: 'Testing invalid URL rejection.',
+  });
+  assert.equal(invalidUrlRes.ok, false);
+
+  const validRes = validateContactSubmission({
+    name: 'Sam',
+    email: 'sam@desk.test',
+    category: 'Content / Copyright Removal Request',
+    targetUrl: '/app/demo-app',
+    message: 'Please remove outdated screenshots.',
+  });
+  assert.equal(validRes.ok, true);
+  if (validRes.ok) {
+    assert.equal(validRes.data.category, 'Content / Copyright Removal Request');
+    assert.equal(validRes.data.targetUrl, '/app/demo-app');
+  }
+
+  // 2. SSR renderContact uses Admin values and contains ONLY the 5 required options
+  const customSettings = {
+    support_email: 'abuse@custom-desk.test',
+    helpline_telegram: '@custom_helpdesk',
+    contact_telegram_warning: 'CUSTOM_TG_WARNING: Verify the handle carefully.',
+    contact_response_time_text: 'CUSTOM_SLA: Reviewed within 24 to 72 hours.',
+    contact_directory_disclaimer_text: 'CUSTOM_SCOPE: Independent informational directory only.',
+    contact_meta_title: 'Contact Helpdesk',
+    contact_meta_description: 'Reach support and abuse review team.',
+  };
+
+  const ssrContact = renderContact(customSettings);
+  assert.ok(ssrContact.includes('href="mailto:abuse@custom-desk.test"'), 'SSR Contact must render clickable mailto link');
+  assert.ok(ssrContact.includes('Copy Email'), 'SSR Contact must render Copy Email button');
+  assert.ok(ssrContact.includes('href="https://t.me/custom_helpdesk"'), 'SSR Contact must render Telegram link');
+  assert.ok(ssrContact.includes('@custom_helpdesk'), 'SSR Contact must render Telegram handle');
+  assert.ok(ssrContact.includes('CUSTOM_TG_WARNING: Verify the handle carefully.'));
+  assert.ok(ssrContact.includes('CUSTOM_SLA: Reviewed within 24 to 72 hours.'));
+  assert.ok(ssrContact.includes('CUSTOM_SCOPE: Independent informational directory only.'));
+
+  // Exact 4 category options and ONLY the required form inputs
+  for (const cat of CONTACT_FORM_CATEGORIES) {
+    assert.ok(ssrContact.includes(`value="${cat}"`), `SSR Contact must include category option: ${cat}`);
+  }
+  const optionMatches = ssrContact.match(/<option\b/g) || [];
+  assert.equal(optionMatches.length, 4, 'Category dropdown must contain ONLY the 4 required options');
+
+  const inputMatches = ssrContact.match(/<input\b/g) || [];
+  assert.equal(inputMatches.length, 3, 'Form must contain ONLY 3 <input> fields (Name, Email, optional Target Page URL)');
+  const textareaMatches = ssrContact.match(/<textarea\b/g) || [];
+  assert.equal(textareaMatches.length, 1, 'Form must contain ONLY 1 <textarea> field (Message)');
+  const selectMatches = ssrContact.match(/<select\b/g) || [];
+  assert.equal(selectMatches.length, 1, 'Form must contain ONLY 1 <select> field (Category)');
+
+  // Zero fake addresses, phone numbers, Live Chat, or extra social links
+  for (const forbidden of ['Dwarka', 'New Delhi', 'Live Chat', 'tel:', 'whatsapp', 'facebook.com', 'instagram.com', 'twitter.com', 'youtube.com']) {
+    assert.ok(
+      !ssrContact.toLowerCase().includes(forbidden.toLowerCase()),
+      `SSR Contact must NOT contain removed/forbidden element: ${forbidden}`
+    );
+  }
+
+  // 3. Default Contact rendering must contain ZERO hardcoded domain names
+  const defaultSsrContact = renderContact({});
+  assert.ok(!/example\.com|yourdomain\.com|alyonogame/i.test(defaultSsrContact), 'Default Contact SSR must not hardcode domain names');
+
+  const contactSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/Contact.tsx'), 'utf8');
+  assert.ok(!/Dwarka|New Delhi|Live Chat|example\.com|yourdomain\.com|alyonogame/i.test(contactSrc), 'Contact.tsx must not contain fake addresses, Live Chat, or hardcoded domains');
+
+  // 4. initialDataOptimizer preserves all 5 Contact Admin fields on /contact
+  const optimizedContact = optimizeInitialDataForRoute(
+    { ...MOCK_DATASET, settings: { ...MOCK_DATASET.settings, ...customSettings } },
+    '/contact',
+    null,
+    null,
+    null
+  );
+  assert.equal(optimizedContact.settings?.support_email, customSettings.support_email);
+  assert.equal(optimizedContact.settings?.helpline_telegram, customSettings.helpline_telegram);
+  assert.equal(optimizedContact.settings?.contact_telegram_warning, customSettings.contact_telegram_warning);
+  assert.equal(optimizedContact.settings?.contact_response_time_text, customSettings.contact_response_time_text);
+  assert.equal(optimizedContact.settings?.contact_directory_disclaimer_text, customSettings.contact_directory_disclaimer_text);
+
+  // 5. AdminSettingsTab exposes all 5 editable Contact fields with zero duplicate input names
+  const adminSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/admin/AdminSettingsTab.tsx'), 'utf8');
+  for (const fieldName of [
+    'support_email',
+    'helpline_telegram',
+    'contact_telegram_warning',
+    'contact_response_time_text',
+    'contact_directory_disclaimer_text',
+  ]) {
+    const matches = adminSrc.match(new RegExp(`name="${fieldName}"`, 'g')) || [];
+    assert.equal(matches.length, 1, `AdminSettingsTab.tsx must have exactly 1 input/textarea with name="${fieldName}"`);
+  }
+});
+
+

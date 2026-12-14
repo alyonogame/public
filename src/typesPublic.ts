@@ -28,6 +28,9 @@ export interface GlobalSettings {
   seo_keywords?: string;
   about_content?: string;
   contact_content?: string;
+  contact_telegram_warning?: string;
+  contact_response_time_text?: string;
+  contact_directory_disclaimer_text?: string;
   privacy_content?: string;
   terms_content?: string;
   responsibility_content?: string;

@@ -379,10 +379,22 @@ async function getNodeFsModules(): Promise<NodeFsModules | null> {
   if (!nodeFsPromise) {
     nodeFsPromise = (async () => {
       try {
-        const [fsMod, pathMod] = await Promise.all([
-          import('node:fs'),
-          import('node:path'),
-        ]);
+        const proc = process as NodeJS.Process & {
+          getBuiltinModule?: (id: string) => unknown;
+        };
+        const fsSpec = ['node', 'fs'].join(':');
+        const pathSpec = ['node', 'path'].join(':');
+        if (typeof proc.getBuiltinModule === 'function') {
+          const fsBuiltin = proc.getBuiltinModule(fsSpec) as typeof import('node:fs') | undefined;
+          const pathBuiltin = proc.getBuiltinModule(pathSpec) as typeof import('node:path') | undefined;
+          if (fsBuiltin && pathBuiltin) {
+            return { fs: fsBuiltin, path: pathBuiltin };
+          }
+        }
+        const [fsMod, pathMod] = (await Promise.all([
+          import(/* @vite-ignore */ fsSpec),
+          import(/* @vite-ignore */ pathSpec),
+        ])) as [typeof import('node:fs'), typeof import('node:path')];
         return { fs: fsMod, path: pathMod };
       } catch {
         return null;
