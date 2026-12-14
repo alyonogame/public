@@ -5,12 +5,44 @@
     <link>https://my.alyonogame.com/</link>
     <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Mon, 14 Dec 2026 09:04:12 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 16:54:08 GMT</lastBuildDate>
     <image>
       <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
       <title><![CDATA[All Yono Game Updates]]></title>
       <link>https://my.alyonogame.com/</link>
     </image>
+    <item>
+      <title><![CDATA[YONO ARCADE]]></title>
+      <link>https://my.alyonogame.com/app/yono-arcade</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/yono-arcade</guid>
+      <category><![CDATA[All Apps, Yono Cards]]></category>
+      <description><![CDATA[Explore Yono Arcade's four-reel fruit matching-covering diagonal, triangle, and W patterns, visual linking, one-handed play, and privacy checks.]]></description>
+      <pubDate>Mon, 14 Dec 2026 16:54:08 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[JAIHO SLOTS]]></title>
+      <link>https://my.alyonogame.com/app/jaiho-slots</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/jaiho-slots</guid>
+      <category><![CDATA[All Apps, Yono Slots]]></category>
+      <description><![CDATA[See how Jaiho Slots pairs tap-to-stop timing and manual reel locking with a virtual energy pool, plus pacing, ad breaks, and safety checks.]]></description>
+      <pubDate>Mon, 14 Dec 2026 16:49:09 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[OK RUMMY]]></title>
+      <link>https://my.alyonogame.com/app/ok-rummy</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/ok-rummy</guid>
+      <category><![CDATA[All Apps, Yono Slots]]></category>
+      <description><![CDATA[OK Rummy drops live timers for solitaire-style card pyramids cleared with rummy sets and pure runs. See how its deck, map stars, and offline play work.]]></description>
+      <pubDate>Mon, 14 Dec 2026 16:40:54 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[SPIN DOST]]></title>
+      <link>https://my.alyonogame.com/app/spin-dost</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/spin-dost</guid>
+      <category><![CDATA[Yono Slots, All Apps]]></category>
+      <description><![CDATA[Explore SpinDost on All Yono Game: split-board co-op puzzle rules, eight-stop wheels, signal controls, solo practice, and installation safety tips.]]></description>
+      <pubDate>Mon, 14 Dec 2026 16:25:28 GMT</pubDate>
+    </item>
     <item>
       <title><![CDATA[JOY RUMMY]]></title>
       <link>https://my.alyonogame.com/app/joy-rummy</link>
@@ -50,14 +82,6 @@
       <category><![CDATA[All Apps, Yono Cards]]></category>
       <description><![CDATA[Explore Jaiho 91 on All Yono Game: 13-Card Rummy and Teen Patti rules, table modes, scoring basics, practical habits, and safe download tips.]]></description>
       <pubDate>Mon, 14 Dec 2026 08:47:54 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[SPIN DOST]]></title>
-      <link>https://my.alyonogame.com/app/spin-dost</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/spin-dost</guid>
-      <category><![CDATA[Yono Slots, All Apps]]></category>
-      <description><![CDATA[Explore SpinDost on All Yono Game: split-board co-op puzzle rules, eight-stop wheels, signal controls, solo practice, and installation safety tips.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:08:23 GMT</pubDate>
     </item>
   </channel>
 </rss>
