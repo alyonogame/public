@@ -422,20 +422,32 @@ function adminAuthDevPlugin(env: Record<string, string>) {
           }
         }
 
-        if (req.url && (req.url.startsWith('/sitemap') || req.url === '/robots.txt')) {
+        if (req.url && (req.url.startsWith('/sitemap') || req.url === '/robots.txt' || req.url === '/rss.xml')) {
           const staticPath = path.resolve(__dirname, 'src/lib/staticData.json');
           const staticData = fs.existsSync(staticPath) ? JSON.parse(fs.readFileSync(staticPath, 'utf8')) : {};
-          const HOST = (env.PUBLIC_DOMAIN || env.VITE_PUBLIC_DOMAIN || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim().replace(/\/+$/, '');
+          const reqHostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000').split(',')[0].trim();
+          const reqProto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+          const configuredHost = (env.PUBLIC_DOMAIN || env.VITE_PUBLIC_DOMAIN || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim().replace(/\/+$/, '');
+          const HOST = configuredHost || `${reqProto}://${reqHostHeader}`;
 
           if (req.url === '/robots.txt') {
-            res.writeHead(200, {
-              'Content-Type': 'text/plain; charset=utf-8',
-              'X-Robots-Tag': 'noindex',
-              'X-Content-Type-Options': 'nosniff',
+            import('./src/lib/sitemapGenerator').then(({ buildRobotsTxt }) => {
+              res.writeHead(200, {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'X-Robots-Tag': 'noindex',
+                'X-Content-Type-Options': 'nosniff',
+              });
+              res.end(buildRobotsTxt(HOST));
             });
-            res.end(
-              `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n${HOST ? `\nSitemap: ${HOST}/sitemap.xml\n` : ''}`
-            );
+            return;
+          }
+
+          if (req.url === '/sitemap_index.xml' || req.url === '/sitemap-index.xml' || req.url === '/sitemapindex.xml') {
+            res.writeHead(301, {
+              Location: `${HOST}/sitemap.xml`,
+              'X-Robots-Tag': 'noindex, follow',
+            });
+            res.end();
             return;
           }
 
@@ -443,9 +455,18 @@ function adminAuthDevPlugin(env: Record<string, string>) {
             'Content-Type': 'application/xml; charset=utf-8',
             'X-Robots-Tag': 'noindex, follow',
             'X-Content-Type-Options': 'nosniff',
+            'Vary': 'Accept-Encoding',
           };
 
-          if (req.url === '/sitemap.xml' || req.url === '/sitemap_index.xml') {
+          if (req.url === '/rss.xml') {
+            import('./src/lib/sitemapGenerator').then(({ generateRssFeedXml }) => {
+              res.writeHead(200, xmlDevHeaders);
+              res.end(generateRssFeedXml(staticData, HOST));
+            });
+            return;
+          }
+
+          if (req.url === '/sitemap.xml') {
             import('./src/lib/sitemapGenerator').then(({ generateMasterSitemapXml }) => {
               res.writeHead(200, xmlDevHeaders);
               res.end(generateMasterSitemapXml(staticData.apps || [], staticData.news || [], staticData.videos || [], HOST, staticData.settings || {}));
@@ -478,9 +499,15 @@ function adminAuthDevPlugin(env: Record<string, string>) {
           }
 
           if (req.url === '/sitemap-static.xml' || req.url === '/sitemap_static.xml') {
-            import('./src/lib/sitemapGenerator').then(({ generateStaticSitemapXml }) => {
+            import('./src/lib/sitemapGenerator').then(({ generateStaticSitemapXml, getLatestItemDate, formatSitemapDate, STABLE_BASELINE_DATE }) => {
+              const settingsDate = formatSitemapDate(staticData.settings?.last_updated || staticData.settings?.updated_at, STABLE_BASELINE_DATE);
               res.writeHead(200, xmlDevHeaders);
-              res.end(generateStaticSitemapXml(HOST));
+              res.end(generateStaticSitemapXml(HOST, {
+                latestAppDate: getLatestItemDate(staticData.apps || [], settingsDate),
+                latestNewsDate: getLatestItemDate(staticData.news || [], settingsDate),
+                latestVideoDate: getLatestItemDate(staticData.videos || [], settingsDate),
+                settingsDate,
+              }));
             });
             return;
           }
@@ -494,9 +521,12 @@ function adminAuthDevPlugin(env: Record<string, string>) {
           }
 
           if (req.url === '/sitemap-developers.xml' || req.url === '/sitemap_developers.xml') {
-            import('./src/lib/sitemapGenerator').then(({ generateDevelopersSitemapXml }) => {
+            import('./src/lib/sitemapGenerator').then(({ generateDevelopersSitemapXml, getLatestItemDate, formatSitemapDate, getMaxSitemapDate, STABLE_BASELINE_DATE }) => {
+              const developers = staticData.settings?.developers || [];
+              const settingsDate = formatSitemapDate(staticData.settings?.last_updated || staticData.settings?.updated_at, STABLE_BASELINE_DATE);
+              const latestDate = getMaxSitemapDate(getLatestItemDate(developers, settingsDate), settingsDate);
               res.writeHead(200, xmlDevHeaders);
-              res.end(generateDevelopersSitemapXml(HOST));
+              res.end(generateDevelopersSitemapXml(HOST, latestDate, '', String(staticData.settings?.site_title || ''), developers));
             });
             return;
           }

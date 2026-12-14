@@ -400,8 +400,8 @@ async function startServer() {
       redirect: false,
       setHeaders: (res, filePath) => {
         res.setHeader('Vary', 'Accept-Encoding');
+        const normPath = filePath.replace(/\\/g, '/').toLowerCase();
         if (filePath.endsWith('.html')) {
-          const normPath = filePath.replace(/\\/g, '/').toLowerCase();
           const isNoIndexStatic =
             normPath.includes('/moreinfo/') ||
             normPath.includes('/admin/') ||
@@ -421,6 +421,17 @@ async function startServer() {
               ? 'noindex, nofollow, noarchive, nosnippet'
               : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
           );
+        } else if (/\.(?:xml|xml\.gz)$/i.test(normPath)) {
+          res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, must-revalidate');
+          res.setHeader('CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+          res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+          res.setHeader('X-Robots-Tag', 'noindex, follow');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Vary', 'Accept-Encoding');
+        } else if (/(?:\/robots\.txt|\/llms\.txt|\/site\.webmanifest|\/ai-catalog\.json)$/i.test(normPath)) {
+          res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, must-revalidate');
+          res.setHeader('X-Robots-Tag', 'noindex');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
         } else {
           const farFuture = new Date(Date.now() + 31536000000).toUTCString();
           res.setHeader('Expires', farFuture);
@@ -887,7 +898,7 @@ async function startServer() {
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': isDisallowedRoute ? 'no-referrer' : 'strict-origin-when-cross-origin',
         'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-        'Vary': 'Accept-Encoding, User-Agent',
+        'Vary': isGatewayPath ? 'Accept-Encoding, User-Agent' : 'Accept-Encoding',
       };
 
       const links: string[] = [];

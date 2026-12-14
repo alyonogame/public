@@ -12,7 +12,14 @@ import {
   generateVideosSitemapXml,
   generateStaticSitemapXml,
   generateDevelopersSitemapXml,
+  generateRssFeedXml,
+  buildRobotsTxt,
+  extractMaxLastmodFromXml,
+  computeWeakEtag,
+  formatSitemapDate,
+  getMaxSitemapDate,
   getLatestItemDate,
+  STABLE_BASELINE_DATE,
   escapeXml,
   normalizeSitemapHost,
   enforceNonWwwXml
@@ -47,10 +54,32 @@ async function getLiveData() {
 
 function sendXmlOrGzip(req: Request, res: Response, rawXml: string, maxAgeSeconds: number = 60) {
   const xml = enforceNonWwwXml(rawXml);
+  const etag = computeWeakEtag(xml);
+  const lastModDate = extractMaxLastmodFromXml(xml);
+
   res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${Math.min(maxAgeSeconds, 60)}, must-revalidate`);
   res.setHeader('X-Robots-Tag', 'noindex, follow');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('ETag', etag);
+  if (lastModDate) {
+    res.setHeader('Last-Modified', lastModDate.toUTCString());
+  }
+
+  const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
+  if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch.replace(/^W\//, '') === etag.replace(/^W\//, ''))) {
+    res.status(304).end();
+    return;
+  }
+  const ifModifiedSince = req.headers['if-modified-since'];
+  if (!ifNoneMatch && ifModifiedSince && lastModDate) {
+    const imsMs = Date.parse(String(ifModifiedSince));
+    if (!Number.isNaN(imsMs) && Math.floor(lastModDate.getTime() / 1000) <= Math.floor(imsMs / 1000)) {
+      res.status(304).end();
+      return;
+    }
+  }
+
   if (req.path.endsWith('.gz')) {
     const gzBuffer = zlib.gzipSync(Buffer.from(xml, 'utf8'), { level: 9 });
     res.setHeader('Content-Type', 'application/gzip');
@@ -289,46 +318,14 @@ seoRouter.get('/robots.txt', (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.type('text/plain; charset=utf-8');
   const host = resolveHost(req);
-  res.send(`User-agent: Googlebot
-Allow: /
-Allow: /api/v1/public/
-Allow: /sitemap.xml
-Allow: /sitemap-*.xml
-Disallow: /api/
-Disallow: /admin/
-Disallow: /masterworld/
-Disallow: /login/
-Disallow: /moreinfo/
-Disallow: /safety
-Disallow: /safety-status
-Disallow: /*?q=
-Disallow: /*?s=
+  res.send(buildRobotsTxt(host));
+});
 
-User-agent: Googlebot-Image
-Allow: /
-Disallow: /admin/
-Disallow: /moreinfo/
-
-User-agent: Google-Favicon
-Allow: /
-
-User-agent: *
-Allow: /
-Allow: /api/v1/public/
-Allow: /sitemap.xml
-Allow: /sitemap-*.xml
-Disallow: /api/
-Disallow: /admin/
-Disallow: /masterworld/
-Disallow: /login/
-Disallow: /moreinfo/
-Disallow: /safety
-Disallow: /safety-status
-Disallow: /*?q=
-Disallow: /*?s=
-
-Sitemap: ${host}/sitemap.xml
-`);
+// Canonical 301 redirects for legacy/alternative sitemap index paths so crawlers never hit 404s
+seoRouter.get(['/sitemap_index.xml', '/sitemap-index.xml', '/sitemapindex.xml'], (req, res) => {
+  const host = resolveHost(req);
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.redirect(301, `${host}/sitemap.xml`);
 });
 
 // Master Sitemap Index
@@ -365,10 +362,10 @@ seoRouter.get(['/sitemap-static.xml', '/sitemap_static.xml', '/sitemap-static.xm
   const data = await getLiveData();
   const siteLogo = resolveSiteLogoUrl(data.settings);
   const siteTitle = String(data.settings?.site_title || '').trim();
-  const latestAppDate = getLatestItemDate(data.apps || []);
-  const latestNewsDate = getLatestItemDate(data.news || []);
-  const latestVideoDate = getLatestItemDate(data.videos || []);
-  const settingsDate = data.settings?.last_updated || data.settings?.updated_at;
+  const settingsDate = formatSitemapDate(data.settings?.last_updated || data.settings?.updated_at, STABLE_BASELINE_DATE);
+  const latestAppDate = getLatestItemDate(data.apps || [], settingsDate);
+  const latestNewsDate = getLatestItemDate(data.news || [], settingsDate);
+  const latestVideoDate = getLatestItemDate(data.videos || [], settingsDate);
   const xml = generateStaticSitemapXml(
     host,
     {
@@ -400,7 +397,8 @@ seoRouter.get(['/sitemap-developers.xml', '/sitemap_developers.xml', '/sitemap-d
   const siteLogo = resolveSiteLogoUrl(data.settings);
   const siteTitle = String(data.settings?.site_title || '').trim();
   const developers = data.settings?.developers || data.developers || [];
-  const latestDate = getLatestItemDate(developers);
+  const settingsDate = formatSitemapDate(data.settings?.last_updated || data.settings?.updated_at, STABLE_BASELINE_DATE);
+  const latestDate = getMaxSitemapDate(getLatestItemDate(developers, settingsDate), settingsDate);
   const xml = generateDevelopersSitemapXml(host, latestDate, siteLogo, siteTitle, developers);
   sendXmlOrGzip(req, res, xml, 86400);
 });
@@ -417,26 +415,7 @@ seoRouter.get(['/sitemap-categories.xml', '/sitemap_categories.xml', '/sitemap-c
 
 seoRouter.get('/rss.xml', async (req, res) => {
   const host = resolveHost(req);
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-  res.setHeader('X-Robots-Tag', 'noindex, follow');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Vary', 'Accept-Encoding');
-  res.type('application/xml; charset=utf-8');
   const data = await getLiveData();
-  const settings = data?.settings || {};
-  const siteTitle = (settings.site_title || process.env.VITE_SITE_NAME || '').trim();
-  const feedTitle = siteTitle ? `${siteTitle} News Feed` : 'News Feed';
-  const icons = getAllSiteIconUrls(settings, host);
-  const feedLogoUrl = icons.favicon144 || icons.searchLogo512 || '';
-  const channelImageXml = feedLogoUrl
-    ? `    <image>\n      <url>${escapeXml(feedLogoUrl)}</url>\n      <title><![CDATA[${feedTitle}]]></title>\n      <link>${host}/news</link>\n    </image>\n`
-    : '';
-  const news = (data.news || []).filter((n: any) => n && n.slug && n.sync_to_public !== false);
-  const items = news.slice(0, 30).map((n: any) => `    <item>
-      <title><![CDATA[${n.title || ''}]]></title>
-      <link>${host}/news/${String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, '')}</link>
-      <description><![CDATA[${n.description || n.seo_description || ''}]]></description>
-      <pubDate>${new Date(n.published_at || n.publish_date || n.created_at || n.date || n.updated_at || Date.now()).toUTCString()}</pubDate>
-    </item>`).join('\n');
-  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title><![CDATA[${feedTitle}]]></title>\n    <link>${host}/news</link>\n    <description>Latest News and Updates</description>\n${channelImageXml}${items}\n  </channel>\n</rss>`);
+  const rssXml = generateRssFeedXml(data, host);
+  sendXmlOrGzip(req, res, rssXml, 3600);
 });

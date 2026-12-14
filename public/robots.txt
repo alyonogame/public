@@ -1,8 +1,14 @@
+# Agency-grade robots.txt
+# Sitemaps and RSS feeds are intentionally crawlable so search engines can discover URLs and read X-Robots-Tag: noindex, follow.
+# Never block *.xml, *.xml.gz, /assets/, or favicon files.
+
 User-agent: Googlebot
 Allow: /
 Allow: /api/v1/public/
 Allow: /sitemap.xml
 Allow: /sitemap-*.xml
+Allow: /sitemap*.xml.gz
+Allow: /rss.xml
 Disallow: /api/
 Disallow: /admin/
 Disallow: /masterworld/
@@ -26,6 +32,8 @@ Allow: /
 Allow: /api/v1/public/
 Allow: /sitemap.xml
 Allow: /sitemap-*.xml
+Allow: /sitemap*.xml.gz
+Allow: /rss.xml
 Disallow: /api/
 Disallow: /admin/
 Disallow: /masterworld/
@@ -36,4 +44,4 @@ Disallow: /safety-status
 Disallow: /*?q=
 Disallow: /*?s=
 
-Sitemap: https://my.alyonogame.com/sitemap.xml
+Sitemap: /sitemap.xml

@@ -548,7 +548,23 @@ export async function onRequest(context) {
   const escapedBareHost = bareHost.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
 
-  // 2. Dynamic Edge Normalization for XML Sitemaps, GZ Sitemaps, RSS, OpenSearch, Robots.txt, LLMs.txt & AI Catalog
+  // 2. Canonical 301 redirects for legacy sitemap index aliases
+  if (
+    lowerPath === '/sitemap_index.xml' ||
+    lowerPath === '/sitemap-index.xml' ||
+    lowerPath === '/sitemapindex.xml'
+  ) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        Location: `${canonicalOrigin}/sitemap.xml`,
+        'X-Robots-Tag': 'noindex, follow',
+        'Cache-Control': 'public, max-age=3600',
+      }
+    });
+  }
+
+  // 2b. Dynamic Edge Normalization for XML Sitemaps, GZ Sitemaps, RSS, OpenSearch, Robots.txt, LLMs.txt & AI Catalog
   if (lowerPath.endsWith('.xml.gz') && response.ok) {
     const gzHeaders = new Headers(response.headers);
     gzHeaders.set('Content-Type', 'application/gzip');
@@ -557,6 +573,7 @@ export async function onRequest(context) {
     gzHeaders.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
     gzHeaders.set('X-Robots-Tag', 'noindex, follow');
     gzHeaders.set('X-Content-Type-Options', 'nosniff');
+    gzHeaders.set('Vary', 'Accept-Encoding');
     gzHeaders.set('Access-Control-Allow-Origin', '*');
     return new Response(response.body, {
       status: 200,
@@ -584,13 +601,96 @@ export async function onRequest(context) {
         : isPlainTextAsset
           ? 'text/plain; charset=utf-8'
           : 'text/plain; charset=utf-8';
-    const apps = (staticData?.apps || []).filter(
-      (a) => a && a.sync_to_public !== false && a.sync_to_public !== 'false' && a.is_published !== false && a.is_draft !== true && a.is_hidden !== true
-    );
-    const news = (staticData?.news || []).filter(
-      (n) => n && n.sync_to_public !== false && n.sync_to_public !== 'false' && n.is_published !== false && n.is_draft !== true
-    );
-    const latestDate = new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');
+
+    const EDGE_BASELINE_DATE = '2026-09-01T00:00:00+00:00';
+    const nowEdgeMs = Date.now();
+    const parseEdgeDateMs = (val) => {
+      if (!val) return null;
+      try {
+        if (typeof val === 'object' && val !== null) {
+          if (typeof val.seconds === 'number') return val.seconds * 1000;
+          if (typeof val._seconds === 'number') return val._seconds * 1000;
+        }
+        if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          return val > 1e11 ? val : val * 1000;
+        }
+        if (typeof val === 'string' && val.trim()) {
+          const p = Date.parse(val.trim());
+          if (!Number.isNaN(p) && p > 0) return p;
+        }
+      } catch (_) {}
+      return null;
+    };
+    const formatEdgeDate = (val, fallback = EDGE_BASELINE_DATE) => {
+      const ms = parseEdgeDateMs(val);
+      if (ms === null || ms > nowEdgeMs + 300000) return fallback;
+      return new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+    };
+    const resolveEdgeItemDate = (item, fallback = EDGE_BASELINE_DATE) => {
+      if (!item || typeof item !== 'object') return fallback;
+      for (const raw of [item.updated_at, item.published_at, item.publish_date, item.created_at, item.added_date, item.date]) {
+        const ms = parseEdgeDateMs(raw);
+        if (ms !== null && ms <= nowEdgeMs + 300000) {
+          return new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+        }
+      }
+      return fallback;
+    };
+    const getEdgeLatestDate = (items, fallback = EDGE_BASELINE_DATE) => {
+      let maxMs = 0;
+      for (const item of items || []) {
+        const d = resolveEdgeItemDate(item, '');
+        if (!d) continue;
+        const ms = Date.parse(d);
+        if (!Number.isNaN(ms) && ms > maxMs) maxMs = ms;
+      }
+      return maxMs > 0 ? new Date(maxMs).toISOString().replace(/\.\d{3}Z$/, '+00:00') : fallback;
+    };
+    const getEdgeMaxDate = (...dates) => {
+      let maxMs = 0;
+      let best = EDGE_BASELINE_DATE;
+      for (const d of dates) {
+        const ms = parseEdgeDateMs(d);
+        if (ms !== null && ms <= nowEdgeMs + 300000 && ms > maxMs) {
+          maxMs = ms;
+          best = new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+        }
+      }
+      return best;
+    };
+    const escapeEdgeXml = (unsafe) =>
+      String(unsafe || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    const escapeEdgeCdata = (unsafe) => String(unsafe || '').replace(/\]\]>/g, ']]]]><![CDATA[>');
+
+    const isEdgePublic = (item) => {
+      if (!item || typeof item !== 'object') return false;
+      if (!item.slug && !item.id) return false;
+      if (item.sync_to_public === false || item.sync_to_public === 'false' || item.sync_to_public === 0) return false;
+      if (item.is_published === false || item.is_published === 'false') return false;
+      if (item.is_draft === true || item.is_draft === 'true') return false;
+      if (item.is_hidden === true || item.is_hidden === 'true') return false;
+      if (typeof item.status === 'string') {
+        const st = item.status.trim().toLowerCase();
+        if (st === 'draft' || st === 'unpublished' || st === 'hidden' || st === 'archived') return false;
+      }
+      return true;
+    };
+
+    const apps = (staticData?.apps || []).filter(isEdgePublic);
+    const news = (staticData?.news || []).filter(isEdgePublic);
+    const videos = (staticData?.videos || []).filter(isEdgePublic);
+    const developers = Array.isArray(staticData?.settings?.developers) ? staticData.settings.developers : [];
+    const settingsDate = formatEdgeDate(staticData?.settings?.last_updated || staticData?.settings?.updated_at, EDGE_BASELINE_DATE);
+    const latestAppDate = getEdgeLatestDate(apps, settingsDate);
+    const latestNewsDate = getEdgeLatestDate(news, settingsDate);
+    const latestVideoDate = getEdgeLatestDate(videos, settingsDate);
+    const latestStaticDate = getEdgeMaxDate(settingsDate, latestAppDate, latestNewsDate, latestVideoDate);
+    const latestDevDate = getEdgeMaxDate(getEdgeLatestDate(developers, settingsDate), settingsDate);
 
     if (response.ok) {
       text = await response.text();
@@ -603,55 +703,110 @@ export async function onRequest(context) {
       (lowerPath === '/sitemap-news.xml' && news.length > 0 && !text.includes('/news/'))
     ) {
       if (lowerPath === '/sitemap.xml') {
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap><loc>${canonicalOrigin}/sitemap-apps.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n  <sitemap><loc>${canonicalOrigin}/sitemap-categories.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n  <sitemap><loc>${canonicalOrigin}/sitemap-static.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n  <sitemap><loc>${canonicalOrigin}/sitemap-news.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n  <sitemap><loc>${canonicalOrigin}/sitemap-videos.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n  <sitemap><loc>${canonicalOrigin}/sitemap-developers.xml</loc><lastmod>${latestDate}</lastmod></sitemap>\n</sitemapindex>`;
+        const idxEntries = [];
+        if (apps.length > 0) idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-apps.xml</loc><lastmod>${latestAppDate}</lastmod></sitemap>`);
+        idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-categories.xml</loc><lastmod>${getEdgeMaxDate(latestAppDate, settingsDate)}</lastmod></sitemap>`);
+        idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-static.xml</loc><lastmod>${latestStaticDate}</lastmod></sitemap>`);
+        if (news.length > 0) idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-news.xml</loc><lastmod>${latestNewsDate}</lastmod></sitemap>`);
+        if (videos.length > 0) idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-videos.xml</loc><lastmod>${latestVideoDate}</lastmod></sitemap>`);
+        idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-developers.xml</loc><lastmod>${latestDevDate}</lastmod></sitemap>`);
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${idxEntries.join('\n')}\n</sitemapindex>\n`;
       } else if (lowerPath === '/sitemap-apps.xml') {
         const urlEntries = apps.map(a => {
-          const s = a.slug || a.id;
+          const s = encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, ''));
           const img = a.og_image_url || a.icon_url || '';
-          const title = (a.seo_title || a.name || '').replace(/[<>&'"]/g, '');
-          const imgTag = img ? `\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
-          return `  <url>\n    <loc>${canonicalOrigin}/app/${s}</loc>\n    <lastmod>${a.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>${imgTag}\n  </url>`;
+          const title = escapeEdgeXml(a.seo_title || a.name || 'Application');
+          const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
+          return `  <url>\n    <loc>${canonicalOrigin}/app/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(a, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
         }).join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-categories.xml') {
         const catSet = new Set();
+        for (const c of (staticData?.settings?.categories || [])) {
+          const trimmed = String(c || '').trim();
+          if (trimmed && trimmed.toLowerCase() !== 'all' && trimmed.toLowerCase() !== 'all apps') catSet.add(trimmed);
+        }
         for (const a of apps) {
           const c = String(a.category || '').trim();
           if (c && c.toLowerCase() !== 'all' && c.toLowerCase() !== 'all apps') catSet.add(c);
         }
+        const catDate = getEdgeMaxDate(latestAppDate, settingsDate);
         const catEntries = [
-          `  <url>\n    <loc>${canonicalOrigin}/categories</loc>\n    <lastmod>${latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          `  <url>\n    <loc>${canonicalOrigin}/new-apps</loc>\n    <lastmod>${latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${canonicalOrigin}/categories</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${canonicalOrigin}/new-apps</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
           ...Array.from(catSet).map((c) => {
             const slug = c.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
             return slug
-              ? `  <url>\n    <loc>${canonicalOrigin}/category/${slug}</loc>\n    <lastmod>${latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`
+              ? `  <url>\n    <loc>${canonicalOrigin}/category/${slug}</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`
               : '';
           }).filter(Boolean)
         ].join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${catEntries}\n</urlset>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${catEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-news.xml') {
         const urlEntries = news.map(n => {
-          const s = n.slug || n.id;
+          const s = encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, ''));
           const img = n.og_image_url || n.image_url || n.logo_url || '';
-          const title = (n.title || '').replace(/[<>&'"]/g, '');
-          const imgTag = img ? `\n    <image:image>\n      <image:loc>${img.replace(/&/g, '&amp;')}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
-          return `  <url>\n    <loc>${canonicalOrigin}/news/${s}</loc>\n    <lastmod>${n.updated_at || latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
+          const title = escapeEdgeXml(n.title || 'News Article');
+          const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
+          return `  <url>\n    <loc>${canonicalOrigin}/news/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(n, settingsDate)}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
         }).join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-static.xml') {
-        const staticPages = ['', 'news', 'videos', 'categories', 'new-apps', 'developers', 'about', 'contact', 'privacy', 'terms', 'disclaimer', 'ethics', 'notice', 'responsibility', 'report-removal', 'faq'];
-        const urlEntries = staticPages.map(p => {
-          const loc = p ? `${canonicalOrigin}/${p}` : `${canonicalOrigin}/`;
-          return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${latestDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${p === '' ? '1.0' : '0.7'}</priority>\n  </url>`;
+        const staticPages = [
+          { p: '', d: latestStaticDate, pr: '1.0', cf: 'daily' },
+          { p: 'news', d: getEdgeMaxDate(latestNewsDate, settingsDate), pr: '0.8', cf: 'daily' },
+          { p: 'videos', d: getEdgeMaxDate(latestVideoDate, settingsDate), pr: '0.7', cf: 'weekly' },
+          { p: 'about', d: settingsDate, pr: '0.5', cf: 'monthly' },
+          { p: 'contact', d: settingsDate, pr: '0.5', cf: 'monthly' },
+          { p: 'faq', d: settingsDate, pr: '0.5', cf: 'monthly' },
+          { p: 'privacy', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'terms', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'disclaimer', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'notice', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'ethics', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'responsibility', d: settingsDate, pr: '0.3', cf: 'monthly' },
+          { p: 'report-removal', d: settingsDate, pr: '0.3', cf: 'monthly' }
+        ];
+        const urlEntries = staticPages.map(item => {
+          const loc = item.p ? `${canonicalOrigin}/${item.p}` : `${canonicalOrigin}/`;
+          return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${item.d}</lastmod>\n    <changefreq>${item.cf}</changefreq>\n    <priority>${item.pr}</priority>\n  </url>`;
         }).join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries}\n</urlset>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-videos.xml') {
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${canonicalOrigin}/videos</loc><lastmod>${latestDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n</urlset>`;
+        const vidEntries = videos.length > 0
+          ? videos.map((v) => {
+              const s = encodeURI(String(v.slug || v.id).trim().replace(/^\/+|\/+$/g, ''));
+              return `  <url>\n    <loc>${canonicalOrigin}/videos/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(v, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+            }).join('\n')
+          : `  <url><loc>${canonicalOrigin}/videos</loc><lastmod>${settingsDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${vidEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-developers.xml') {
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${canonicalOrigin}/developers</loc><lastmod>${latestDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n</urlset>`;
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${canonicalOrigin}/developers</loc><lastmod>${latestDevDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n</urlset>\n`;
+      } else if (lowerPath === '/rss.xml') {
+        const siteTitle = String(staticData?.settings?.site_title || '').trim();
+        const feedTitle = siteTitle ? `${siteTitle} Updates` : 'Updates Feed';
+        const feedDesc = String(staticData?.settings?.seo_description || 'Latest applications and news updates').trim();
+        const feedItems = [
+          ...news.map((n) => ({
+            title: String(n.title || 'News Article').trim(),
+            link: `${canonicalOrigin}/news/${escapeEdgeXml(encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, '')))}`,
+            desc: String(n.seo_description || n.description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+            cat: String(n.category || 'News').trim(),
+            ms: Date.parse(resolveEdgeItemDate(n, settingsDate))
+          })),
+          ...apps.map((a) => ({
+            title: String(a.name || 'Application').trim(),
+            link: `${canonicalOrigin}/app/${escapeEdgeXml(encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, '')))}`,
+            desc: String(a.seo_description || a.short_description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+            cat: String(a.category || 'Apps').trim(),
+            ms: Date.parse(resolveEdgeItemDate(a, settingsDate))
+          }))
+        ].sort((a, b) => b.ms - a.ms).slice(0, 50);
+        const lastBuild = new Date(feedItems[0]?.ms || Date.parse(settingsDate)).toUTCString();
+        const itemsXml = feedItems.map((it) => `    <item>\n      <title><![CDATA[${escapeEdgeCdata(it.title)}]]></title>\n      <link>${it.link}</link>\n      <guid isPermaLink="true">${it.link}</guid>\n      <category><![CDATA[${escapeEdgeCdata(it.cat)}]]></category>\n      <description><![CDATA[${escapeEdgeCdata(it.desc)}]]></description>\n      <pubDate>${new Date(it.ms).toUTCString()}</pubDate>\n    </item>`).join('\n');
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n    <title><![CDATA[${escapeEdgeCdata(feedTitle)}]]></title>\n    <link>${canonicalOrigin}/</link>\n    <atom:link href="${canonicalOrigin}/rss.xml" rel="self" type="application/rss+xml" />\n    <description><![CDATA[${escapeEdgeCdata(feedDesc)}]]></description>\n    <lastBuildDate>${lastBuild}</lastBuildDate>\n${itemsXml ? `${itemsXml}\n` : ''}  </channel>\n</rss>\n`;
       } else if (lowerPath === '/robots.txt') {
-        text = `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nSitemap: ${canonicalOrigin}/sitemap.xml\n`;
+        text = `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nSitemap: ${canonicalOrigin}/sitemap.xml\n`;
       }
     }
 
@@ -680,6 +835,38 @@ export async function onRequest(context) {
         text = text
           .replace(/template="(?:https?:\/\/[^/"]+)?\/\?(?:q|s)=\{searchTerms\}"/g, `template="${canonicalOrigin}/?q={searchTerms}"`)
           .replace(/<Image([^>]*)>(?:https?:\/\/[^/<]+)?(\/[^<]+)<\/Image>/gi, `<Image$1>${canonicalOrigin}$2</Image>`);
+      } else if (lowerPath === '/rss.xml') {
+        text = text
+          .replace(/<(link|guid[^>]*?)>\s*https?:\/\/[^/<]+(\/[^<]*)?<\/(link|guid)>/gi, (_, open, p, close) => `<${open}>${canonicalOrigin}${p || '/'}</${close}>`)
+          .replace(/(<atom:link[^>]+href=["'])https?:\/\/[^/"']+(\/[^"']*)?(["'])/gi, (_, p1, p, p3) => `${p1}${canonicalOrigin}${p || '/rss.xml'}${p3}`);
+      }
+
+      // Compute deterministic ETag and extract exact max Last-Modified from XML for instant crawler conditional requests
+      let h1 = 0x811c9dc5;
+      let h2 = 0x9e3779b9;
+      for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= c + i;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      const edgeEtag = `W/"${text.length.toString(16)}-${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}"`;
+
+      let edgeLastModHeader = '';
+      if (isXmlAsset) {
+        let maxXmlMs = 0;
+        const lmRegex = /<(?:lastmod|lastBuildDate|pubDate)>([^<]+)<\/(?:lastmod|lastBuildDate|pubDate)>/gi;
+        let lmMatch;
+        while ((lmMatch = lmRegex.exec(text)) !== null) {
+          const ms = Date.parse(lmMatch[1].trim());
+          if (!Number.isNaN(ms) && ms > 0 && ms <= nowEdgeMs + 300000 && ms > maxXmlMs) {
+            maxXmlMs = ms;
+          }
+        }
+        if (maxXmlMs > 0) {
+          edgeLastModHeader = new Date(maxXmlMs).toUTCString();
+        }
       }
 
       const headers = new Headers();
@@ -689,7 +876,17 @@ export async function onRequest(context) {
       headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
       headers.set('X-Robots-Tag', isXmlAsset ? 'noindex, follow' : 'noindex');
       headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Vary', 'Accept-Encoding');
+      headers.set('ETag', edgeEtag);
+      if (edgeLastModHeader) {
+        headers.set('Last-Modified', edgeLastModHeader);
+      }
       headers.set('Access-Control-Allow-Origin', '*');
+
+      const reqIfNoneMatch = (context.request.headers.get('if-none-match') || '').trim();
+      if (reqIfNoneMatch && (reqIfNoneMatch === edgeEtag || reqIfNoneMatch.replace(/^W\//, '') === edgeEtag.replace(/^W\//, ''))) {
+        return new Response(null, { status: 304, statusText: 'Not Modified', headers });
+      }
 
       return new Response(text, {
         status: 200,
@@ -706,21 +903,30 @@ export async function onRequest(context) {
       `https?:\\/\\/(?:www\\.|admin\\.|masterworld\\.)+${escapedBareHost}`,
       'gi'
     );
+    const normalizedPathPart = (pathPart) => {
+      const candidate = pathPart || pathname || '/';
+      if (candidate === '/' || candidate === '') return '/';
+      return candidate.replace(/\/+$/, '');
+    };
     html = html
       .replace(hostVariantRegex, canonicalOrigin)
       .replace(/https?:\/\/localhost(?::\d+)?/gi, canonicalOrigin)
       .replace(/https?:\/\/example\.com(?=[/"'<])/gi, canonicalOrigin)
       .replace(
         /(<link[^>]+rel=["']canonical["'][^>]+href=["'])(?:https?:\/\/[^/"']+)?(\/[^"']*)?(["'])/gi,
-        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${pathPart && pathPart !== '/' ? pathPart : (pathname === '/' ? '' : pathname)}${p3}`
+        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${normalizedPathPart(pathPart)}${p3}`
       )
       .replace(
         /(<meta[^>]+property=["']og:url["'][^>]+content=["'])(?:https?:\/\/[^/"']+)?(\/[^"']*)?(["'])/gi,
-        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${pathPart && pathPart !== '/' ? pathPart : (pathname === '/' ? '' : pathname)}${p3}`
+        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${normalizedPathPart(pathPart)}${p3}`
       )
       .replace(
         /(<meta[^>]+name=["']twitter:url["'][^>]+content=["'])(?:https?:\/\/[^/"']+)?(\/[^"']*)?(["'])/gi,
-        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${pathPart && pathPart !== '/' ? pathPart : (pathname === '/' ? '' : pathname)}${p3}`
+        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${normalizedPathPart(pathPart)}${p3}`
+      )
+      .replace(
+        /(<link[^>]+rel=["']alternate["'][^>]+type=["']application\/rss\+xml["'][^>]+href=["'])(?:https?:\/\/[^/"']+)?(\/[^"']*)?(["'])/gi,
+        (_, p1, pathPart, p3) => `${p1}${canonicalOrigin}${pathPart || '/rss.xml'}${p3}`
       )
       .replace(
         /(<link[^>]+rel=["'](?:(?:shortcut\s+)?icon|apple-touch-icon)["'][^>]+href=["'])(?:https?:\/\/[^/"']+)?(\/(?:favicon[^"']*|android-chrome-[^"']*|apple-touch-icon[^"']*|logo\.png))(["'])/gi,
@@ -860,6 +1066,11 @@ export async function onRequest(context) {
       headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
       headers.set('CDN-Cache-Control', 'public, max-age=60, must-revalidate');
       headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+      headers.set('Vary', 'Accept-Encoding');
+      if (!isPagesDevHost && !isSearchQueryUrl) {
+        const edgeCanonicalUrl = `${canonicalOrigin}${normalizedPathPart(pathname)}`;
+        headers.set('Link', `<${edgeCanonicalUrl}>; rel="canonical"`);
+      }
     }
 
     return new Response(html, {

@@ -3,7 +3,7 @@ import { auth, db, isFirebaseReal, readFirestoreDoc, writeFirestoreDoc, handleFi
 import { adminFetch, getValidAdminToken, loadSession } from '../services/adminAuthService';
 import { GitConfig, generateStaticDataFileCode, generateCommunityReviewsFileCode, commitFileToGitHub, commitMultiFilesToGitHub, encryptUrlIfNeeded, compileCanonicalApp, compileCanonicalNews, generateSecureVaultFile, sanitizePublicSettings, isPublicReadyApp, isPublicReadyNews, resolvePublicSiteDomain } from '../lib/githubSync';
 import { getAesSecret, safeDecrypt, safeEncrypt } from '../lib/cryptoUtils';
-import { generateAllSitemaps, normalizeSitemapHost } from '../lib/sitemapGenerator';
+import { generateAllSitemaps, generateRssFeedXml, buildRobotsTxt, normalizeSitemapHost } from '../lib/sitemapGenerator';
 import { ensureDefaultSettings } from '../lib/defaultLegalContent';
 import { AppConfig, GlobalSettings, NewsItem, VideoItem } from '../types';
 import { getResolvedCommunityFirebaseConfig, parseFirestoreFields, buildPublicCommunitySyncBundle } from '../lib/communityFirebase';
@@ -1071,8 +1071,22 @@ export function useGitHubSync(
           });
         }
 
-        const sitemapLine = publicDomain ? `\nSitemap: ${publicDomain}/sitemap.xml\n` : '\nSitemap: /sitemap.xml\n';
-        const robotsContent = `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n${sitemapLine}`;
+        const rssXml = generateRssFeedXml(
+          {
+            apps: publicApps,
+            settings: finalSettings,
+            news: publicNews
+          },
+          publicDomain
+        );
+        primaryBatchFiles.push({
+          path: 'public/rss.xml',
+          content: rssXml
+        });
+
+        const robotsContent = buildRobotsTxt(
+          publicDomain && !/example\.com/i.test(publicDomain) ? publicDomain : ''
+        );
         primaryBatchFiles.push({
           path: 'public/robots.txt',
           content: robotsContent

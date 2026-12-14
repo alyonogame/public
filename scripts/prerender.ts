@@ -4,7 +4,15 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { injectSeoTags, fetchStoreData, cleanRootContainer } from '../src/seoHelper';
-import { generateAllSitemaps, normalizeSitemapHost, escapeXml } from '../src/lib/sitemapGenerator';
+import {
+  generateAllSitemaps,
+  generateRssFeedXml,
+  isSitemapPublicApp,
+  isSitemapPublicNews,
+  isSitemapPublicVideo,
+  normalizeSitemapHost,
+  escapeXml
+} from '../src/lib/sitemapGenerator';
 import {
   formatPageTitle,
   cleanSettingsMetaTitles,
@@ -279,6 +287,14 @@ async function syncStaticDataAndSitemaps() {
     }
 
     try {
+      const rssXml = generateRssFeedXml({ apps: publicApps, news: publicNews, settings: publicSettings }, host);
+      fs.writeFileSync(path.join(publicPath, 'rss.xml'), rssXml, 'utf-8');
+      if (fs.existsSync(distPath)) {
+        fs.writeFileSync(path.join(distPath, 'rss.xml'), rssXml, 'utf-8');
+      }
+    } catch (_) {}
+
+    try {
       const robotsPath = path.join(publicPath, 'robots.txt');
       if (fs.existsSync(robotsPath)) {
         let robotsTxt = fs.readFileSync(robotsPath, 'utf-8');
@@ -545,8 +561,8 @@ async function prerender() {
     let homeTemplate = typeof homeRes === 'string' ? homeRes : homeRes.html;
     fs.writeFileSync(indexHtmlPath, homeTemplate, 'utf-8');
 
-    // 2. Generate Application Routes & Per-App Review Slices (Only for public synced apps; /moreinfo gateway routes are excluded from static pre-rendering)
-    const appsToPrerender = (data.apps || []).filter((a: any) => a && a.slug && a.sync_to_public !== false);
+    // 2. Generate Application Routes & Per-App Review Slices (1:1 parity with isSitemapPublicApp; /moreinfo gateway routes are excluded)
+    const appsToPrerender = (data.apps || []).filter(isSitemapPublicApp);
     
     // Generate per-app static review JSON slices
     let staticReviewsMap: Record<string, any> = {};
@@ -563,7 +579,7 @@ async function prerender() {
     if (!fs.existsSync(distDataReviewsDir)) fs.mkdirSync(distDataReviewsDir, { recursive: true });
 
     appsToPrerender.forEach((app: any) => {
-      const cleanSlug = String(app.slug).trim().toLowerCase();
+      const cleanSlug = String(app.slug || app.id).trim().toLowerCase();
       const cleanId = String(app.id || '').trim().toLowerCase();
       const appRevs = staticReviewsMap[cleanSlug] || staticReviewsMap[cleanId] || [];
       const jsonContent = JSON.stringify(appRevs);
@@ -578,7 +594,7 @@ async function prerender() {
       const batch = appsToPrerender.slice(i, i + BATCH_SIZE);
       await Promise.all(
         batch.map((app: any) => {
-          const cleanSlug = String(app.slug).trim();
+          const cleanSlug = String(app.slug || app.id).trim();
           return generateRoute(`/app/${cleanSlug}`);
         })
       );
@@ -596,26 +612,17 @@ async function prerender() {
       }
     }
 
-    // 4. Generate News Routes (Only for public synced news)
-    for (const newsItem of data.news || []) {
+    // 4. Generate News Routes (1:1 parity with isSitemapPublicNews)
+    for (const newsItem of (data.news || []).filter(isSitemapPublicNews)) {
       const cleanNewsSlug = String(newsItem.slug || newsItem.id || '').trim();
-      if (cleanNewsSlug && newsItem.sync_to_public !== false) {
+      if (cleanNewsSlug) {
         await generateRoute(`/news/${cleanNewsSlug}`);
       }
     }
 
-    // 5. Generate Video Routes (Only for public synced videos)
-    for (const videoItem of data.videos || []) {
-      if (
-        !videoItem ||
-        videoItem.sync_to_public === false ||
-        videoItem.sync_to_public === 'false' ||
-        videoItem.is_published === false ||
-        videoItem.is_draft === true
-      ) {
-        continue;
-      }
-      const cleanVideoSlug = String(videoItem.slug || '').trim();
+    // 5. Generate Video Routes (1:1 parity with isSitemapPublicVideo, including id-fallback videos)
+    for (const videoItem of (data.videos || []).filter(isSitemapPublicVideo)) {
+      const cleanVideoSlug = String(videoItem.slug || videoItem.id || '').trim();
       if (cleanVideoSlug) {
         await generateRoute(`/videos/${cleanVideoSlug}`);
       }
@@ -717,6 +724,15 @@ async function prerender() {
           fs.writeFileSync(path.join(publicPath, filename), xmlStr, 'utf-8');
         } catch (e) {}
       }
+    }
+
+    // Write unified RSS 2.0 discovery feed alongside sitemaps so Cloudflare Pages serves /rss.xml with HTTP 200
+    const rssXml = generateRssFeedXml(data, host);
+    fs.writeFileSync(path.join(distPath, 'rss.xml'), rssXml, 'utf-8');
+    if (fs.existsSync(publicPath)) {
+      try {
+        fs.writeFileSync(path.join(publicPath, 'rss.xml'), rssXml, 'utf-8');
+      } catch (_) {}
     }
 
     // 3. Copy authoritative public/robots.txt (with per-UA Disallow rules) to dist/robots.txt and normalize Sitemap URLs

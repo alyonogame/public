@@ -240,6 +240,7 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     ${searchThumbnail ? `<meta data-rh="true" itemprop="thumbnailUrl" content="${searchThumbnail}">` : ''}
     ${pageOgImage ? `<link data-rh="true" rel="image_src" href="${pageOgImage}">` : ''}
     ${!hideIndex && canonicalUrl ? `<link data-rh="true" rel="canonical" href="${canonicalUrl}">` : ''}
+    ${!hideIndex ? `<link data-rh="true" rel="alternate" type="application/rss+xml" title="${escapeHtml(siteTitle ? `${siteTitle} RSS Feed` : 'RSS Feed')}" href="${escapeHtml(sameOriginPrefix)}/rss.xml">` : ''}
     ${iconLinksHtml}
     ${!hideIndex ? jsonLdSchema : ''}
   `;

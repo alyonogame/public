@@ -1,6 +1,6 @@
 // src/lib/sitemapGenerator.ts
-// Standardized XML Sitemap Generation
-import { resolveSiteLogoUrl, getOptimizedImageUrl } from '../seo/utils';
+// Standardized XML Sitemap, RSS 2.0 Feed, and Robots.txt Generation
+import { resolveSiteLogoUrl, getOptimizedImageUrl, getAllSiteIconUrls } from '../seo/utils';
 import {
   resolvePublicSiteDomain,
   isValidPublicProductionDomain,
@@ -56,6 +56,12 @@ export const escapeXml = (unsafe: any): string => {
     .replace(/'/g, "&#039;");
 };
 
+export const escapeCdata = (unsafe: any): string => {
+  if (typeof unsafe !== 'string') unsafe = String(unsafe || '');
+  // Prevent malformed XML if content contains the CDATA closing sequence "]]>"
+  return unsafe.replace(/\]\]>/g, ']]]]><![CDATA[>');
+};
+
 export const cleanSlug = (slug: string): string => {
   if (!slug) return '';
   return escapeXml(encodeURI(slug.trim().replace(/^\/+|\/+$/g, '')));
@@ -87,41 +93,86 @@ export const normalizeSitemapImageUrl = (
 
 export const STABLE_BASELINE_DATE = '2026-09-01T00:00:00+00:00';
 
-export const formatSitemapDate = (dateVal: any, fallbackDate?: string): string => {
-  const fallback = fallbackDate || STABLE_BASELINE_DATE;
-  if (!dateVal) return fallback;
-
+const parseTimestampMs = (dateVal: any): number | null => {
+  if (!dateVal) return null;
   try {
     if (typeof dateVal === 'object' && dateVal !== null) {
-      if ((dateVal as any).seconds) {
-        return new Date((dateVal as any).seconds * 1000).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+      if (typeof (dateVal as any).seconds === 'number') {
+        const ms = (dateVal as any).seconds * 1000;
+        return Number.isFinite(ms) && ms > 0 ? ms : null;
       }
-      if ((dateVal as any)._seconds) {
-        return new Date((dateVal as any)._seconds * 1000).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+      if (typeof (dateVal as any)._seconds === 'number') {
+        const ms = (dateVal as any)._seconds * 1000;
+        return Number.isFinite(ms) && ms > 0 ? ms : null;
       }
       if (typeof (dateVal as any).toMillis === 'function') {
-        return new Date((dateVal as any).toMillis()).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+        const ms = Number((dateVal as any).toMillis());
+        return Number.isFinite(ms) && ms > 0 ? ms : null;
       }
     }
-    if (typeof dateVal === 'number' && dateVal > 0) {
-      const ms = dateVal > 1e11 ? dateVal : dateVal * 1000;
-      return new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+    if (typeof dateVal === 'number' && Number.isFinite(dateVal) && dateVal > 0) {
+      return dateVal > 1e11 ? dateVal : dateVal * 1000;
     }
     if (typeof dateVal === 'string' && dateVal.trim().length > 0) {
       const parsed = new Date(dateVal.trim()).getTime();
-      if (!isNaN(parsed) && parsed > 0) {
-        return new Date(parsed).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        return parsed;
       }
     }
-  } catch (e) {}
-
-  return fallback;
+  } catch (_) {}
+  return null;
 };
 
-export const resolveItemTimestamp = (item: any, fallbackDate: string = STABLE_BASELINE_DATE): string => {
+// Reject clearly invalid future timestamps (> 5 minutes ahead of clock) so coming-soon publish_dates
+// never poison Google Search Console <lastmod> trust.
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export const formatSitemapDate = (dateVal: any, fallbackDate?: string, nowMs: number = Date.now()): string => {
+  const fallback = fallbackDate || STABLE_BASELINE_DATE;
+  const parsedMs = parseTimestampMs(dateVal);
+  if (parsedMs === null) return fallback;
+  if (parsedMs > nowMs + MAX_CLOCK_SKEW_MS) {
+    return fallback;
+  }
+  return new Date(parsedMs).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+};
+
+export const getMaxSitemapDate = (...dates: Array<string | undefined | null>): string => {
+  let maxMs = 0;
+  let best = STABLE_BASELINE_DATE;
+  const nowMs = Date.now();
+  for (const d of dates) {
+    if (!d) continue;
+    const ms = parseTimestampMs(d);
+    if (ms !== null && ms <= nowMs + MAX_CLOCK_SKEW_MS && ms > maxMs) {
+      maxMs = ms;
+      best = new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+    }
+  }
+  return best;
+};
+
+export const resolveItemTimestamp = (
+  item: any,
+  fallbackDate: string = STABLE_BASELINE_DATE,
+  nowMs: number = Date.now()
+): string => {
   if (!item || typeof item !== 'object') return fallbackDate;
-  const raw = item.updated_at || item.published_at || item.publish_date || item.created_at || item.added_date || item.date;
-  return formatSitemapDate(raw, fallbackDate);
+  const candidates = [
+    item.updated_at,
+    item.published_at,
+    item.publish_date,
+    item.created_at,
+    item.added_date,
+    item.date
+  ];
+  for (const raw of candidates) {
+    const ms = parseTimestampMs(raw);
+    if (ms !== null && ms <= nowMs + MAX_CLOCK_SKEW_MS) {
+      return new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
+    }
+  }
+  return fallbackDate;
 };
 
 export const isSitemapPublicApp = (a: any): boolean => {
@@ -180,19 +231,121 @@ const isItemVisibleForDate = (item: any): boolean => {
 
 export const getLatestItemDate = (items: any[], fallbackDate: string = STABLE_BASELINE_DATE): string => {
   if (!Array.isArray(items) || items.length === 0) return fallbackDate;
+  const nowMs = Date.now();
   let maxTs = 0;
   for (const item of items) {
     if (!isItemVisibleForDate(item)) continue;
-    const raw = item.updated_at || item.published_at || item.publish_date || item.created_at || item.added_date || item.date;
-    if (raw) {
-      const d = new Date(formatSitemapDate(raw, fallbackDate)).getTime();
-      if (!isNaN(d) && d > maxTs) maxTs = d;
+    const candidates = [
+      item.updated_at,
+      item.published_at,
+      item.publish_date,
+      item.created_at,
+      item.added_date,
+      item.date
+    ];
+    for (const raw of candidates) {
+      const ms = parseTimestampMs(raw);
+      if (ms !== null && ms <= nowMs + MAX_CLOCK_SKEW_MS) {
+        if (ms > maxTs) maxTs = ms;
+        break;
+      }
     }
   }
   return maxTs > 0 ? new Date(maxTs).toISOString().replace(/\.\d{3}Z$/, '+00:00') : fallbackDate;
 };
 
+export const extractMaxLastmodFromXml = (xml: string): Date | null => {
+  if (!xml) return null;
+  const nowMs = Date.now();
+  let maxMs = 0;
+  const regex = /<(?:lastmod|lastBuildDate|pubDate)>([^<]+)<\/(?:lastmod|lastBuildDate|pubDate)>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(xml)) !== null) {
+    const parsed = new Date(match[1].trim()).getTime();
+    if (!Number.isNaN(parsed) && parsed > 0 && parsed <= nowMs + MAX_CLOCK_SKEW_MS && parsed > maxMs) {
+      maxMs = parsed;
+    }
+  }
+  return maxMs > 0 ? new Date(maxMs) : null;
+};
+
+export const computeWeakEtag = (content: string): string => {
+  // Fast deterministic FNV-1a 64-bit split hash (runtime-agnostic: Node, Browser, Cloudflare Workers)
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < content.length; i++) {
+    const c = content.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `W/"${content.length.toString(16)}-${hex1}${hex2}"`;
+};
+
+export const buildRobotsTxt = (host?: string): string => {
+  const cleanHost = host ? normalizeSitemapHost(host) : '';
+  const isAbsolutePublicHost =
+    Boolean(cleanHost) &&
+    !/example\.com/i.test(cleanHost) &&
+    !cleanHost.includes('localhost') &&
+    !cleanHost.includes('127.0.0.1');
+  const sitemapUrl = isAbsolutePublicHost ? `${cleanHost}/sitemap.xml` : (cleanHost ? `${cleanHost}/sitemap.xml` : '/sitemap.xml');
+
+  return `# Agency-grade robots.txt
+# Sitemaps and RSS feeds are intentionally crawlable so search engines can discover URLs and read X-Robots-Tag: noindex, follow.
+# Never block *.xml, *.xml.gz, /assets/, or favicon files.
+
+User-agent: Googlebot
+Allow: /
+Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
+Allow: /sitemap*.xml.gz
+Allow: /rss.xml
+Disallow: /api/
+Disallow: /admin/
+Disallow: /masterworld/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /safety
+Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
+
+User-agent: Googlebot-Image
+Allow: /
+Disallow: /admin/
+Disallow: /moreinfo/
+
+User-agent: Google-Favicon
+Allow: /
+
+User-agent: *
+Allow: /
+Allow: /api/v1/public/
+Allow: /sitemap.xml
+Allow: /sitemap-*.xml
+Allow: /sitemap*.xml.gz
+Allow: /rss.xml
+Disallow: /api/
+Disallow: /admin/
+Disallow: /masterworld/
+Disallow: /login/
+Disallow: /moreinfo/
+Disallow: /safety
+Disallow: /safety-status
+Disallow: /*?q=
+Disallow: /*?s=
+
+Sitemap: ${sitemapUrl}
+`;
+};
+
 // 1. Master Sitemap Index (sitemap.xml)
+// Only lists sub-sitemaps that own live URLs so Google Search Console never encounters empty sitemaps or duplicate URLs across files.
 export function generateMasterSitemapXml(
   apps: any[] = [],
   news: any[] = [],
@@ -201,40 +354,41 @@ export function generateMasterSitemapXml(
   settings?: any
 ): string {
   const cleanHost = normalizeSitemapHost(host);
-  const latestAppDate = getLatestItemDate(apps, STABLE_BASELINE_DATE);
-  const latestNewsDate = getLatestItemDate(news, STABLE_BASELINE_DATE);
-  const latestVideoDate = getLatestItemDate(videos, STABLE_BASELINE_DATE);
-  const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, STABLE_BASELINE_DATE);
-  const latestStaticDate = settingsDate;
-  const latestDevDate = getLatestItemDate(settings?.developers || [], STABLE_BASELINE_DATE);
+  const publicApps = (apps || []).filter(isSitemapPublicApp);
+  const publicNews = (news || []).filter(isSitemapPublicNews);
+  const publicVideos = (videos || []).filter(isSitemapPublicVideo);
+  const developers = Array.isArray(settings?.developers) ? settings.developers : [];
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>${cleanHost}/sitemap-apps.xml</loc>
-    <lastmod>${latestAppDate}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${cleanHost}/sitemap-categories.xml</loc>
-    <lastmod>${latestAppDate}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${cleanHost}/sitemap-static.xml</loc>
-    <lastmod>${latestStaticDate}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${cleanHost}/sitemap-news.xml</loc>
-    <lastmod>${latestNewsDate}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${cleanHost}/sitemap-videos.xml</loc>
-    <lastmod>${latestVideoDate}</lastmod>
-  </sitemap>
-  <sitemap>
-    <loc>${cleanHost}/sitemap-developers.xml</loc>
-    <lastmod>${latestDevDate}</lastmod>
-  </sitemap>
-</sitemapindex>`;
+  const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, STABLE_BASELINE_DATE);
+  const latestAppDate = getLatestItemDate(publicApps, settingsDate);
+  const latestNewsDate = getLatestItemDate(publicNews, settingsDate);
+  const latestVideoDate = getLatestItemDate(publicVideos, settingsDate);
+  const latestCategoriesDate = getMaxSitemapDate(latestAppDate, settingsDate);
+  const latestStaticDate = getMaxSitemapDate(settingsDate, latestAppDate, latestNewsDate, latestVideoDate);
+  const latestDevDate = getMaxSitemapDate(getLatestItemDate(developers, settingsDate), settingsDate);
+
+  const entries: Array<{ loc: string; lastmod: string }> = [];
+
+  if (publicApps.length > 0) {
+    entries.push({ loc: `${cleanHost}/sitemap-apps.xml`, lastmod: latestAppDate });
+  }
+  entries.push({ loc: `${cleanHost}/sitemap-categories.xml`, lastmod: latestCategoriesDate });
+  entries.push({ loc: `${cleanHost}/sitemap-static.xml`, lastmod: latestStaticDate });
+  if (publicNews.length > 0) {
+    entries.push({ loc: `${cleanHost}/sitemap-news.xml`, lastmod: latestNewsDate });
+  }
+  if (publicVideos.length > 0) {
+    entries.push({ loc: `${cleanHost}/sitemap-videos.xml`, lastmod: latestVideoDate });
+  }
+  entries.push({ loc: `${cleanHost}/sitemap-developers.xml`, lastmod: latestDevDate });
+
+  const body = entries
+    .map(
+      (entry) => `  <sitemap>\n    <loc>${entry.loc}</loc>\n    <lastmod>${entry.lastmod}</lastmod>\n  </sitemap>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>\n`;
 }
 
 // 2. Apps Sitemap (sitemap-apps.xml)
@@ -248,10 +402,9 @@ export function generateAppsSitemapXml(
   const fallbackLogo = normalizeSitemapImageUrl(siteLogo, cleanHost, 512);
   const brandTitle = siteTitle || 'Official Brand Logo';
 
-  // Filter public-ready apps
   const publicApps = apps.filter(isSitemapPublicApp);
-  
-  // Sort latest updated first
+
+  // Sort latest updated first so Googlebot prioritizes fresh/updated releases
   publicApps.sort((a, b) => {
     const ta = new Date(resolveItemTimestamp(a, STABLE_BASELINE_DATE)).getTime();
     const tb = new Date(resolveItemTimestamp(b, STABLE_BASELINE_DATE)).getTime();
@@ -271,7 +424,7 @@ export function generateAppsSitemapXml(
 
     const appDate = resolveItemTimestamp(app, STABLE_BASELINE_DATE);
     const appImage = normalizeSitemapImageUrl(app.og_image_url || app.icon_url, cleanHost, 800, fallbackLogo);
-    const appName = app.name || 'Application';
+    const appName = String(app.name || 'Application').trim();
 
     const isFeatured = app.is_featured === true || app.is_hot === true;
     const priority = isFeatured ? '0.9' : '0.8';
@@ -289,19 +442,21 @@ export function generateAppsSitemapXml(
       xml += `    </image:image>\n`;
     }
     if (Array.isArray(app.screenshots)) {
-      app.screenshots.forEach((s: string, idx: number) => {
+      const seenShots = new Set<string>(appImage ? [appImage] : []);
+      app.screenshots.forEach((s: string) => {
         if (!s || typeof s !== 'string' || !s.trim()) return;
         const shotImage = normalizeSitemapImageUrl(s, cleanHost, 800);
+        if (!shotImage || seenShots.has(shotImage)) return;
+        seenShots.add(shotImage);
         xml += `    <image:image>\n`;
         xml += `      <image:loc>${escapeXml(shotImage)}</image:loc>\n`;
-        xml += `      <image:caption>Screenshot ${idx + 1} of ${escapeXml(appName)} showing gameplay</image:caption>\n`;
         xml += `    </image:image>\n`;
       });
     }
     xml += `  </url>\n`;
   }
 
-  // Safety: If no apps matched, add fallback so XML is never empty
+  // Safety fallback ONLY for direct requests when catalog has 0 apps (master index omits empty sitemap-apps.xml)
   if (seenUrls.size === 0) {
     xml += `  <url>\n`;
     xml += `    <loc>${cleanHost}/</loc>\n`;
@@ -334,8 +489,8 @@ export function generateNewsSitemapXml(
   const publicNews = news.filter(isSitemapPublicNews);
 
   publicNews.sort((a, b) => {
-    const ta = new Date(formatSitemapDate(a.updated_at || a.published_at || a.publish_date || a.created_at || a.date, STABLE_BASELINE_DATE)).getTime();
-    const tb = new Date(formatSitemapDate(b.updated_at || b.published_at || b.publish_date || b.created_at || b.date, STABLE_BASELINE_DATE)).getTime();
+    const ta = new Date(resolveItemTimestamp(a, STABLE_BASELINE_DATE)).getTime();
+    const tb = new Date(resolveItemTimestamp(b, STABLE_BASELINE_DATE)).getTime();
     return tb - ta;
   });
 
@@ -345,15 +500,15 @@ export function generateNewsSitemapXml(
   for (const item of publicNews) {
     const slug = item.slug || item.id;
     if (!slug) continue;
-    const cSlug = cleanSlug(slug);
+    const cSlug = cleanSlug(String(slug));
     const loc = `${cleanHost}/news/${cSlug}`;
     if (seenUrls.has(loc)) continue;
     seenUrls.add(loc);
 
-    const itemDate = formatSitemapDate(item.updated_at || item.published_at || item.publish_date || item.created_at || item.date, STABLE_BASELINE_DATE);
+    const itemDate = resolveItemTimestamp(item, STABLE_BASELINE_DATE);
     const rawItemImg = item.logo_url || item.image_url || item.thumbnail_url || item.og_image_url || item.image || '';
     const itemImage = normalizeSitemapImageUrl(rawItemImg, cleanHost, 800, fallbackLogo);
-    const itemTitle = item.title || 'News Article';
+    const itemTitle = String(item.title || 'News Article').trim();
 
     xml += `  <url>\n`;
     xml += `    <loc>${loc}</loc>\n`;
@@ -388,7 +543,7 @@ export function generateNewsSitemapXml(
   return xml;
 }
 
-// 4. Videos Sitemap (sitemap-videos.xml) - Guaranteed non-empty with Google Video Sitemap extension
+// 4. Videos Sitemap (sitemap-videos.xml) - Sorted newest-first with strict Google Video Sitemap length caps
 export function generateVideosSitemapXml(
   videos: any[] = [],
   host: string = getDefaultSitemapHost(),
@@ -396,7 +551,6 @@ export function generateVideosSitemapXml(
   siteTitle: string = ''
 ): string {
   const cleanHost = normalizeSitemapHost(host);
-  const now = STABLE_BASELINE_DATE;
   const fallbackLogo = normalizeSitemapImageUrl(siteLogo, cleanHost, 512);
   const brandTitle = siteTitle || 'Video Reviews';
 
@@ -406,11 +560,17 @@ export function generateVideosSitemapXml(
     return (m && m[1]) ? m[1] : '';
   };
 
+  const publicVideos = (videos || []).filter(isSitemapPublicVideo);
+  publicVideos.sort((a, b) => {
+    const ta = new Date(resolveItemTimestamp(a, STABLE_BASELINE_DATE)).getTime();
+    const tb = new Date(resolveItemTimestamp(b, STABLE_BASELINE_DATE)).getTime();
+    return tb - ta;
+  });
+
   let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n`;
 
   const seenUrls = new Set<string>();
-  for (const item of (videos || [])) {
-    if (!isSitemapPublicVideo(item)) continue;
+  for (const item of publicVideos) {
     const slug = item.slug || item.id;
     if (!slug) continue;
     const cSlug = cleanSlug(String(slug));
@@ -418,13 +578,18 @@ export function generateVideosSitemapXml(
     if (seenUrls.has(loc)) continue;
     seenUrls.add(loc);
 
-    const itemDate = resolveItemTimestamp(item, now);
+    const itemDate = resolveItemTimestamp(item, STABLE_BASELINE_DATE);
     const ytUrl = item.youtube_url || item.video_url || item.url || '';
     const ytId = extractYoutubeIdForSitemap(ytUrl);
     const rawThumb = item.thumbnail_url || item.image_url || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
     const itemImage = normalizeSitemapImageUrl(rawThumb, cleanHost, 800, fallbackLogo);
-    const itemTitle = item.title || 'Video Walkthrough';
-    const itemDesc = (item.seo_description || item.description || itemTitle).replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+    const rawTitle = String(item.title || 'Video Walkthrough').trim();
+    const itemTitle = rawTitle.slice(0, 100);
+    const rawDesc = String(item.seo_description || item.description || rawTitle)
+      .replace(/<[^>]*>?/gm, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const itemDesc = (rawDesc || itemTitle).slice(0, 2048);
     const playerLoc = ytId ? `https://www.youtube.com/embed/${ytId}` : (ytUrl && ytUrl.startsWith('http') ? ytUrl : '');
 
     xml += `  <url>\n`;
@@ -450,11 +615,10 @@ export function generateVideosSitemapXml(
     xml += `  </url>\n`;
   }
 
-  // ALWAYS ensure at least the main /videos landing page is present if no video detail routes exist
   if (seenUrls.size === 0) {
     xml += `  <url>\n`;
     xml += `    <loc>${cleanHost}/videos</loc>\n`;
-    xml += `    <lastmod>${now}</lastmod>\n`;
+    xml += `    <lastmod>${STABLE_BASELINE_DATE}</lastmod>\n`;
     xml += `    <changefreq>weekly</changefreq>\n`;
     xml += `    <priority>0.7</priority>\n`;
     if (fallbackLogo) {
@@ -478,6 +642,8 @@ export interface StaticSitemapDates {
 }
 
 // 5. Static Pages Sitemap (sitemap-static.xml)
+// Owns core static, editorial, and legal routes. /categories & /new-apps live exclusively in sitemap-categories.xml,
+// and /developers lives exclusively in sitemap-developers.xml (zero cross-sitemap duplicates).
 export function generateStaticSitemapXml(
   host: string = getDefaultSitemapHost(),
   datesOrFallback?: string | StaticSitemapDates,
@@ -491,15 +657,15 @@ export function generateStaticSitemapXml(
     : STABLE_BASELINE_DATE;
 
   const infoDate = isObj ? formatSitemapDate(datesOrFallback.settingsDate, STABLE_BASELINE_DATE) : fallback;
-  const newsDate = isObj && datesOrFallback.latestNewsDate ? formatSitemapDate(datesOrFallback.latestNewsDate, infoDate) : infoDate;
-  const videoDate = isObj && datesOrFallback.latestVideoDate ? formatSitemapDate(datesOrFallback.latestVideoDate, infoDate) : infoDate;
+  const appDate = isObj && datesOrFallback.latestAppDate ? formatSitemapDate(datesOrFallback.latestAppDate, infoDate) : infoDate;
+  const newsDate = isObj && datesOrFallback.latestNewsDate ? getMaxSitemapDate(formatSitemapDate(datesOrFallback.latestNewsDate, infoDate), infoDate) : infoDate;
+  const videoDate = isObj && datesOrFallback.latestVideoDate ? getMaxSitemapDate(formatSitemapDate(datesOrFallback.latestVideoDate, infoDate), infoDate) : infoDate;
+  const homeDate = getMaxSitemapDate(infoDate, appDate, newsDate, videoDate);
   const resolvedLogo = normalizeSitemapImageUrl(siteLogo, cleanHost, 512);
   const brandPrefix = siteTitle ? `${siteTitle} - ` : '';
 
   const staticPages = [
-    { path: '/', title: siteTitle || 'Official Portal', priority: '1.0', changefreq: 'daily', lastmod: infoDate },
-    { path: '/new-apps', title: `${brandPrefix}New Apps`, priority: '0.8', changefreq: 'daily', lastmod: infoDate },
-    { path: '/categories', title: `${brandPrefix}App Categories`, priority: '0.8', changefreq: 'weekly', lastmod: infoDate },
+    { path: '/', title: siteTitle || 'Official Portal', priority: '1.0', changefreq: 'daily', lastmod: homeDate },
     { path: '/news', title: `${brandPrefix}Industry News`, priority: '0.8', changefreq: 'daily', lastmod: newsDate },
     { path: '/videos', title: `${brandPrefix}Video Reviews`, priority: '0.7', changefreq: 'weekly', lastmod: videoDate },
     { path: '/about', title: `${brandPrefix}About Us`, priority: '0.5', changefreq: 'monthly', lastmod: infoDate },
@@ -547,7 +713,9 @@ export function generateDevelopersSitemapXml(
   const pageTitle = siteTitle ? `${siteTitle} - Developer Profiles` : 'Developer Profiles';
 
   let devImagesXml = '';
+  const seenImages = new Set<string>();
   if (resolvedLogo) {
+    seenImages.add(resolvedLogo);
     devImagesXml += `    <image:image>\n      <image:loc>${escapeXml(resolvedLogo)}</image:loc>\n      <image:title>${escapeXml(pageTitle)}</image:title>\n    </image:image>\n`;
   }
   if (Array.isArray(developers)) {
@@ -555,7 +723,9 @@ export function generateDevelopersSitemapXml(
       const rawAvatar = dev?.avatar_url || dev?.image_url || dev?.photo_url || dev?.logo_url || '';
       if (rawAvatar && typeof rawAvatar === 'string' && rawAvatar.trim()) {
         const avatarLoc = normalizeSitemapImageUrl(rawAvatar, cleanHost, 512);
-        const devName = dev?.name || dev?.role || 'Developer';
+        if (!avatarLoc || seenImages.has(avatarLoc)) return;
+        seenImages.add(avatarLoc);
+        const devName = String(dev?.name || dev?.role || 'Developer').trim();
         devImagesXml += `    <image:image>\n      <image:loc>${escapeXml(avatarLoc)}</image:loc>\n      <image:title>${escapeXml(devName)}</image:title>\n    </image:image>\n`;
       }
     });
@@ -585,8 +755,14 @@ export function generateCategoriesSitemapXml(
   const publicApps = apps.filter(isSitemapPublicApp);
   const fallbackLogo = normalizeSitemapImageUrl(siteLogo, cleanHost, 512);
   const brandPrefix = siteTitle ? `${siteTitle} - ` : '';
-  const latestAppDate = getLatestItemDate(publicApps, STABLE_BASELINE_DATE);
-  const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, latestAppDate);
+  const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, STABLE_BASELINE_DATE);
+  const latestAppDate = getLatestItemDate(publicApps, settingsDate);
+  const categoriesLastMod = getMaxSitemapDate(latestAppDate, settingsDate);
+  const newOrHotApps = publicApps.filter((a: any) => a?.is_new === true || a?.is_hot === true);
+  const newAppsLastMod = getMaxSitemapDate(
+    newOrHotApps.length > 0 ? getLatestItemDate(newOrHotApps, latestAppDate) : latestAppDate,
+    settingsDate
+  );
   const publicCategories = getAllPublicCategories(settings, publicApps);
 
   let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n`;
@@ -611,7 +787,7 @@ export function generateCategoriesSitemapXml(
 
   appendUrl(
     `${cleanHost}/categories`,
-    latestAppDate,
+    categoriesLastMod,
     'daily',
     '0.85',
     fallbackLogo,
@@ -620,7 +796,7 @@ export function generateCategoriesSitemapXml(
 
   appendUrl(
     `${cleanHost}/new-apps`,
-    latestAppDate,
+    newAppsLastMod,
     'daily',
     '0.85',
     fallbackLogo,
@@ -631,7 +807,7 @@ export function generateCategoriesSitemapXml(
     const slug = categoryToSlug(catName);
     if (!slug) continue;
     const catApps = publicApps.filter((a: any) => appMatchesCategory(a, catName));
-    const catLastMod = catApps.length > 0 ? getLatestItemDate(catApps, settingsDate) : settingsDate;
+    const catLastMod = catApps.length > 0 ? getMaxSitemapDate(getLatestItemDate(catApps, settingsDate), settingsDate) : settingsDate;
     const catMeta = getCategoryMetadata(catName, settings);
     const catImage = catApps[0]
       ? normalizeSitemapImageUrl(catApps[0].og_image_url || catApps[0].icon_url, cleanHost, 800, fallbackLogo)
@@ -651,6 +827,101 @@ export function generateCategoriesSitemapXml(
   return xml;
 }
 
+// 8. Unified RSS 2.0 Discovery Feed (rss.xml)
+// Combines newest public apps & news articles so Googlebot discovers fresh URLs automatically without manual GSC requests.
+export function generateRssFeedXml(
+  data: { apps?: any[]; news?: any[]; settings?: any },
+  host: string = getDefaultSitemapHost()
+): string {
+  const cleanHost = normalizeSitemapHost(host || getDefaultSitemapHost() || 'https://example.com');
+  const settings = data?.settings || {};
+  const publicApps = (data?.apps || []).filter(isSitemapPublicApp);
+  const publicNews = (data?.news || []).filter(isSitemapPublicNews);
+  const siteTitle = String(settings?.site_title || '').trim();
+  const feedTitle = siteTitle ? `${siteTitle} Updates` : 'Updates Feed';
+  const feedDescription = String(settings?.seo_description || 'Latest applications and news updates').trim();
+  const icons = getAllSiteIconUrls(settings, cleanHost);
+  const feedLogoUrl = icons.favicon144 || icons.searchLogo512 || '';
+
+  const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, STABLE_BASELINE_DATE);
+
+  type FeedEntry = {
+    title: string;
+    link: string;
+    description: string;
+    category: string;
+    pubDateMs: number;
+  };
+
+  const entries: FeedEntry[] = [];
+  const seenLinks = new Set<string>();
+
+  for (const n of publicNews) {
+    const slug = n.slug || n.id;
+    if (!slug) continue;
+    const link = `${cleanHost}/news/${cleanSlug(String(slug))}`;
+    if (seenLinks.has(link)) continue;
+    seenLinks.add(link);
+    const iso = resolveItemTimestamp(n, settingsDate);
+    const desc = String(n.seo_description || n.description || '')
+      .replace(/<[^>]*>?/gm, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 500);
+    entries.push({
+      title: String(n.title || 'News Article').trim(),
+      link,
+      description: desc,
+      category: String(n.category || 'News').trim(),
+      pubDateMs: new Date(iso).getTime()
+    });
+  }
+
+  for (const a of publicApps) {
+    const slug = a.slug || a.id;
+    if (!slug) continue;
+    const link = `${cleanHost}/app/${cleanSlug(String(slug))}`;
+    if (seenLinks.has(link)) continue;
+    seenLinks.add(link);
+    const iso = resolveItemTimestamp(a, settingsDate);
+    const desc = String(a.seo_description || a.short_description || '')
+      .replace(/<[^>]*>?/gm, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 500);
+    entries.push({
+      title: String(a.name || 'Application').trim(),
+      link,
+      description: desc,
+      category: String(a.category || 'Apps').trim(),
+      pubDateMs: new Date(iso).getTime()
+    });
+  }
+
+  entries.sort((a, b) => b.pubDateMs - a.pubDateMs);
+  const topEntries = entries.slice(0, 50);
+
+  const lastBuildMs = topEntries.length > 0
+    ? topEntries[0].pubDateMs
+    : new Date(settingsDate).getTime();
+  const lastBuildDate = new Date(lastBuildMs).toUTCString();
+
+  const channelImageXml = feedLogoUrl
+    ? `    <image>\n      <url>${escapeXml(feedLogoUrl)}</url>\n      <title><![CDATA[${escapeCdata(feedTitle)}]]></title>\n      <link>${cleanHost}/</link>\n    </image>\n`
+    : '';
+
+  const itemsXml = topEntries
+    .map((entry) => {
+      const pubDate = new Date(entry.pubDateMs).toUTCString();
+      return `    <item>\n      <title><![CDATA[${escapeCdata(entry.title)}]]></title>\n      <link>${entry.link}</link>\n      <guid isPermaLink="true">${entry.link}</guid>\n      <category><![CDATA[${escapeCdata(entry.category)}]]></category>\n      <description><![CDATA[${escapeCdata(entry.description)}]]></description>\n      <pubDate>${pubDate}</pubDate>\n    </item>`;
+    })
+    .join('\n');
+
+  return enforceNonWwwXml(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n    <title><![CDATA[${escapeCdata(feedTitle)}]]></title>\n    <link>${cleanHost}/</link>\n    <atom:link href="${cleanHost}/rss.xml" rel="self" type="application/rss+xml" />\n    <description><![CDATA[${escapeCdata(feedDescription)}]]></description>\n    <lastBuildDate>${lastBuildDate}</lastBuildDate>\n${channelImageXml}${itemsXml ? `${itemsXml}\n` : ''}  </channel>\n</rss>\n`
+  );
+}
+
 // Helper to generate all sitemaps into a dictionary
 export function generateAllSitemaps(
   data: { apps?: any[]; news?: any[]; videos?: any[]; settings?: any },
@@ -663,11 +934,11 @@ export function generateAllSitemaps(
   const siteLogo = resolveSiteLogoUrl(settings);
   const siteTitle = String(settings?.site_title || '').trim();
   const developers = Array.isArray(settings?.developers) ? settings.developers : [];
-  const latestAppDate = getLatestItemDate(apps, STABLE_BASELINE_DATE);
-  const latestNewsDate = getLatestItemDate(news, STABLE_BASELINE_DATE);
-  const latestVideoDate = getLatestItemDate(videos, STABLE_BASELINE_DATE);
   const settingsDate = formatSitemapDate(settings?.last_updated || settings?.updated_at, STABLE_BASELINE_DATE);
-  const latestDevDate = getLatestItemDate(developers, STABLE_BASELINE_DATE);
+  const latestAppDate = getLatestItemDate(apps, settingsDate);
+  const latestNewsDate = getLatestItemDate(news, settingsDate);
+  const latestVideoDate = getLatestItemDate(videos, settingsDate);
+  const latestDevDate = getMaxSitemapDate(getLatestItemDate(developers, settingsDate), settingsDate);
 
   const candidateHost = isValidPublicProductionDomain(host)
     ? host

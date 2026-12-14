@@ -41,6 +41,7 @@ export function PublicFooter() {
 
   const companyLinks = [
     { label: 'About Us', to: '/about' },
+    { label: 'FAQ', to: '/faq' },
     { label: 'Developer Team', to: '/developers' },
     { label: 'Contact Support', to: '/contact' },
     { label: 'Responsible Gaming', to: '/responsibility' },

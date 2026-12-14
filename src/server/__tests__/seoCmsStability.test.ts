@@ -11,7 +11,17 @@ import { renderNewsList } from '../../seo/renderers/newsRenderer';
 import { renderContact } from '../../seo/renderers/staticPageRenderer';
 import { renderVideoDetail } from '../../seo/renderers/videoRenderer';
 import { getCriticalCss, escapeInlineStyleContent } from '../../seo/criticalCss';
-import { generateNewsSitemapXml } from '../../lib/sitemapGenerator';
+import {
+  generateNewsSitemapXml,
+  generateAllSitemaps,
+  generateMasterSitemapXml,
+  generateRssFeedXml,
+  buildRobotsTxt,
+  formatSitemapDate,
+  extractMaxLastmodFromXml,
+  computeWeakEtag,
+  STABLE_BASELINE_DATE,
+} from '../../lib/sitemapGenerator';
 import { getAllPublicCategories } from '../../lib/seoUtils';
 import { getAllSiteIconUrls } from '../../seo/utils';
 import { renderHeader, renderFooter, minifySsrHtml } from '../../seo/renderers/common';
@@ -1502,5 +1512,224 @@ test('Contact Us page enforces ONLY the 5 required options, Admin editability, s
     assert.equal(matches.length, 1, `AdminSettingsTab.tsx must have exactly 1 input/textarea with name="${fieldName}"`);
   }
 });
+
+test('360-degree Sitemap, RSS 2.0 discovery, future-date clamping, Last-Modified/ETag, Edge canonical parity, prerender filter parity, and zero orphan pages', async () => {
+  const rootDir = process.cwd();
+
+  const fullCatalog = {
+    settings: {
+      site_title: 'CrawlHub',
+      seo_description: 'Verified directory catalog.',
+      categories: ['Games', 'Utilities'],
+      last_updated: '2026-10-05T10:00:00.000Z',
+      logo_url: 'https://res.cloudinary.com/demo/image/upload/v1/crawlhub.png',
+      developers: [
+        { name: 'Riya', avatar_url: 'https://res.cloudinary.com/demo/image/upload/v1/riya.png' },
+      ],
+    },
+    apps: [
+      {
+        id: 'app-1',
+        slug: 'speed-app',
+        name: 'Speed App',
+        category: 'Games',
+        updated_at: '2026-11-20T12:30:00.000Z',
+        screenshots: ['https://res.cloudinary.com/demo/image/upload/v1/shot1.png'],
+        sync_to_public: true,
+      },
+      {
+        id: 'app-soon',
+        slug: 'coming-soon-app',
+        name: 'Coming Soon App',
+        category: 'Utilities',
+        publish_date: '2099-01-01T00:00:00.000Z',
+        created_at: '2026-11-10T08:00:00.000Z',
+        sync_to_public: true,
+      },
+      {
+        id: 'app-draft',
+        slug: 'hidden-draft-app',
+        name: 'Hidden Draft App',
+        category: 'Secret',
+        is_draft: true,
+        updated_at: '2026-12-01T00:00:00.000Z',
+        sync_to_public: true,
+      },
+    ],
+    news: [
+      {
+        id: 'news-1',
+        slug: 'release-notes',
+        title: 'Release Notes ]]> Safe',
+        seo_description: 'Latest updates for users.',
+        published_at: '2026-11-25T15:00:00.000Z',
+        sync_to_public: true,
+      },
+    ],
+    videos: [
+      {
+        id: 'vid-older',
+        slug: 'older-guide',
+        title: 'Older Guide',
+        youtube_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        created_at: '2026-10-12T00:00:00.000Z',
+        sync_to_public: true,
+      },
+      {
+        id: 'vid-newer-id-only',
+        title: 'Newer Guide ' + 'X'.repeat(120),
+        description: 'Detailed walkthrough description.',
+        youtube_url: 'https://youtu.be/dQw4w9WgXcQ',
+        created_at: '2026-11-28T09:00:00.000Z',
+        sync_to_public: true,
+      },
+    ],
+  };
+
+  // 1. Zero duplicate URLs across ALL 6 sub-sitemaps referenced by sitemap.xml
+  const allSitemaps = generateAllSitemaps(fullCatalog, 'https://brand.test');
+  const indexXml = allSitemaps['sitemap.xml'];
+  const referencedSubSitemaps = Array.from(indexXml.matchAll(/<loc>https:\/\/brand\.test\/([^<]+)<\/loc>/g)).map((m) => m[1]);
+  assert.deepEqual(referencedSubSitemaps.sort(), [
+    'sitemap-apps.xml',
+    'sitemap-categories.xml',
+    'sitemap-developers.xml',
+    'sitemap-news.xml',
+    'sitemap-static.xml',
+    'sitemap-videos.xml',
+  ]);
+
+  const globalSeenLocs = new Map<string, string>();
+  for (const subName of referencedSubSitemaps) {
+    const xml = (allSitemaps as Record<string, string>)[subName];
+    const locs = Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
+    assert.ok(locs.length > 0, `Sub-sitemap ${subName} must contain at least 1 URL`);
+    for (const loc of locs) {
+      assert.ok(
+        !globalSeenLocs.has(loc),
+        `Duplicate URL "${loc}" found in both ${globalSeenLocs.get(loc)} and ${subName}`
+      );
+      globalSeenLocs.set(loc, subName);
+    }
+  }
+
+  // 2. Empty sub-sitemaps are omitted from master sitemap.xml so Google Search Console never sees empty/duplicate feeds
+  const emptyMaster = generateMasterSitemapXml([], [], [], 'https://brand.test', fullCatalog.settings);
+  assert.ok(!emptyMaster.includes('sitemap-apps.xml'), 'Master sitemap index must omit empty sitemap-apps.xml');
+  assert.ok(!emptyMaster.includes('sitemap-news.xml'), 'Master sitemap index must omit empty sitemap-news.xml');
+  assert.ok(!emptyMaster.includes('sitemap-videos.xml'), 'Master sitemap index must omit empty sitemap-videos.xml');
+  assert.ok(emptyMaster.includes('sitemap-static.xml'));
+  assert.ok(emptyMaster.includes('sitemap-categories.xml'));
+  assert.ok(emptyMaster.includes('sitemap-developers.xml'));
+
+  // 3. Accurate <lastmod> propagation & strict future-date clamping (2099-01-01 must NEVER appear)
+  assert.equal(formatSitemapDate('2099-01-01T00:00:00.000Z', STABLE_BASELINE_DATE), STABLE_BASELINE_DATE);
+  assert.ok(!allSitemaps['sitemap-apps.xml'].includes('2099-01-01'), 'Coming-soon future publish_date must be clamped');
+  assert.ok(allSitemaps['sitemap-apps.xml'].includes('2026-11-10T08:00:00+00:00'), 'Coming-soon app should fall back to valid created_at');
+  assert.ok(!allSitemaps['sitemap-apps.xml'].includes('showing gameplay'), 'Screenshots must not emit deprecated hardcoded "showing gameplay" caption');
+  assert.ok(!allSitemaps['sitemap-apps.xml'].includes('hidden-draft-app'), 'Draft apps must never leak into sitemap-apps.xml');
+
+  // Homepage in sitemap-static.xml reflects newest catalog/video/news timestamp (2026-11-28), not stale settings date (2026-10-05)
+  assert.ok(
+    allSitemaps['sitemap-static.xml'].includes('<loc>https://brand.test/</loc>\n    <lastmod>2026-11-28T09:00:00+00:00</lastmod>'),
+    'Homepage <lastmod> in sitemap-static.xml must propagate latest catalog/news/video timestamp'
+  );
+  // Developers sitemap falls back to settings.last_updated (2026-10-05) when developers have no individual timestamps
+  assert.ok(
+    allSitemaps['sitemap-developers.xml'].includes('<lastmod>2026-10-05T10:00:00+00:00</lastmod>'),
+    'Developers sitemap <lastmod> must fall back to settingsDate instead of frozen baseline'
+  );
+  // Videos sitemap sorts newest-first & caps <video:title> <= 100 chars
+  const vidLocs = Array.from(allSitemaps['sitemap-videos.xml'].matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
+  assert.equal(vidLocs[0], 'https://brand.test/videos/vid-newer-id-only', 'Videos sitemap must sort newest-first and support id-fallback');
+  const vidTitleMatch = allSitemaps['sitemap-videos.xml'].match(/<video:title>([^<]+)<\/video:title>/);
+  assert.ok(vidTitleMatch && vidTitleMatch[1].length <= 100, 'Google Video Sitemap <video:title> must be <= 100 characters');
+
+  // 4. Unified RSS 2.0 feed includes both apps & news, escapes CDATA safely, and SSR <head> advertises /rss.xml
+  const rssXml = generateRssFeedXml(fullCatalog, 'https://brand.test');
+  assert.ok(rssXml.includes('xmlns:atom="http://www.w3.org/2005/Atom"'));
+  assert.ok(rssXml.includes('<atom:link href="https://brand.test/rss.xml" rel="self" type="application/rss+xml" />'));
+  assert.ok(rssXml.includes('<guid isPermaLink="true">https://brand.test/app/speed-app</guid>'));
+  assert.ok(rssXml.includes('<guid isPermaLink="true">https://brand.test/news/release-notes</guid>'));
+  assert.ok(rssXml.includes(']]]]><![CDATA[>'), 'RSS CDATA escaping must sanitize embedded ]]> sequences');
+  assert.ok(!rssXml.includes('hidden-draft-app'), 'Draft apps must never appear in rss.xml');
+  assert.ok(extractMaxLastmodFromXml(allSitemaps['sitemap-apps.xml']) instanceof Date);
+  assert.ok(computeWeakEtag(rssXml).startsWith('W/"'));
+
+  const ssrHome = await injectSeoTags(BASE_TEMPLATE, '/', 'https://brand.test', '', fullCatalog);
+  assert.ok(
+    ssrHome.html.includes('rel="alternate" type="application/rss+xml"') && ssrHome.html.includes('href="https://brand.test/rss.xml"'),
+    'Indexable SSR HTML <head> must advertise /rss.xml auto-discovery link'
+  );
+
+  // 5. Shared robots.txt allows sitemaps, gzipped sitemaps, and rss.xml
+  const robotsLive = buildRobotsTxt('https://brand.test');
+  assert.ok(robotsLive.includes('Allow: /sitemap*.xml.gz'));
+  assert.ok(robotsLive.includes('Allow: /rss.xml'));
+  assert.ok(robotsLive.includes('Sitemap: https://brand.test/sitemap.xml'));
+
+  // 6. Cloudflare Edge _middleware.js: 301 index aliases, homepage trailing-slash canonical + Link header, ETag/304 & Last-Modified, and /rss.xml edge serving
+  const { onRequest } = await import('../../../functions/_middleware.js');
+
+  const legacyAliasRes = await onRequest({
+    request: new Request('https://brand.test/sitemap_index.xml'),
+    env: {},
+    next: async () => new Response('not found', { status: 404 }),
+  });
+  assert.equal(legacyAliasRes.status, 301, '/sitemap_index.xml must 301-redirect to /sitemap.xml');
+  assert.equal(legacyAliasRes.headers.get('location'), 'https://brand.test/sitemap.xml');
+
+  const edgeRssRes = await onRequest({
+    request: new Request('https://brand.test/rss.xml'),
+    env: {},
+    next: async () => new Response('not found', { status: 404 }),
+  });
+  assert.equal(edgeRssRes.status, 200, 'Cloudflare Edge must serve /rss.xml even if static file is missing');
+  assert.equal(edgeRssRes.headers.get('x-robots-tag'), 'noindex, follow');
+  assert.ok(edgeRssRes.headers.get('etag'), 'Edge /rss.xml must emit deterministic ETag');
+  assert.ok(edgeRssRes.headers.get('last-modified'), 'Edge /rss.xml must emit Last-Modified header');
+  const rssEtag = edgeRssRes.headers.get('etag')!;
+  const rssBody = await edgeRssRes.text();
+  assert.ok(rssBody.includes('<rss version="2.0"'));
+
+  const edgeRss304 = await onRequest({
+    request: new Request('https://brand.test/rss.xml', { headers: { 'If-None-Match': rssEtag } }),
+    env: {},
+    next: async () => new Response('not found', { status: 404 }),
+  });
+  assert.equal(edgeRss304.status, 304, 'Matching If-None-Match on Edge XML/RSS must return 304 Not Modified');
+
+  const edgeHomeHtmlRes = await onRequest({
+    request: new Request('https://brand.test/'),
+    env: {},
+    next: async () =>
+      new Response(
+        '<!doctype html><html><head><link rel="canonical" href="https://example.com/"><meta property="og:url" content="https://example.com/"></head><body></body></html>',
+        { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+      ),
+  });
+  assert.equal(edgeHomeHtmlRes.headers.get('link'), '<https://brand.test/>; rel="canonical"', 'Edge homepage must emit Link canonical header with trailing slash');
+  assert.equal(edgeHomeHtmlRes.headers.get('vary'), 'Accept-Encoding', 'Edge public HTML must use Vary: Accept-Encoding');
+  const edgeHomeHtml = await edgeHomeHtmlRes.text();
+  assert.ok(edgeHomeHtml.includes('rel="canonical" href="https://brand.test/"'), 'Edge homepage canonical must preserve trailing slash matching sitemap-static.xml');
+
+  // 7. Express server.ts Vary header & prerender.ts filter parity & zero orphan /faq link
+  const serverSrc = fs.readFileSync(path.join(rootDir, 'server.ts'), 'utf8');
+  assert.ok(
+    serverSrc.includes("'Vary': isGatewayPath ? 'Accept-Encoding, User-Agent' : 'Accept-Encoding'"),
+    'server.ts must not fragment CDN/Googlebot cache with Vary: User-Agent on normal public pages'
+  );
+  const prerenderSrc = fs.readFileSync(path.join(rootDir, 'scripts/prerender.ts'), 'utf8');
+  assert.ok(prerenderSrc.includes('filter(isSitemapPublicApp)'), 'prerender.ts must filter apps with isSitemapPublicApp');
+  assert.ok(prerenderSrc.includes('filter(isSitemapPublicNews)'), 'prerender.ts must filter news with isSitemapPublicNews');
+  assert.ok(prerenderSrc.includes('filter(isSitemapPublicVideo)'), 'prerender.ts must filter videos with isSitemapPublicVideo');
+  assert.ok(prerenderSrc.includes("generateRssFeedXml("), 'prerender.ts must generate dist/rss.xml and public/rss.xml');
+
+  const publicFooterSrc = fs.readFileSync(path.join(rootDir, 'src/components/public/PublicFooter.tsx'), 'utf8');
+  const ssrFooterHtml = renderFooter(fullCatalog.settings);
+  assert.ok(publicFooterSrc.includes("to: '/faq'"), 'PublicFooter.tsx must link /faq so it is not orphaned');
+  assert.ok(ssrFooterHtml.includes('href="/faq"'), 'SSR footer must link /faq for 1:1 crawler parity');
+});
+
 
 

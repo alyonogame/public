@@ -227,6 +227,7 @@ export function renderFooter(settings: any): string {
             </h2>
             <ul class="grid grid-cols-2 sm:grid-cols-1 gap-x-6 gap-y-0.5">
               <li><a href="/about" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">About Us</a></li>
+              <li><a href="/faq" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">FAQ</a></li>
               <li><a href="/developers" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Developer Team</a></li>
               <li><a href="/contact" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Contact Support</a></li>
               <li><a href="/responsibility" class="inline-flex items-center text-[13px] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white min-h-[36px] sm:min-h-[28px] transition-colors">Responsible Gaming</a></li>
