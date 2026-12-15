@@ -172,18 +172,27 @@ function NavigateWithSlug({ prefix }: { prefix: string }) {
 }
 
 function AppContent() {
-  const { settings, apps = [], news = [], videos = [], quotaExceeded, fetchApps, ensureFullCatalogLoaded } = useData();
+  const { settings, apps = [], news = [], videos = [], fetchApps, ensureFullCatalogLoaded } = useData();
   const [reportApp, setReportApp] = useState<any>(null);
   const location = useLocation();
   const isAdminPath = false;
+  const normalizedPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const isGatewayRoute =
+    normalizedPath === '/moreinfo' || normalizedPath.startsWith('/moreinfo/');
 
-  // Use the extracted hooks
-  useSEO(settings, apps, news, videos, isAdminPath);
+  // Use the extracted hooks (skipped on isolated /moreinfo gateway routes)
+  useSEO(
+    isGatewayRoute ? null : settings,
+    isGatewayRoute ? [] : apps,
+    isGatewayRoute ? [] : news,
+    isGatewayRoute ? [] : videos,
+    isAdminPath || isGatewayRoute
+  );
 
   // Ensure full catalog, news, videos, and settings are hydrated when navigating between routes from a trimmed SSR slice
   useEffect(() => {
     const p = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-    if (p.startsWith('/moreinfo/')) return;
+    if (p === '/moreinfo' || p.startsWith('/moreinfo/')) return;
     const isCatalogRoute = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category');
     const ssrNewsLoaded = typeof window !== 'undefined' && Boolean((window as any).__INITIAL_DATA__?._newsFullListLoaded);
     const ssrPath = typeof window !== 'undefined' ? String((window as any).__INITIAL_DATA__?._ssrPath || '') : '';
@@ -199,16 +208,18 @@ function AppContent() {
     }
   }, [location.pathname, apps.length, news.length, videos.length, fetchApps, ensureFullCatalogLoaded]);
 
-  // Initialize fast user-interaction route preloading (prefetches only on touchstart/pointerover, 0ms idle bandwidth waste)
+  // Initialize fast user-interaction route preloading ONLY on public catalog pages (never on isolated /moreinfo gateway)
   useEffect(() => {
+    if (isGatewayRoute) return;
     const cleanup = setupInteractionPreloader();
     startIdleRoutePreloader();
     return () => {
       cleanup();
     };
-  }, []);
+  }, [isGatewayRoute]);
 
   useEffect(() => {
+    if (isGatewayRoute) return;
     const handleOpenReport = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail && detail.app) {
@@ -219,21 +230,17 @@ function AppContent() {
     return () => {
       window.removeEventListener('open-report-modal', handleOpenReport);
     };
-  }, []);
+  }, [isGatewayRoute]);
 
-  const triggerHaptic = () => {
-    if (window.navigator && window.navigator.vibrate) {
-      setTimeout(() => {
-        try {
-          window.navigator.vibrate(10);
-        } catch (e) {}
-      }, 0);
-    }
-  };
-
-  // Memoize static layout parts to prevent redundant re-renders
-  const memoizedHeader = useMemo(() => <PublicHeader />, [location.pathname, settings]);
-  const memoizedFooter = useMemo(() => <PublicFooter />, [settings]);
+  // Memoize static layout parts to prevent redundant re-renders (never mounted on /moreinfo)
+  const memoizedHeader = useMemo(
+    () => (isGatewayRoute ? null : <PublicHeader />),
+    [isGatewayRoute, location.pathname, settings]
+  );
+  const memoizedFooter = useMemo(
+    () => (isGatewayRoute ? null : <PublicFooter />),
+    [isGatewayRoute, settings]
+  );
 
   useEffect(() => {
     document.body.style.overflow = '';
@@ -241,6 +248,26 @@ function AppContent() {
       document.body.style.overflow = '';
     };
   }, [location.pathname, isAdminPath]);
+
+  // Isolated zero-chrome shell for /moreinfo gateway routes (no header, footer, ticker, or public overlays)
+  if (isGatewayRoute) {
+    return (
+      <div className="min-h-[100dvh] w-full bg-white dark:bg-[#090d16]" suppressHydrationWarning={true}>
+        <ScrollToTop />
+        <main id="main-content" tabIndex={-1} className="w-full min-h-[100dvh] focus:outline-none">
+          <ErrorBoundary>
+            <Suspense fallback={<PageRouteLoadingFallback />}>
+              <Routes location={location}>
+                <Route path="/moreinfo" element={<GatewayPage />} />
+                <Route path="/moreinfo/:slug" element={<GatewayPage />} />
+                <Route path="/moreinfo/:slug/*" element={<GatewayPage />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
 
   // __PUBLIC_BLOCK_START__
   return (
@@ -289,6 +316,7 @@ function AppContent() {
                 {/* Direct dynamic routes for better SEO and speed */}
                 <Route path="/app/:slug" element={<AppDetails />} />
                 <Route path="/app/:slug/*" element={<AppDetails />} />
+                <Route path="/moreinfo" element={<GatewayPage />} />
                 <Route path="/moreinfo/:slug" element={<GatewayPage />} />
                 <Route path="/moreinfo/:slug/*" element={<GatewayPage />} />
                 <Route path="/news/:slug" element={<NewsDetailPage />} />

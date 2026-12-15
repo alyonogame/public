@@ -499,6 +499,7 @@ async function startServer() {
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'DENY',
+        'Cross-Origin-Resource-Policy': 'same-origin',
         'Pragma': 'no-cache',
         'Expires': '0'
       }).send(disguised404Html);
@@ -734,11 +735,15 @@ async function startServer() {
 
     // 2. Resolve clean base template for dynamic SSR injection (never pass pre-rendered content as template)
     let template = '';
+    const isGatewayReqPath = pathLower === '/moreinfo' || pathLower.startsWith('/moreinfo/');
+    const gatewayTemplatePath = path.join(distPath, 'gateway.html');
     const spaTemplatePath = path.join(distPath, 'template.html');
     const indexSpaPath = path.join(distPath, 'index.spa.html');
 
     if (process.env.NODE_ENV !== "production") {
       template = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf-8');
+    } else if (isGatewayReqPath && fs.existsSync(gatewayTemplatePath)) {
+      template = fs.readFileSync(gatewayTemplatePath, 'utf-8');
     } else if (fs.existsSync(spaTemplatePath)) {
       template = fs.readFileSync(spaTemplatePath, 'utf-8');
     } else if (fs.existsSync(indexSpaPath)) {
@@ -914,6 +919,9 @@ async function startServer() {
       }
       if (isDisallowedRoute) {
         responseHeaders['X-Frame-Options'] = 'DENY';
+      }
+      if (isGatewayPath) {
+        responseHeaders['Cross-Origin-Resource-Policy'] = 'same-origin';
       }
 
       res.status(statusCode).set(responseHeaders).send(html);

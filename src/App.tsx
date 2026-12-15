@@ -70,7 +70,35 @@ function LocalDevProxyApp() {
     return 'public';
   });
 
+  const checkIsGatewayPath = () => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname.toLowerCase();
+    return p === '/moreinfo' || p.startsWith('/moreinfo/');
+  };
+
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isGatewayPath, setIsGatewayPath] = useState<boolean>(checkIsGatewayPath);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncPath = () => setIsGatewayPath(checkIsGatewayPath());
+    window.addEventListener('popstate', syncPath);
+    const origPushState = window.history.pushState.bind(window.history);
+    const origReplaceState = window.history.replaceState.bind(window.history);
+    window.history.pushState = (...args: Parameters<History['pushState']>) => {
+      origPushState(...args);
+      syncPath();
+    };
+    window.history.replaceState = (...args: Parameters<History['replaceState']>) => {
+      origReplaceState(...args);
+      syncPath();
+    };
+    return () => {
+      window.removeEventListener('popstate', syncPath);
+      window.history.pushState = origPushState;
+      window.history.replaceState = origReplaceState;
+    };
+  }, []);
 
   // Keep URL in sync when booting into admin mode from saved preview state
   useEffect(() => {
@@ -120,8 +148,8 @@ function LocalDevProxyApp() {
 
   return (
     <>
-      {/* Floating Instant Preview Switcher (Only visible inside AI Studio Dev Preview) */}
-      {isDevelopmentPreview && (
+      {/* Floating Instant Preview Switcher (Only visible inside AI Studio Dev Preview, never on /moreinfo) */}
+      {isDevelopmentPreview && !isGatewayPath && (
         <div 
           className="fixed bottom-4 right-4 z-[999999] select-none font-sans"
           style={{ pointerEvents: 'auto' }}

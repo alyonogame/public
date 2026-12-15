@@ -1,87 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title><![CDATA[All Yono Game Updates]]></title>
-    <link>https://my.alyonogame.com/</link>
-    <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
+    <title><![CDATA[Updates Feed]]></title>
+    <link>https://example.com/</link>
+    <atom:link href="https://example.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Mon, 14 Dec 2026 16:54:08 GMT</lastBuildDate>
-    <image>
-      <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
-      <title><![CDATA[All Yono Game Updates]]></title>
-      <link>https://my.alyonogame.com/</link>
-    </image>
-    <item>
-      <title><![CDATA[YONO ARCADE]]></title>
-      <link>https://my.alyonogame.com/app/yono-arcade</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/yono-arcade</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Explore Yono Arcade's four-reel fruit matching-covering diagonal, triangle, and W patterns, visual linking, one-handed play, and privacy checks.]]></description>
-      <pubDate>Mon, 14 Dec 2026 16:54:08 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[JAIHO SLOTS]]></title>
-      <link>https://my.alyonogame.com/app/jaiho-slots</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/jaiho-slots</guid>
-      <category><![CDATA[All Apps, Yono Slots]]></category>
-      <description><![CDATA[See how Jaiho Slots pairs tap-to-stop timing and manual reel locking with a virtual energy pool, plus pacing, ad breaks, and safety checks.]]></description>
-      <pubDate>Mon, 14 Dec 2026 16:49:09 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[OK RUMMY]]></title>
-      <link>https://my.alyonogame.com/app/ok-rummy</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/ok-rummy</guid>
-      <category><![CDATA[All Apps, Yono Slots]]></category>
-      <description><![CDATA[OK Rummy drops live timers for solitaire-style card pyramids cleared with rummy sets and pure runs. See how its deck, map stars, and offline play work.]]></description>
-      <pubDate>Mon, 14 Dec 2026 16:40:54 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[SPIN DOST]]></title>
-      <link>https://my.alyonogame.com/app/spin-dost</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/spin-dost</guid>
-      <category><![CDATA[Yono Slots, All Apps]]></category>
-      <description><![CDATA[Explore SpinDost on All Yono Game: split-board co-op puzzle rules, eight-stop wheels, signal controls, solo practice, and installation safety tips.]]></description>
-      <pubDate>Mon, 14 Dec 2026 16:25:28 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[JOY RUMMY]]></title>
-      <link>https://my.alyonogame.com/app/joy-rummy</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/joy-rummy</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Explore Joy Rummy on All Yono Game: AI Practice Arena, private friend rooms, online matchmaking, 13-card rules, cosmetic options, and safety checks]]></description>
-      <pubDate>Mon, 14 Dec 2026 09:04:12 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[RUMMY 91]]></title>
-      <link>https://my.alyonogame.com/app/rummy-91</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/rummy-91</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Compare Points, Pool, and Deals Rummy alongside Teen Patti, Dragon vs Tiger, and Ludo inside Rummy 91, plus tips for switching formats safely.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:59:01 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[RUMMY 77]]></title>
-      <link>https://my.alyonogame.com/app/rummy-77</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/rummy-77</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Rummy 77 latest 2026 review (v1.0.8). Explore its minimalist 13-card rummy table, Move Ledger lag tracker, Indian rummy rules, and safety tips.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:56:06 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[1 2 3 RUMMY]]></title>
-      <link>https://my.alyonogame.com/app/1-2-3-rummy</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/1-2-3-rummy</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Read an overview of 123Rummy on All Yono Game: 3-stage rule drills, Best of Three and Triple Table modes, hand replay tools, and safety checks.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:51:40 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[JAIHO 91]]></title>
-      <link>https://my.alyonogame.com/app/jaiho-91</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/jaiho-91</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Explore Jaiho 91 on All Yono Game: 13-Card Rummy and Teen Patti rules, table modes, scoring basics, practical habits, and safe download tips.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:47:54 GMT</pubDate>
-    </item>
+    <lastBuildDate>Tue, 01 Sep 2026 00:00:00 GMT</lastBuildDate>
   </channel>
 </rss>

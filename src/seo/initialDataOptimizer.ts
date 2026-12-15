@@ -15,7 +15,7 @@ export function optimizeInitialDataForRoute(
   if (!data) return {};
 
   const isAppDetailPage = cleanPathLower.startsWith('/app/');
-  const isGatewayPage = cleanPathLower.startsWith('/moreinfo/');
+  const isGatewayPage = cleanPathLower === '/moreinfo' || cleanPathLower.startsWith('/moreinfo/');
   const isNewsDetailPage = cleanPathLower.startsWith('/news/') && cleanPathLower !== '/news';
   const isNewsIndexPage = cleanPathLower === '/news';
   const isVideoPage = cleanPathLower === '/videos' || cleanPathLower.startsWith('/videos/') || cleanPathLower.startsWith('/video/');
@@ -53,9 +53,9 @@ export function optimizeInitialDataForRoute(
     };
   }
 
-  // Ultra-lean single-app payload for /moreinfo/:slug gateway pages (~95% payload reduction)
+  // Strictly isolated, zero-leak minimal payload for /moreinfo/:slug gateway pages (~99% payload reduction)
+  // Excludes all personal/helpline contacts, site branding, social links, categories, and link fields.
   if (isGatewayPage) {
-    const rawSettings = data.settings || {};
     const gatewayApps = targetApp
       ? [
           {
@@ -63,43 +63,16 @@ export function optimizeInitialDataForRoute(
             name: targetApp.name,
             slug: targetApp.slug,
             icon_url: targetApp.icon_url || '',
-            category: targetApp.category || '',
-            rating: Number(targetApp.rating) || 0,
             version: targetApp.version || '',
-            file_size: targetApp.file_size || '',
             safety_status: targetApp.safety_status || '',
-            developer: targetApp.developer || '',
-            serial_number: targetApp.serial_number ?? undefined,
             is_coming_soon: Boolean(targetApp.is_coming_soon),
-            has_secure_link: Boolean(
-              targetApp.has_secure_link ||
-                targetApp.link_configured ||
-                targetApp.more_information_url ||
-                targetApp.encrypted_link ||
-                targetApp.download_url
-            ),
-            link_configured: Boolean(
-              targetApp.has_secure_link ||
-                targetApp.link_configured ||
-                targetApp.more_information_url ||
-                targetApp.encrypted_link ||
-                targetApp.download_url
-            ),
           },
         ]
       : [];
 
     return {
       apps: gatewayApps,
-      settings: {
-        site_title: rawSettings.site_title || '',
-        logo_url: rawSettings.logo_url || '',
-        favicon_url: rawSettings.favicon_url || '',
-        helpline_whatsapp: rawSettings.helpline_whatsapp || '',
-        helpline_telegram: rawSettings.helpline_telegram || '',
-        social_links: Array.isArray(rawSettings.social_links) ? rawSettings.social_links : [],
-        categories: Array.isArray(rawSettings.categories) ? rawSettings.categories : [],
-      },
+      settings: {},
       news: [],
       videos: [],
       developers: [],

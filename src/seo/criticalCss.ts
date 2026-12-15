@@ -115,3 +115,22 @@ export function clearCriticalCssCache(): void {
   cachedCssMtimeMs = -1;
   cachedCssContent = '';
 }
+
+/**
+ * Minimal HTML class seed covering every utility class rendered by GatewayPage and ClearanceButton.
+ * Used by pruneCssForHtml() on /moreinfo* routes so uncached gateway HTML drops from ~311 KB to ~12 KB
+ * without loading the full-site stylesheet or causing any layout shift.
+ */
+export const GATEWAY_CSS_CLASS_SEED = `<div class="min-h-screen min-h-[100dvh] w-full flex flex-col items-center justify-center justify-between bg-white dark:bg-[#090d16] text-zinc-900 dark:text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-700 px-2 px-4 px-5 px-6 px-7 py-2.5 py-3 py-3.5 py-4 py-5 py-8 sm:py-8 py-10 py-16 p-6 -ml-2 mx-auto my-auto mb-2 mb-3 mb-5 mb-7 mt-1 mt-2 font-sans text-center select-none max-w-xs max-w-sm max-w-md max-w-[360px] max-w-[380px] max-w-full min-w-0 gap-1 gap-1.5 gap-2 gap-3 gap-4 gap-5 gap-6 space-y-4 w-20 h-20 w-16 h-16 w-14 h-14 w-8 h-8 w-6 h-6 w-5 h-5 w-4 h-4 h-6 rounded-[22px] rounded-2xl rounded-xl rounded-lg rounded-full overflow-hidden object-cover shrink-0 bg-zinc-100 dark:bg-zinc-900 bg-zinc-900 dark:bg-zinc-100 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 bg-amber-500/10 text-white text-zinc-900 dark:text-white hover:text-zinc-900 dark:hover:text-white text-zinc-100 dark:text-zinc-100 text-zinc-800 dark:text-zinc-200 text-zinc-700 dark:text-zinc-300 text-zinc-500 dark:text-zinc-400 text-amber-500 text-amber-600 dark:text-amber-400 text-2xl sm:text-2xl text-xl sm:text-xl text-lg text-base text-sm sm:text-[15px] sm:text-sm text-xs font-bold font-semibold font-medium tracking-tight tracking-wide leading-snug leading-relaxed tabular-nums min-h-[1rem] min-h-[44px] min-h-[52px] min-h-[65px] hidden inline-flex transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 cursor-pointer cursor-not-allowed border-2 border-white/30 border-t-white border-zinc-200 dark:border-zinc-800 border-zinc-400/30 border-t-zinc-500 dark:border-t-zinc-300 border-zinc-300 dark:border-zinc-700 border-t-blue-600 animate-spin opacity-90 hover:opacity-90 break-words"></div>`;
+
+/**
+ * Early Turnstile discovery tags injected strictly into /moreinfo* HTML <head>
+ * (never on crawlable public pages) so slow mobile networks resolve DNS/TLS and fetch
+ * api.js in parallel with the minimal gateway JS bundle at T=0ms.
+ */
+export const GATEWAY_TURNSTILE_HEAD_TAGS = [
+  '<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />',
+  '<link rel="dns-prefetch" href="https://challenges.cloudflare.com" />',
+  '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>',
+].join('\n    ');
+

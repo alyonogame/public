@@ -978,4 +978,237 @@ test('Round-3 Edge, Dev Middleware & Link Validation invariants hold cleanly', (
   assert.ok(!gatewaySrc.includes('mockSettings?.turnstile_site_key'), 'GatewayPage must not re-fetch settings for stripped turnstile_site_key');
 });
 
+test('v11.1.25 Gateway isolation & zero-bloat: optimizeInitialDataForRoute strips personal helplines, branding, social links, and categories on /moreinfo', () => {
+  const targetApp = {
+    id: '42',
+    slug: 'sample-app',
+    name: 'Sample App',
+    icon_url: 'https://res.cloudinary.com/demo/image/upload/sample.png',
+    version: '2.1',
+    safety_status: 'Verified',
+    developer: 'Studio X',
+    category: 'Tools',
+    more_information_url: 'https://cdn.partner-downloads.net/secret.apk',
+    encrypted_link: 'U2FsdGVkX1+secret',
+  };
+  const result = optimizeInitialDataForRoute(
+    {
+      apps: [targetApp],
+      settings: {
+        site_title: 'Brand Portal',
+        logo_url: 'https://cdn.example.org/logo.png',
+        favicon_url: 'https://cdn.example.org/fav.ico',
+        helpline_whatsapp: '+15550199999',
+        helpline_telegram: '@support_handle',
+        social_links: [{ label: 'TG', url: 'https://t.me/support' }],
+        categories: ['Tools', 'Games'],
+      },
+      news: [{ id: 'n1', title: 'News 1' }],
+      videos: [{ id: 'v1', title: 'Video 1' }],
+    },
+    '/moreinfo/sample-app',
+    targetApp,
+    null,
+    null
+  );
+
+  assert.deepEqual(result.settings, {}, 'Gateway initial data must not expose site branding, helplines, social links, or categories');
+  assert.equal(result.news.length, 0);
+  assert.equal(result.videos.length, 0);
+  assert.equal(result.apps.length, 1);
+  assert.deepEqual(Object.keys(result.apps[0]).sort(), [
+    'icon_url',
+    'id',
+    'is_coming_soon',
+    'name',
+    'safety_status',
+    'slug',
+    'version',
+  ]);
+  assert.equal(JSON.stringify(result).includes('helpline_whatsapp'), false);
+  assert.equal(JSON.stringify(result).includes('helpline_telegram'), false);
+  assert.equal(JSON.stringify(result).includes('secret.apk'), false);
+});
+
+test('v11.1.25 Gateway zero-bloat, zero-chrome UI & parallel verification invariants hold across client, SSR, and Edge', async () => {
+  const gatewaySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/GatewayPage.tsx'), 'utf8');
+  assert.ok(!gatewaySrc.includes('loadFullStaticDataset'), 'GatewayPage must never download the full static dataset');
+  assert.ok(!gatewaySrc.includes('/api/v1/public/backup-data'), 'GatewayPage must never fetch full catalog backup-data');
+  assert.ok(!gatewaySrc.includes('helpline_whatsapp'), 'GatewayPage must not render WhatsApp helpline links');
+  assert.ok(!gatewaySrc.includes('helpline_telegram'), 'GatewayPage must not render Telegram helpline links');
+  assert.ok(gatewaySrc.includes('?minimal=1'), 'Cold direct /moreinfo visits must use minimal single-app endpoint');
+
+  const appPublicSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/AppPublic.tsx'), 'utf8');
+  assert.ok(appPublicSrc.includes('if (isGatewayRoute)'), 'AppPublic must render an isolated zero-chrome shell on /moreinfo');
+
+  const appRootSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  assert.ok(appRootSrc.includes('isDevelopmentPreview && !isGatewayPath'), 'App.tsx must suppress the floating dev switcher on /moreinfo');
+
+  const turnstileSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/hooks/useTurnstileVerification.ts'), 'utf8');
+  assert.ok(turnstileSrc.includes('Promise.all(['), 'useTurnstileVerification must parallelize collectEnv() and session-init');
+  assert.ok(turnstileSrc.includes('ensureTurnstilePreconnect'), 'useTurnstileVerification must preconnect Turnstile on demand');
+  assert.ok(turnstileSrc.includes('const cData = `${safeAppId}_${nid}_${env.hw}`'), 'cData hardware commitment must stay intact');
+
+  const middlewareSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/_middleware.js'), 'utf8');
+  assert.ok(middlewareSrc.includes('<meta name="referrer" content="no-referrer">'), 'Cloudflare Edge must inject no-referrer on /moreinfo HTML');
+  assert.ok(middlewareSrc.includes('Cross-Origin-Resource-Policy'), 'Cloudflare Edge must enforce CORP same-origin on /moreinfo');
+
+  const { injectSeoTags } = await import('../../seoHelper.js');
+  const baseTpl = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+  const gatewaySsr = await injectSeoTags(baseTpl, '/moreinfo/nonexistent-test-slug', 'https://portal.example.org', MOBILE_ANDROID_UA);
+  const gwHtml = typeof gatewaySsr === 'string' ? gatewaySsr : gatewaySsr.html;
+  assert.ok(gwHtml.includes('name="referrer" content="no-referrer"'), 'SSR /moreinfo HTML must include no-referrer meta');
+  assert.ok(gwHtml.includes('noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate'), 'SSR /moreinfo HTML must include strict noindex');
+  assert.ok(!gwHtml.includes('fonts.googleapis.com'), 'SSR /moreinfo HTML must strip Google Fonts');
+  assert.ok(!gwHtml.includes('site.webmanifest'), 'SSR /moreinfo HTML must strip web manifest');
+  assert.ok(!gwHtml.includes('opensearch.xml'), 'SSR /moreinfo HTML must strip opensearch link');
+  assert.ok(!gwHtml.includes('rel="canonical"'), 'SSR /moreinfo HTML must never include canonical link');
+  assert.ok(!gwHtml.includes('og:title'), 'SSR /moreinfo HTML must never include OpenGraph tags');
+  assert.ok(!gwHtml.includes('application/ld+json'), 'SSR /moreinfo HTML must never include JSON-LD');
+});
+
+test('v11.1.26 Slow-network stability: isPermanentTurnstileKeyError never blacklists valid sitekeys on transient mobile timeouts or network errors', async () => {
+  const { isPermanentTurnstileKeyError } = await import('../../hooks/useTurnstileVerification.js');
+
+  for (const permanentCode of ['110100', '110110', '110200', '400020', 110200]) {
+    assert.equal(
+      isPermanentTurnstileKeyError(permanentCode),
+      true,
+      `Expected permanent Turnstile config error ${permanentCode} to be recognized`
+    );
+  }
+
+  for (const transientCode of ['110600', '300010', '300020', '300030', '600010', 'timeout-callback', '', undefined, null]) {
+    assert.equal(
+      isPermanentTurnstileKeyError(transientCode),
+      false,
+      `Transient error ${String(transientCode)} must NOT permanently blacklist a valid sitekey`
+    );
+  }
+});
+
+test('v11.1.26 Pipelined G6+G7 Redis execution enforces paused apps and daily caps while cutting sequential Upstash round-trips', async () => {
+  const appId = 'pipelined-g7-app';
+  const originalFetch = globalThis.fetch;
+  let upstashCallCount = 0;
+
+  try {
+    const { nonce, nid } = await makeAgedNonce(appId, TEST_ENV.NONCE_HMAC_SECRET, 2000);
+    const hw = (await sha256HexServer(VALID_HARD)).slice(0, 24);
+    const token = encodeToken(makeBaseToken(appId, nonce));
+    const minted = await mintDidCookie(TEST_ENV);
+    assert.ok(minted);
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('upstash.test/pipeline')) {
+        const cmds = JSON.parse(String(init?.body || '[]')) as Array<Array<string | number>>;
+        const isTelemetryOnly = cmds.every((cmd) => {
+          const op = String(cmd[0] || '').toUpperCase();
+          const key = String(cmd[1] || '');
+          return (op === 'INCRBY' || op === 'EXPIRE') && key.startsWith('gate:');
+        });
+        if (!isTelemetryOnly) {
+          upstashCallCount++;
+        }
+        const out = cmds.map((cmd) => {
+          const op = String(cmd[0] || '').toUpperCase();
+          const key = String(cmd[1] || '');
+          if (op === 'SET' && key === `nonce:${nid}`) return { result: 'OK' };
+          if (op === 'GET' && key === `paused:${appId}`) return { result: '1' };
+          if (op === 'GET' && key.startsWith(`issued:${appId}:`)) return { result: '0' };
+          if (op === 'INCR' || op === 'INCRBY') return { result: 1 };
+          if (op === 'EXPIRE' || op === 'PEXPIRE') return { result: 1 };
+          return { result: null };
+        });
+        return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('siteverify')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            action: TURNSTILE_ACTION,
+            hostname: 'portal.example.org',
+            cdata: `${appId}_${nid}_${hw}`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected fetch URL in pipelined G6+G7 test: ${url}`);
+    }) as typeof fetch;
+
+    const res = await handleSessionClearance({
+      method: 'POST',
+      path: '/api/v1/app/session-clearance',
+      headers: {
+        'user-agent': MOBILE_ANDROID_UA,
+        'accept-language': 'en-US,en;q=0.9',
+        host: 'portal.example.org',
+        origin: 'https://portal.example.org',
+        'sec-fetch-site': 'same-origin',
+        'sec-fetch-mode': 'cors',
+        cookie: minted.setCookie.split(';')[0],
+      },
+      rawBody: JSON.stringify({ token, cf: 'real-cf-token-pipelined-paused' }),
+      ip: '49.36.99.2',
+      adapter: 'cloudflare',
+      env: {
+        ...TEST_ENV,
+        UPSTASH_REDIS_REST_URL: 'https://upstash.test',
+        UPSTASH_REDIS_REST_TOKEN: 'test-token',
+      },
+    });
+
+    assert.equal(res.status, 200);
+    const parsed = JSON.parse(res.body);
+    assert.equal(parsed.status, 'unavailable', 'Paused app batched in G6 burnPipe must still return unavailable in G7');
+    assert.equal(upstashCallCount, 2, `Expected exactly 2 blocking Upstash pipeline round-trips (G2 + combined G6/G7), got ${upstashCallCount}`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('v11.1.26 Ultra-light cold /moreinfo isolation: zero App/lucide imports, pruned CSS without deferred full CSS, and early Turnstile discovery', async () => {
+  const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/main.tsx'), 'utf8');
+  assert.ok(mainSrc.includes('isGatewayBootPath'), 'main.tsx must isolate /moreinfo before importing full App bundle');
+  assert.ok(!/^import\s+App\s+from\s+['"]\.\/App/m.test(mainSrc), 'main.tsx must NOT statically import App at top level');
+  assert.ok(!/^import\s+['"]\.\/i18n['"]/m.test(mainSrc), 'main.tsx must NOT statically import i18n at top level');
+
+  const gatewaySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/GatewayPage.tsx'), 'utf8');
+  assert.ok(!gatewaySrc.includes('DataContextPublic'), 'GatewayPage must not import DataContextPublic');
+  assert.ok(!gatewaySrc.includes('lucide-react'), 'GatewayPage must not import lucide-react');
+  assert.ok(!gatewaySrc.includes('components/Meta'), 'GatewayPage must not import Meta.tsx');
+  assert.ok(!gatewaySrc.includes('slugResolver'), 'GatewayPage must not import slugResolver');
+
+  const clearanceBtnSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ClearanceButton.tsx'), 'utf8');
+  assert.ok(!clearanceBtnSrc.includes('lucide-react'), 'ClearanceButton must use inline SVGs instead of lucide-react');
+
+  const redirectsSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/_redirects'), 'utf8');
+  assert.ok(redirectsSrc.includes('/moreinfo         /gateway.html      200'), '_redirects must route /moreinfo to /gateway.html');
+  assert.ok(redirectsSrc.includes('/moreinfo/*       /gateway.html      200'), '_redirects must route /moreinfo/* to /gateway.html');
+
+  const middlewareSrc = fs.readFileSync(path.resolve(process.cwd(), 'functions/_middleware.js'), 'utf8');
+  assert.ok(middlewareSrc.includes("new URL('/gateway.html'"), 'Edge middleware must prefer /gateway.html on /moreinfo');
+  assert.ok(middlewareSrc.includes('challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'), 'Edge middleware must ensure early Turnstile discovery');
+
+  const { injectSeoTags } = await import('../../seoHelper.js');
+  const baseLayer = '@layer base{*,::after,::before{box-sizing:border-box;border:0 solid;margin:0;padding:0}html,body{font-family:system-ui,-apple-system,sans-serif;line-height:1.5;-webkit-text-size-adjust:100%;background-color:#000;color:#fff;min-height:100vh;overflow-x:hidden}}';
+  const bloatedInlineCss =
+    baseLayer +
+    '.unused-catalog-banner-xyz{color:red;padding:99px}\n'.repeat(600) +
+    '.min-h-\\[100dvh\\]{min-height:100dvh}.bg-blue-600{background-color:#2563eb}.text-white{color:#fff}';
+  const fakeTemplate = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><!--SEO_META_TAGS--><style id="vite-inline-css" data-full-css="/assets/style-fake.css">${bloatedInlineCss}</style><link rel="modulepreload" href="/assets/vendor-icons-123.js"><link rel="modulepreload" href="/assets/App-123.js"><!--INITIAL_DATA_SCRIPT--></head><body><div id="root"></div></body></html>`;
+  const ssrRes = await injectSeoTags(fakeTemplate, '/moreinfo/demo-app', 'https://portal.example.org', MOBILE_ANDROID_UA);
+  const gwHtml = typeof ssrRes === 'string' ? ssrRes : ssrRes.html;
+
+  assert.ok(gwHtml.includes('challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'), 'SSR /moreinfo must inject early Turnstile script');
+  assert.ok(gwHtml.includes('rel="preconnect" href="https://challenges.cloudflare.com"'), 'SSR /moreinfo must preconnect challenges.cloudflare.com');
+  assert.ok(!gwHtml.includes('__FULL_CSS_HREF__'), 'SSR /moreinfo must NOT trigger deferred full 308KB stylesheet fetch');
+  assert.ok(!gwHtml.includes('vendor-icons-123.js'), 'SSR /moreinfo must strip vendor-icons modulepreload');
+  assert.ok(!gwHtml.includes('App-123.js'), 'SSR /moreinfo must strip App modulepreload');
+  assert.ok(!gwHtml.includes('unused-catalog-banner-xyz'), 'SSR /moreinfo must prune unused catalog CSS rules');
+  assert.ok(gwHtml.includes('.bg-blue-600'), 'SSR /moreinfo must keep gateway CSS utility rules');
+});
+
+
 

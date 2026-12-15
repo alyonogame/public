@@ -1,26 +1,130 @@
 import { useParams, useLocation, Link } from 'react-router-dom';
-import Meta from '../components/Meta';
-import { useData } from '../contexts/DataContextPublic';
-import { ArrowLeft, Shield } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import ClearanceButton from '../components/ClearanceButton';
-import { loadFullStaticDataset } from '../lib/lightFallback';
-import { resolveAppSlug } from '../lib/slugResolver';
-import { getPrefetchedApp } from '../lib/preloadHelper';
-import { getOptimizedImageUrl } from '../seo/utils';
 import { NAV_BREADCRUMB_TTL_MS } from '../lib/gateConfig';
 import { collectEnv, inspectClientMobileGate } from '../lib/deviceProbe';
 
+interface GatewayAppSummary {
+  id: string;
+  slug: string;
+  name: string;
+  icon_url?: string;
+  version?: string;
+  is_coming_soon?: boolean;
+  safety_status?: string;
+}
+
+interface GatewayLocationState {
+  nav?: number;
+  gwApp?: GatewayAppSummary;
+}
+
+const VALID_GATEWAY_SLUG_RE = /^[a-z0-9][a-z0-9\-_]{0,63}$/i;
+const DISALLOWED_SLUG_EXT_RE = /\.(php|env|git|sql|asp|jsp|xml|json)$/i;
+const MINIMAL_APP_FETCH_TIMEOUT_MS = 8_000;
+
+function isValidGatewaySlug(slug: string): boolean {
+  return Boolean(slug) && VALID_GATEWAY_SLUG_RE.test(slug) && !DISALLOWED_SLUG_EXT_RE.test(slug);
+}
+
+function optimizeGatewayIconUrl(url?: string): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.includes('res.cloudinary.com') &&
+    trimmed.includes('/image/upload/') &&
+    !trimmed.includes('/image/upload/f_auto')
+  ) {
+    return trimmed.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_256/');
+  }
+  return trimmed;
+}
+
+function matchMinimalAppRecord(cleanSlug: string, item: any): GatewayAppSummary | null {
+  if (!item || typeof item !== 'object') return null;
+  const s = String(item.slug || '').toLowerCase().trim();
+  const id = String(item.id || '').toLowerCase().trim();
+  if (s === cleanSlug || id === cleanSlug) {
+    return {
+      id: String(item.id || cleanSlug),
+      slug: String(item.slug || cleanSlug),
+      name: String(item.name || ''),
+      icon_url: item.icon_url || '',
+      version: item.version || '',
+      is_coming_soon: Boolean(item.is_coming_soon),
+      safety_status: item.safety_status || '',
+    };
+  }
+  return null;
+}
+
+function useGatewayDocumentMeta(title: string): void {
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = title;
+    const ensureMeta = (name: string, content: string) => {
+      let el = document.head.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.name = name;
+        document.head.appendChild(el);
+      }
+      el.content = content;
+    };
+    ensureMeta('robots', 'noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate');
+    ensureMeta('googlebot', 'noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate');
+    ensureMeta('referrer', 'no-referrer');
+  }, [title]);
+}
+
+function ArrowLeftIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </svg>
+  );
+}
+
+function DisguisedNotFoundView() {
+  useGatewayDocumentMeta('404 — Page Not Found');
+  return (
+    <div className="min-h-[100dvh] w-full flex flex-col items-center justify-center px-6 py-16 text-center bg-white dark:bg-[#090d16]">
+      <div className="max-w-xs w-full flex flex-col items-center">
+        <div className="w-14 h-14 bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 rounded-2xl flex items-center justify-center mb-5 text-lg font-bold tracking-tight">
+          404
+        </div>
+        <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">
+          404 — Page Not Found
+        </h1>
+        <p className="text-zinc-500 dark:text-zinc-400 text-sm leading-relaxed mb-7">
+          The page you are looking for does not exist or is unavailable.
+        </p>
+        <Link
+          to="/"
+          className="inline-flex items-center justify-center min-h-[44px] px-7 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm transition-colors"
+        >
+          Home
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function GatewayPage() {
-  const {
-    apps: mockApps,
-    settings: mockSettings,
-    loading,
-    updateAppDetail,
-    mergeCatalogApps,
-  } = useData();
   const { slug: routeSlug, '*': splat } = useParams();
   const location = useLocation();
+  const locState = (location.state as GatewayLocationState | null) || null;
 
   let decodedSplat = '';
   if (splat) {
@@ -36,18 +140,39 @@ export default function GatewayPage() {
   const slug = routeSlug || splatStripped;
   const cleanSlugKey = slug?.toLowerCase().trim() || '';
 
-  const [fetchedApp, setFetchedApp] = useState<any | null>(null);
-  const [staticApps, setStaticApps] = useState<any[]>([]);
-  const [staticLoaded, setStaticLoaded] = useState<boolean>(false);
-  const [isFetchingDetails, setIsFetchingDetails] = useState<boolean>(false);
-  const [remoteCheckDoneSlug, setRemoteCheckDoneSlug] = useState<string>('');
+  const [fetchedApp, setFetchedApp] = useState<GatewayAppSummary | null>(null);
+  const [confirmedNotFoundSlug, setConfirmedNotFoundSlug] = useState<string>('');
   const [iconError, setIconError] = useState<boolean>(false);
   const [isBotBlocked, setIsBotBlocked] = useState<boolean>(() =>
     typeof window !== 'undefined' ? inspectClientMobileGate().failed : false
   );
-  const [navState, setNavState] = useState<{ checked: boolean; nv: 0 | 1 }>({
-    checked: false,
-    nv: 1,
+  const [navState, setNavState] = useState<{ checked: boolean; nv: 0 | 1 }>(() => {
+    if (!cleanSlugKey || typeof window === 'undefined') {
+      return { checked: Boolean(!cleanSlugKey), nv: 0 };
+    }
+    const now = Date.now();
+    const stateNav = locState?.nav;
+    if (typeof stateNav === 'number' && now - stateNav >= 0 && now - stateNav <= NAV_BREADCRUMB_TTL_MS) {
+      return { checked: true, nv: 1 };
+    }
+    if (
+      window.__rdNav &&
+      window.__rdNav.slug === cleanSlugKey &&
+      typeof window.__rdNav.ts === 'number' &&
+      now - window.__rdNav.ts >= 0 &&
+      now - window.__rdNav.ts <= NAV_BREADCRUMB_TTL_MS
+    ) {
+      return { checked: true, nv: 1 };
+    }
+    try {
+      const storedTs = Number(sessionStorage.getItem(`rd_nav_${cleanSlugKey}`) || '0');
+      if (storedTs > 0 && now - storedTs >= 0 && now - storedTs <= NAV_BREADCRUMB_TTL_MS) {
+        return { checked: true, nv: 1 };
+      }
+    } catch {
+      // Storage blocked in private/in-app browser
+    }
+    return { checked: true, nv: 0 };
   });
 
   const syncAttemptedRef = useRef<Record<string, boolean>>({});
@@ -57,16 +182,14 @@ export default function GatewayPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
     setIconError(false);
-    setFetchedApp((prev: any) => {
+    setConfirmedNotFoundSlug('');
+    setFetchedApp((prev) => {
       if (!prev || !cleanSlugKey) return null;
-      const fSlug = String(prev.slug || prev.id || '').toLowerCase().trim();
-      if (fSlug === cleanSlugKey || resolveAppSlug(cleanSlugKey, [prev])) return prev;
-      return null;
+      return matchMinimalAppRecord(cleanSlugKey, prev);
     });
   }, [slug, cleanSlugKey]);
 
-  // Step 5.2: Check 3-source navProof (router location.state.nav, window.__rdNav, sessionStorage)
-  // Direct visits / refreshes render directly on /moreinfo/:slug with nv = 0 (1000ms server dwell floor)
+  // Step 5.2: Re-evaluate 3-source navProof when route slug changes
   useEffect(() => {
     if (!cleanSlugKey) {
       setNavState({ checked: true, nv: 0 });
@@ -76,8 +199,7 @@ export default function GatewayPage() {
     const now = Date.now();
     let hasValidNavProof = false;
 
-    // Source 1: Router location.state.nav
-    const stateNav = (location.state as { nav?: number } | null)?.nav;
+    const stateNav = locState?.nav;
     if (
       typeof stateNav === 'number' &&
       now - stateNav >= 0 &&
@@ -86,7 +208,6 @@ export default function GatewayPage() {
       hasValidNavProof = true;
     }
 
-    // Source 2: In-memory window.__rdNav
     if (!hasValidNavProof && typeof window !== 'undefined' && window.__rdNav) {
       const mem = window.__rdNav;
       if (
@@ -99,7 +220,6 @@ export default function GatewayPage() {
       }
     }
 
-    // Source 3: sessionStorage entry
     if (!hasValidNavProof) {
       try {
         const storedTs = Number(sessionStorage.getItem(`rd_nav_${cleanSlugKey}`) || '0');
@@ -112,7 +232,7 @@ export default function GatewayPage() {
     }
 
     setNavState({ checked: true, nv: hasValidNavProof ? 1 : 0 });
-  }, [cleanSlugKey, location.state]);
+  }, [cleanSlugKey, locState?.nav]);
 
   // Step 5.3: Run client mobile gate & frozen probes once on mount + re-check on viewport resize ("Desktop site" toggle)
   useEffect(() => {
@@ -141,348 +261,185 @@ export default function GatewayPage() {
     };
   }, []);
 
-  // 1. High-Availability Background Static Dataset Loader
-  useEffect(() => {
-    let active = true;
-    loadFullStaticDataset()
-      .then((ds) => {
-        if (active && ds?.apps && Array.isArray(ds.apps) && ds.apps.length > 0) {
-          setStaticApps(ds.apps);
-          setStaticLoaded(true);
-          return;
-        }
-        return fetch('/api/v1/public/backup-data')
-          .then((r) => r.json())
-          .then((data) => {
-            if (active && data?.apps && Array.isArray(data.apps)) {
-              setStaticApps(data.apps);
-            }
-          });
-      })
-      .catch(() => {
-        // Fallback fetch from public API if dynamic import failed
-        return fetch('/api/v1/public/backup-data')
-          .then((r) => r.json())
-          .then((data) => {
-            if (active && data?.apps && Array.isArray(data.apps)) {
-              setStaticApps(data.apps);
-            }
-          })
-          .catch(() => {});
-      })
-      .finally(() => {
-        if (active) setStaticLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // 2. Instant Multi-Tier Slug Resolution (with resilient slug fallback if catalog JSON is empty on a clone)
-  const app = useMemo(() => {
+  // Zero-bloat single-app resolution: in-memory router state -> fetched minimal -> SSR initial data
+  const resolvedLocalApp = useMemo<GatewayAppSummary | null>(() => {
     if (!cleanSlugKey) return null;
 
+    if (locState?.gwApp) {
+      const matchedState = matchMinimalAppRecord(cleanSlugKey, locState.gwApp);
+      if (matchedState) return matchedState;
+    }
+
     if (fetchedApp) {
-      const fSlug = String(fetchedApp.slug || fetchedApp.id || '')
-        .toLowerCase()
-        .trim();
-      if (fSlug === cleanSlugKey || resolveAppSlug(cleanSlugKey, [fetchedApp])) {
-        return fetchedApp;
+      const matchedFetched = matchMinimalAppRecord(cleanSlugKey, fetchedApp);
+      if (matchedFetched) return matchedFetched;
+    }
+
+    if (typeof window !== 'undefined' && Array.isArray((window as any).__INITIAL_DATA__?.apps)) {
+      const initApps = (window as any).__INITIAL_DATA__.apps as any[];
+      for (const item of initApps) {
+        const matched = matchMinimalAppRecord(cleanSlugKey, item);
+        if (matched) return matched;
       }
     }
 
-    const prefetched = getPrefetchedApp(cleanSlugKey);
-    if (prefetched) return prefetched;
+    return null;
+  }, [cleanSlugKey, locState?.gwApp, fetchedApp]);
 
-    const resolvedFromMock = resolveAppSlug(cleanSlugKey, mockApps);
-    if (resolvedFromMock) return resolvedFromMock;
-
-    if (typeof window !== 'undefined' && Array.isArray((window as any).__INITIAL_DATA__?.apps)) {
-      const resolvedFromInitial = resolveAppSlug(
-        cleanSlugKey,
-        (window as any).__INITIAL_DATA__.apps
-      );
-      if (resolvedFromInitial) return resolvedFromInitial;
-    }
-
-    const resolvedFromStatic = resolveAppSlug(cleanSlugKey, staticApps);
-    if (resolvedFromStatic) return resolvedFromStatic;
-
-    if (
-      remoteCheckDoneSlug === cleanSlugKey &&
-      /^[a-z0-9][a-z0-9\-_]{0,63}$/i.test(cleanSlugKey) &&
-      !/\.(php|env|git|sql|asp|jsp|xml|json)$/i.test(cleanSlugKey)
-    ) {
+  // Non-blocking optimistic summary for valid slugs on cold loads so Turnstile + session-init start immediately at T=0ms
+  const app = useMemo<GatewayAppSummary | null>(() => {
+    if (confirmedNotFoundSlug && confirmedNotFoundSlug === cleanSlugKey) return null;
+    if (resolvedLocalApp) return resolvedLocalApp;
+    if (isValidGatewaySlug(cleanSlugKey)) {
       return {
         id: cleanSlugKey,
         slug: cleanSlugKey,
-        name: cleanSlugKey.replace(/[-_]+/g, ' ').toUpperCase(),
-        version: '1.0',
+        name: cleanSlugKey.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        version: '',
         safety_status: 'Verified',
       };
     }
-
     return null;
-  }, [cleanSlugKey, mockApps, fetchedApp, staticApps, remoteCheckDoneSlug]);
+  }, [resolvedLocalApp, cleanSlugKey, confirmedNotFoundSlug]);
 
-  // 3. Resilient Background Fetch for App Metadata (tries /api/v1/public/app/:slug then /api/v1/public/backup-data)
+  // Fetch ONLY the minimal ~250B single-app summary in parallel if NOT already available locally (cold direct URL visit)
   useEffect(() => {
-    if (!cleanSlugKey || !navState.checked) return;
-
-    if (app && app.name && remoteCheckDoneSlug === cleanSlugKey) {
-      return;
-    }
+    if (!cleanSlugKey || !isValidGatewaySlug(cleanSlugKey) || !navState.checked || isBotBlocked) return;
+    if (resolvedLocalApp && resolvedLocalApp.name) return;
 
     if (!syncAttemptedRef.current[cleanSlugKey]) {
       syncAttemptedRef.current[cleanSlugKey] = true;
-      setIsFetchingDetails(true);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), MINIMAL_APP_FETCH_TIMEOUT_MS);
 
-      fetch(`/api/v1/public/app/${encodeURIComponent(cleanSlugKey)}`)
+      fetch(`/api/v1/public/app/${encodeURIComponent(cleanSlugKey)}?minimal=1`, {
+        signal: controller.signal,
+      })
         .then(async (res) => {
-          if (res.ok) return res.json();
-          const backupRes = await fetch('/api/v1/public/backup-data').catch(() => null);
-          if (backupRes && backupRes.ok) {
-            const backupData = await backupRes.json().catch(() => null);
-            const backupApps = Array.isArray(backupData?.apps) ? backupData.apps : [];
-            const matched = resolveAppSlug(cleanSlugKey, backupApps);
-            if (matched) {
-              return { status: 'OK', app: matched, catalogApps: backupApps };
+          if (res.status === 404) {
+            if (activeSlugRef.current === cleanSlugKey) {
+              setConfirmedNotFoundSlug(cleanSlugKey);
             }
+            return null;
           }
-          throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) return null;
+          return res.json().catch(() => null);
         })
         .then((data) => {
-          if (data?.status === 'OK' && data?.app) {
-            if (
-              Array.isArray(data.catalogApps) &&
-              data.catalogApps.length > 0 &&
-              mergeCatalogApps &&
-              (!Array.isArray(mockApps) || mockApps.length < data.catalogApps.length)
-            ) {
-              mergeCatalogApps(data.catalogApps);
-            }
-            if (updateAppDetail) updateAppDetail(data.app);
-            if (activeSlugRef.current === cleanSlugKey) {
-              setFetchedApp(data.app);
-            }
+          if (data?.status === 'OK' && data?.app && activeSlugRef.current === cleanSlugKey) {
+            setFetchedApp({
+              id: String(data.app.id || cleanSlugKey),
+              slug: String(data.app.slug || cleanSlugKey),
+              name: String(data.app.name || ''),
+              icon_url: data.app.icon_url || '',
+              version: data.app.version || '',
+              is_coming_soon: Boolean(data.app.is_coming_soon),
+              safety_status: data.app.safety_status || '',
+            });
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          // Transient mobile network error: keep slug-based verification active instead of false 404
+        })
         .finally(() => {
-          if (activeSlugRef.current === cleanSlugKey) {
-            setIsFetchingDetails(false);
-            setRemoteCheckDoneSlug(cleanSlugKey);
-          }
+          clearTimeout(timeoutId);
         });
     }
-  }, [cleanSlugKey, navState.checked, app, remoteCheckDoneSlug, mockApps, updateAppDetail, mergeCatalogApps]);
+  }, [cleanSlugKey, navState.checked, isBotBlocked, resolvedLocalApp]);
 
-  // Disguised 404 UI (§5.3 & §5.9): styled "404 — Page Not Found" screen with neutral "Home" link to "/"
+  useGatewayDocumentMeta(
+    isBotBlocked || !app ? '404 — Page Not Found' : `Verification Portal — ${app.name}`
+  );
+
+  // Disguised 404 UI (§5.3 & §5.9): clean neutral 404 screen with "Home" link to "/"
   if (isBotBlocked) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center px-4 max-w-md mx-auto min-h-[60vh]">
-        <Meta
-          title="404 — Page Not Found"
-          description="The requested page could not be found."
-          noindex={true}
-        />
-        <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 rounded-2xl flex items-center justify-center mb-6">
-          <span className="text-xl font-bold tracking-tight">404</span>
-        </div>
-        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">
-          404 — Page Not Found
-        </h1>
-        <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-2 leading-relaxed mb-8">
-          The page you are looking for does not exist or is unavailable.
-        </p>
-        <Link
-          to="/"
-          className="inline-flex items-center justify-center px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-semibold text-sm transition-all shadow-md"
-        >
-          Home
-        </Link>
-      </div>
-    );
+    return <DisguisedNotFoundView />;
   }
 
   if (!navState.checked) {
     return null;
   }
 
-  if (
-    !app &&
-    (!staticLoaded ||
-      loading ||
-      isFetchingDetails ||
-      (cleanSlugKey && remoteCheckDoneSlug !== cleanSlugKey))
-  ) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 min-h-[50vh]">
-        <div className="w-9 h-9 border-[3px] border-black/10 dark:border-white/10 border-t-blue-500 rounded-full animate-spin mb-4" />
-        <p className="text-sm font-semibold tracking-wide text-zinc-500 animate-pulse">
-          INITIALIZING…
-        </p>
-      </div>
-    );
-  }
-
   if (!app) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center px-4 max-w-md mx-auto min-h-[60vh]">
-        <Meta
-          title="404 — Page Not Found"
-          description="The requested page could not be found."
-          noindex={true}
-        />
-        <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 rounded-2xl flex items-center justify-center mb-6">
-          <span className="text-xl font-bold tracking-tight">404</span>
-        </div>
-        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">
-          404 — Page Not Found
-        </h1>
-        <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-2 leading-relaxed mb-8">
-          The page you are looking for does not exist or is unavailable.
-        </p>
-        <Link
-          to="/"
-          className="inline-flex items-center justify-center px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-semibold text-sm transition-all shadow-md"
-        >
-          Home
-        </Link>
-      </div>
-    );
+    return <DisguisedNotFoundView />;
   }
 
-  const isActuallyComingSoon = app?.is_coming_soon;
-  const appMonogram = String(app?.name || 'A').trim().charAt(0).toUpperCase() || 'A';
+  const isActuallyComingSoon = Boolean(app.is_coming_soon);
+  const appMonogram = String(app.name || 'A').trim().charAt(0).toUpperCase() || 'A';
+  const optimizedIconUrl = optimizeGatewayIconUrl(app.icon_url);
 
   return (
-    <div className="animate-fade-in select-none pb-28 w-full bg-zinc-50/40 dark:bg-zinc-950/30 min-h-screen">
-      {/* Back Navigation Bar */}
-      <div className="max-w-md mx-auto pt-4 xs:pt-6 sm:pt-8 pb-3 xs:pb-4 px-3 xs:px-4">
+    <div className="min-h-[100dvh] w-full bg-white dark:bg-[#090d16] text-zinc-900 dark:text-slate-100 flex flex-col justify-between px-5 py-5 sm:py-8 select-none">
+      {/* Minimal Borderless Back Action */}
+      <div className="w-full max-w-sm mx-auto flex items-center">
         <Link
           to={`/app/${app.slug}`}
-          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/[0.08] text-xs font-semibold text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white shadow-2xs transition-all active:scale-[0.98] group"
+          className="inline-flex items-center gap-1.5 min-h-[44px] -ml-2 px-2 text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
         >
-          <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform duration-150" />
-          <span>Back to details</span>
+          <ArrowLeftIcon className="w-4 h-4 shrink-0" />
+          <span>Back</span>
         </Link>
       </div>
 
-      {/* Zero-SEO / Strict NoIndex Security Directive (§5.10 & §6) */}
-      <Meta
-        title={`Verification Portal — ${app.name}`}
-        description={`Technical specifications and verified mirror gateway for ${app.name}`}
-        noindex={true}
-      />
-
-      {/* Single-Elevation Verification Portal Surface */}
-      <div className="max-w-md mx-auto w-full px-3 xs:px-4">
-        <div className="bg-white dark:bg-zinc-900/90 rounded-3xl border border-zinc-200/80 dark:border-white/[0.08] p-5 xs:p-6 sm:p-8 shadow-xs flex flex-col items-center text-center gap-5">
-          {/* App Icon with Zero-Broken-Image Monogram Fallback */}
-          <div className="relative z-10 w-20 h-20 xs:w-24 xs:h-24 rounded-2xl sm:rounded-3xl bg-zinc-50 dark:bg-zinc-800 p-1 shadow-xs border border-black/5 dark:border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-            {app.icon_url && !iconError ? (
-              <img
-                src={getOptimizedImageUrl(app.icon_url, 256) || app.icon_url}
-                alt={app.name}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                width={96}
-                height={96}
-                onError={() => setIconError(true)}
-                className="w-full h-full object-cover rounded-[0.9rem] xs:rounded-[1.15rem] sm:rounded-[1.35rem]"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="w-full h-full rounded-[0.9rem] xs:rounded-[1.15rem] bg-blue-600 text-white font-black text-2xl xs:text-3xl flex items-center justify-center select-none">
-                {appMonogram}
-              </div>
-            )}
-          </div>
-
-          {/* Title & Unboxed Editorial Metadata (§1.A Zero-Pill Discipline) */}
-          <div className="flex flex-col items-center gap-1.5 w-full min-w-0">
-            <h1 className="text-xl xs:text-2xl font-black tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight max-w-full break-words">
-              {app.name}
-            </h1>
-            <div className="flex flex-wrap justify-center items-center gap-x-2 gap-y-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
-              <span>ID #{app.serial_number || app.id}</span>
-              <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">·</span>
-              <span>Version {app.version || '1.0'}</span>
-              <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <Shield className="w-3.5 h-3.5 shrink-0" />
-                <span>Verified</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Hairline Technical Summary Row (when developer/size/category available) */}
-          {(app.developer || app.size || app.category) && (
-            <div className="w-full pt-3.5 border-t border-zinc-100 dark:border-white/[0.06] flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-              {app.developer && <span className="truncate max-w-[180px]">{app.developer}</span>}
-              {app.developer && (app.category || app.size) && (
-                <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">·</span>
-              )}
-              {app.category && <span>{String(app.category).split(',')[0].trim()}</span>}
-              {app.category && app.size && (
-                <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">·</span>
-              )}
-              {app.size && <span>{app.size}</span>}
+      {/* Centered Borderless Minimal Verification Flow */}
+      <div className="w-full max-w-[360px] mx-auto my-auto py-8 flex flex-col items-center text-center gap-6">
+        {/* App Icon (reuses 256w cached asset from AppDetails for 0 extra bytes) */}
+        <div className="w-20 h-20 rounded-[22px] bg-zinc-100 dark:bg-zinc-900 overflow-hidden shrink-0 flex items-center justify-center">
+          {optimizedIconUrl && !iconError ? (
+            <img
+              src={optimizedIconUrl}
+              alt={app.name}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              width={80}
+              height={80}
+              onError={() => setIconError(true)}
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="w-full h-full bg-blue-600 text-white font-bold text-2xl flex items-center justify-center select-none">
+              {appMonogram}
             </div>
           )}
+        </div>
 
-          {/* Action / Verification Section */}
-          <div className="w-full pt-1">
-            {isActuallyComingSoon ? (
-              <button
-                type="button"
-                disabled
-                className="w-full min-h-[52px] py-3.5 px-8 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold cursor-not-allowed bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-              >
-                Coming Soon
-              </button>
-            ) : (
-              <ClearanceButton
-                appId={String(app.slug || app.id)}
-                appSlug={app.slug}
-                nv={navState.nv}
-                status={app.safety_status as 'Verified' | 'Caution' | 'Unsafe'}
-                onBotBlocked={() => setIsBotBlocked(true)}
-              />
-            )}
-          </div>
+        {/* Clean Title & Minimal Version Line */}
+        <div className="flex flex-col items-center gap-1 w-full min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-white leading-snug max-w-full break-words">
+            {app.name}
+          </h1>
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums min-h-[1rem]">
+            {app.version ? `Version ${app.version}` : ''}
+          </p>
+        </div>
+
+        {/* Unchanged Verification & Dispatch Action */}
+        <div className="w-full">
+          {isActuallyComingSoon ? (
+            <button
+              type="button"
+              disabled
+              className="w-full min-h-[52px] py-3.5 px-6 rounded-xl flex items-center justify-center text-sm font-semibold cursor-not-allowed bg-amber-500/10 text-amber-600 dark:text-amber-400"
+            >
+              Coming Soon
+            </button>
+          ) : (
+            <ClearanceButton
+              appId={String(app.slug || app.id)}
+              appSlug={app.slug}
+              nv={navState.nv}
+              status={app.safety_status as 'Verified' | 'Caution' | 'Unsafe'}
+              onBotBlocked={() => setIsBotBlocked(true)}
+            />
+          )}
         </div>
       </div>
 
-      {/* Helpline Block */}
-      {(mockSettings?.helpline_whatsapp || mockSettings?.helpline_telegram) && (
-        <div className="flex flex-col xs:flex-row items-center justify-center gap-3 max-w-md mx-auto w-full mt-6 px-3 xs:px-4">
-          {mockSettings?.helpline_whatsapp && (
-            <a
-              href={`https://wa.me/${mockSettings.helpline_whatsapp.replace('+', '')}`}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              referrerPolicy="no-referrer"
-              className="w-full xs:w-auto flex-1 min-h-[44px] flex items-center justify-center gap-2 text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-semibold text-xs bg-white dark:bg-zinc-900 px-5 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] shadow-2xs active:scale-[0.98]"
-            >
-              WhatsApp Support
-            </a>
-          )}
-          {mockSettings?.helpline_telegram && (
-            <a
-              href={`https://t.me/${mockSettings.helpline_telegram.replace('@', '')}`}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              referrerPolicy="no-referrer"
-              className="w-full xs:w-auto flex-1 min-h-[44px] flex items-center justify-center gap-2 text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors font-semibold text-xs bg-white dark:bg-zinc-900 px-5 py-2.5 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] shadow-2xs active:scale-[0.98]"
-            >
-              Telegram Support
-            </a>
-          )}
-        </div>
-      )}
+      {/* Optical Bottom Balance Spacer */}
+      <div className="h-6" aria-hidden="true" />
     </div>
   );
 }
+

@@ -31,6 +31,29 @@ export default function AppActionButtons({
     if (now - lastClickTsRef.current < 800) return;
     lastClickTsRef.current = now;
 
+    // Immediately warm Turnstile preconnect/script and GatewayPage chunk on user click
+    // (zero Turnstile overhead on /app/:slug prior to explicit Download tap)
+    try {
+      const origin = 'https://challenges.cloudflare.com';
+      if (!document.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+        const preconnect = document.createElement('link');
+        preconnect.rel = 'preconnect';
+        preconnect.href = origin;
+        preconnect.crossOrigin = 'anonymous';
+        document.head.appendChild(preconnect);
+      }
+      if (!document.querySelector('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]')) {
+        const s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        s.async = true;
+        s.defer = true;
+        document.head.appendChild(s);
+      }
+    } catch {
+      // Ignore prewarm DOM errors
+    }
+    void import('../../pages/GatewayPage').catch(() => {});
+
     const targetSlug = String(app.slug || app.id || '').trim();
     try {
       window.__rdNav = { slug: targetSlug.toLowerCase(), ts: now };
@@ -44,7 +67,18 @@ export default function AppActionButtons({
     }
     const baseSegment = ['more', 'info'].join('');
     navigate(`/${baseSegment}/${encodeURIComponent(targetSlug)}`, {
-      state: { nav: now },
+      state: {
+        nav: now,
+        gwApp: {
+          id: app.id,
+          slug: targetSlug,
+          name: app.name,
+          icon_url: app.icon_url || '',
+          version: app.version || '',
+          is_coming_soon: Boolean(app.is_coming_soon),
+          safety_status: app.safety_status || '',
+        },
+      },
     });
   };
 

@@ -459,16 +459,22 @@ export async function onRequest(context) {
     }
 
     let gatewayRes = response;
-    if (gatewayRes.status === 404 && context.env && context.env.ASSETS) {
-      const tplUrl = new URL('/template.html', url.origin);
-      const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
-      if (tplRes && tplRes.ok) {
-        gatewayRes = tplRes;
-      } else {
-        const idxUrl = new URL('/index.html', url.origin);
-        const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
-        if (idxRes && idxRes.ok) {
-          gatewayRes = idxRes;
+    if (context.env && context.env.ASSETS) {
+      const gwUrl = new URL('/gateway.html', url.origin);
+      const gwAssetRes = await context.env.ASSETS.fetch(new Request(gwUrl.toString(), context.request)).catch(() => null);
+      if (gwAssetRes && gwAssetRes.ok) {
+        gatewayRes = gwAssetRes;
+      } else if (gatewayRes.status === 404) {
+        const tplUrl = new URL('/template.html', url.origin);
+        const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
+        if (tplRes && tplRes.ok) {
+          gatewayRes = tplRes;
+        } else {
+          const idxUrl = new URL('/index.html', url.origin);
+          const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
+          if (idxRes && idxRes.ok) {
+            gatewayRes = idxRes;
+          }
         }
       }
     }
@@ -481,6 +487,8 @@ export async function onRequest(context) {
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+    headers.set('Vary', 'Accept-Encoding, User-Agent');
 
     // Inject live Cloudflare Pages runtime Turnstile Site Key directly into /moreinfo HTML at the Edge
     // so even when the site is compiled into static code or env vars are marked Encrypted/Secret,
@@ -513,12 +521,49 @@ export async function onRequest(context) {
     }
 
     const gwContentType = (gatewayRes.headers.get('content-type') || '').toLowerCase();
-    if (edgeSiteKey && gwContentType.includes('text/html')) {
-      const htmlText = await gatewayRes.text();
-      const edgeScript = `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>`;
+    if (gwContentType.includes('text/html')) {
+      let htmlText = await gatewayRes.text();
+      // Safety net: if fallback template.html was served with an unpruned >40KB inline stylesheet,
+      // swap it back to the immutable cached stylesheet URL so slow mobile clients never re-download 308KB uncached CSS.
+      htmlText = htmlText.replace(
+        /<style\b[^>]*id=["']vite-inline-css["'][^>]*data-full-css=["']([^"']+)["'][^>]*>([\s\S]*?)<\/style>/gi,
+        (fullMatch, fullCssHref, cssBody) => {
+          if (typeof cssBody === 'string' && cssBody.length > 40000 && fullCssHref) {
+            return `<link id="vite-inline-css" rel="stylesheet" href="${fullCssHref}">`;
+          }
+          return fullMatch;
+        }
+      );
+
+      // Strip public SEO, social tags, JSON-LD, manifest, opensearch, RSS, non-gateway preloads, and external fonts on /moreinfo
+      htmlText = htmlText
+        .replace(/<title[\s\S]*?<\/title>/gi, '')
+        .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|googlebot|bingbot|referrer|application-name|thumbnail)["'][^>]*\/?>/gi, '')
+        .replace(/<meta\s+[^>]*property=["'](?:og|article):[^"']+["'][^>]*\/?>/gi, '')
+        .replace(/<meta\s+[^>]*name=["']twitter:[^"']+["'][^>]*\/?>/gi, '')
+        .replace(/<link\s+[^>]*rel=["'](?:canonical|manifest|alternate|search|image_src)["'][^>]*\/?>/gi, '')
+        .replace(/<link\s+[^>]*href=["']https?:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|res\.cloudinary\.com)[^"']*["'][^>]*\/?>/gi, '')
+        .replace(/<noscript>\s*<link\s+[^>]*fonts\.googleapis\.com[^>]*\/?>\s*<\/noscript>/gi, '')
+        .replace(/<link\s+[^>]*rel=["']modulepreload["'][^>]*href=["'][^"']*(?:vendor-icons|App-)[^"']*["'][^>]*\/?>/gi, '')
+        .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '');
+
+      const hasTurnstileScript = /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/i.test(htmlText);
+      const hasTurnstilePreconnect = /rel=["']preconnect["'][^>]*challenges\.cloudflare\.com/i.test(htmlText);
+
+      const gatewayHeadTags = [
+        '<title>Verification Portal</title>',
+        '<meta name="description" content="Verification Portal">',
+        '<meta name="referrer" content="no-referrer">',
+        '<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">',
+        !hasTurnstilePreconnect ? '<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>' : '',
+        !hasTurnstilePreconnect ? '<link rel="dns-prefetch" href="https://challenges.cloudflare.com">' : '',
+        !hasTurnstileScript ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : '',
+        edgeSiteKey ? `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>` : '',
+      ].filter(Boolean).join('');
+
       const injectedHtml = htmlText.includes('</head>')
-        ? htmlText.replace('</head>', `${edgeScript}</head>`)
-        : `${edgeScript}${htmlText}`;
+        ? htmlText.replace('</head>', `${gatewayHeadTags}</head>`)
+        : `${gatewayHeadTags}${htmlText}`;
       headers.delete('content-length');
       headers.delete('etag');
       return new Response(injectedHtml, {
