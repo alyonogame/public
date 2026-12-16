@@ -24,8 +24,6 @@ import {
 } from '../src/lib/seoUtils';
 import { getAllSiteIconUrls, isPngBytes, wrapPngsInIco } from '../src/seo/utils';
 import { safeDecrypt, safeEncrypt, getAesSecret } from '../src/lib/cryptoUtils';
-import { pruneCssForHtml } from '../src/seo/cssPruner';
-import { GATEWAY_CSS_CLASS_SEED, GATEWAY_TURNSTILE_HEAD_TAGS } from '../src/seo/criticalCss';
 
 function decodeCandidateUrl(raw: unknown): string {
   if (!raw || typeof raw !== 'string') return '';
@@ -471,78 +469,7 @@ async function prerender() {
   }
   
   try {
-    const baseRawDistTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
-
-    // Discover emitted dynamic entry chunks so public routes preload App-*.js (0 extra RTT)
-    // while /moreinfo gateway.html preloads ONLY GatewayPage-*.js (never App-*.js or vendor-icons-*.js).
-    const assetsDir = path.join(distPath, 'assets');
-    const assetFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : [];
-    const gatewayChunk = assetFiles.find((f) => /^GatewayPage-[A-Za-z0-9_-]+\.js$/.test(f)) || '';
-    const appChunk = assetFiles.find((f) => /^App-[A-Za-z0-9_-]+\.js$/.test(f)) || '';
-
-    const rawDistTemplate =
-      appChunk && !baseRawDistTemplate.includes(`/assets/${appChunk}`)
-        ? baseRawDistTemplate.replace(
-            '</head>',
-            `    <link rel="modulepreload" crossorigin href="/assets/${appChunk}">\n  </head>`
-          )
-        : baseRawDistTemplate;
-
-    // Emit dedicated ultra-light dist/gateway.html for /moreinfo/* (~12-16 KB raw vs 311 KB template.html).
-    // Strips public SEO/fonts/manifests/vendor-icons, prunes CSS strictly to GATEWAY_CSS_CLASS_SEED,
-    // and starts Cloudflare Turnstile api.js + GatewayPage chunk in parallel at T=0ms.
-    let gatewayHtml = baseRawDistTemplate
-      .replace(/<!--SEO_META_TAGS-->/gi, '')
-      .replace(/<!--INITIAL_DATA_SCRIPT-->/gi, '')
-      .replace(/<title[\s\S]*?<\/title>/gi, '')
-      .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|googlebot|bingbot|referrer|application-name|thumbnail)["'][^>]*\/?>/gi, '')
-      .replace(/<meta\s+[^>]*property=["'](?:og|article):[^"']+["'][^>]*\/?>/gi, '')
-      .replace(/<meta\s+[^>]*name=["']twitter:[^"']+["'][^>]*\/?>/gi, '')
-      .replace(/<link\s+[^>]*rel=["'](?:canonical|manifest|alternate|search|image_src)["'][^>]*\/?>/gi, '')
-      .replace(/<link\s+[^>]*href=["']https?:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|res\.cloudinary\.com)[^"']*["'][^>]*\/?>/gi, '')
-      .replace(/<noscript>\s*<link\s+[^>]*fonts\.googleapis\.com[^>]*\/?>\s*<\/noscript>/gi, '')
-      .replace(/<link\s+[^>]*rel=["']modulepreload["'][^>]*href=["'][^"']*(?:vendor-icons|App-)[^"']*["'][^>]*\/?>/gi, '')
-      .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '');
-
-    let gatewayInlineCss = '';
-    gatewayHtml = gatewayHtml.replace(
-      /<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi,
-      (fullMatch) => {
-        const hrefMatch = fullMatch.match(/href=["'](\/?assets\/[^"']+\.css)["']/i);
-        if (hrefMatch && hrefMatch[1]) {
-          const cssAssetPath = path.join(distPath, hrefMatch[1].replace(/^\/+/, ''));
-          if (fs.existsSync(cssAssetPath)) {
-            try {
-              const rawCss = fs.readFileSync(cssAssetPath, 'utf-8').replace(/<\/(style)/gi, '<\\/$1');
-              const prunedGatewayCss = pruneCssForHtml(rawCss, GATEWAY_CSS_CLASS_SEED);
-              gatewayInlineCss += `<style id="vite-inline-css">${prunedGatewayCss}</style>\n    `;
-              return '';
-            } catch (_) {}
-          }
-        }
-        return fullMatch;
-      }
-    );
-
-    const gatewayHeadPayload = [
-      '<title>Verification Portal</title>',
-      '<meta name="description" content="Verification Portal">',
-      '<meta name="referrer" content="no-referrer">',
-      '<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">',
-      GATEWAY_TURNSTILE_HEAD_TAGS,
-      gatewayChunk ? `<link rel="modulepreload" crossorigin href="/assets/${gatewayChunk}">` : '',
-      gatewayInlineCss.trim(),
-    ]
-      .filter(Boolean)
-      .join('\n    ');
-
-    gatewayHtml = gatewayHtml.includes('</head>')
-      ? gatewayHtml.replace('</head>', `    ${gatewayHeadPayload}\n  </head>`)
-      : `${gatewayHeadPayload}\n${gatewayHtml}`;
-    fs.writeFileSync(path.join(distPath, 'gateway.html'), gatewayHtml, 'utf-8');
-    console.log(
-      `Generated ultra-light dist/gateway.html (${(Buffer.byteLength(gatewayHtml, 'utf-8') / 1024).toFixed(1)} KB raw).`
-    );
+    const rawDistTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
 
     // Build full-CSS SPA fallback template (dist/template.html & dist/index.spa.html) for dynamic non-prerendered routes.
     // Individual prerendered routes receive `rawDistTemplate` so `injectSeoTags` prunes CSS per route (~85% lighter `<head>`).

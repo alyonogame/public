@@ -1330,12 +1330,6 @@ export default defineConfig(({mode}) => {
             : path.resolve(__dirname, 'src/lib/dummyRoutePreloader.ts')
         },
         { 
-          find: /.*\/pages\/GatewayPage$/, 
-          replacement: fs.existsSync(path.resolve(__dirname, 'src/pages/GatewayPage.tsx')) 
-            ? path.resolve(__dirname, 'src/pages/GatewayPage.tsx') 
-            : path.resolve(__dirname, 'src/lib/dummyComponent.tsx') 
-        },
-        { 
           find: /.*\/lib\/adminCommunityFirebase$/, 
           replacement: fs.existsSync(path.resolve(__dirname, 'src/lib/adminCommunityFirebase.ts')) 
             ? path.resolve(__dirname, 'src/lib/adminCommunityFirebase.ts') 

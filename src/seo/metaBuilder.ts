@@ -140,7 +140,7 @@ export function buildMetaTags(params: MetaBuilderParams): string {
     <meta data-rh="true" name="gptbot" content="${noindexRule}">
     <meta data-rh="true" name="claudebot" content="${noindexRule}">
     <meta data-rh="true" name="perplexitybot" content="${noindexRule}">
-    <link data-rh="true" rel="icon" href="data:,">
+    ${iconLinksHtml}
   `;
   }
 

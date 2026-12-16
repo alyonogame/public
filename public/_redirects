@@ -5,12 +5,9 @@
 /video            /videos            301
 /blogs            /                  301
 /blog             /                  301
-/sitemap_index.xml /sitemap.xml      301
-/sitemap-index.xml /sitemap.xml      301
-/sitemapindex.xml  /sitemap.xml      301
 /safety           /template.html     200
 /safety-status    /template.html     200
-/moreinfo         /gateway.html      200
+/moreinfo         /template.html     200
 # Wildcard / splat rules
 /apps/*           /app/:splat        301
 /categories/*     /category/:splat   301
@@ -18,4 +15,4 @@
 /video/*          /videos/:splat     301
 /blogs/*          /                  301
 /blog/*           /                  301
-/moreinfo/*       /gateway.html      200
+/moreinfo/*       /template.html     200

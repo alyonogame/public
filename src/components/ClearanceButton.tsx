@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ArrowRight, RefreshCw, Info } from 'lucide-react';
 import { useTurnstileVerification } from '../hooks/useTurnstileVerification';
 import { useClearanceDispatch } from '../hooks/useClearanceDispatch';
 
@@ -8,63 +9,6 @@ interface ClearanceButtonProps {
   nv: 0 | 1;
   status?: 'Verified' | 'Caution' | 'Unsafe';
   onBotBlocked?: () => void;
-}
-
-function ArrowRightIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </svg>
-  );
-}
-
-function RefreshIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-      <path d="M21 3v5h-5" />
-      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-      <path d="M8 16H3v5" />
-    </svg>
-  );
-}
-
-function InfoIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
-  );
 }
 
 export default function ClearanceButton({
@@ -119,13 +63,13 @@ export default function ClearanceButton({
   }
 
   return (
-    <div className="w-full flex flex-col items-center gap-4 select-none">
-      {/* Unframed Visible Cloudflare Turnstile Widget Slot (§5.5: appearance: 'always', 65px reserved height) */}
+    <div className="w-full flex flex-col items-center gap-3.5 select-none">
+      {/* Visible Cloudflare Turnstile Widget Container (§5.5: appearance: 'always', ~65px reserved height upside above PROCEED button) */}
       <div
         className={
           unavailableMessage || needsManualRetry || (uiTimeoutExceeded && !isReady)
             ? 'hidden'
-            : 'w-full min-h-[65px] flex items-center justify-center'
+            : 'w-full min-h-[65px] rounded-xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-white/[0.06] flex items-center justify-center overflow-hidden px-1'
         }
       >
         <div
@@ -136,37 +80,37 @@ export default function ClearanceButton({
 
       {/* Unavailable Package Notice (§5.7 G7 & §5.9) */}
       {unavailableMessage ? (
-        <div className="w-full rounded-xl bg-amber-500/10 px-4 py-4 text-center flex flex-col items-center gap-2">
-          <InfoIcon className="w-5 h-5 text-amber-500 shrink-0" />
-          <p className="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 leading-relaxed">
+        <div className="w-full rounded-2xl bg-amber-500/10 border border-amber-500/20 p-4 text-center flex flex-col items-center gap-2">
+          <Info className="w-5 h-5 text-amber-500 shrink-0" />
+          <p className="text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200 leading-relaxed">
             {unavailableMessage}
           </p>
         </div>
       ) : needsManualRetry ? (
-        <div className="w-full rounded-xl bg-zinc-100 dark:bg-zinc-900 px-4 py-4 text-center flex flex-col items-center gap-3">
+        <div className="w-full rounded-2xl bg-zinc-100 dark:bg-zinc-800/80 border border-black/10 dark:border-white/10 p-4 text-center flex flex-col items-center gap-3">
           <p className="text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Please try again
           </p>
           <button
             type="button"
             onClick={handleManualRetry}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm transition-all cursor-pointer active:scale-[0.98]"
           >
-            <RefreshIcon className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" />
             <span>Try Again</span>
           </button>
         </div>
       ) : uiTimeoutExceeded && !isReady ? (
-        <div className="w-full rounded-xl bg-zinc-100 dark:bg-zinc-900 px-4 py-4 text-center flex flex-col items-center gap-3">
+        <div className="w-full rounded-2xl bg-zinc-100 dark:bg-zinc-800/80 border border-black/10 dark:border-white/10 p-4 text-center flex flex-col items-center gap-3">
           <p className="text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 leading-relaxed">
             Verification could not be completed. Please check your connection and reload.
           </p>
           <button
             type="button"
             onClick={handleManualRetry}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm transition-all cursor-pointer active:scale-[0.98]"
           >
-            <RefreshIcon className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" />
             <span>Reload Verification</span>
           </button>
         </div>
@@ -176,10 +120,10 @@ export default function ClearanceButton({
           type="button"
           id={`clearance-btn-${cleanSlug}`}
           disabled={!isReady || isDispatching}
-          className={`w-full min-h-[52px] py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm sm:text-[15px] tracking-wide transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+          className={`w-full min-h-[52px] py-3.5 px-8 rounded-2xl flex items-center justify-center gap-2.5 font-extrabold text-sm sm:text-base tracking-wide transition-all shadow-md outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
             isReady && !isDispatching
-              ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white cursor-pointer'
-              : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 cursor-not-allowed'
+              ? 'premium-action-btn premium-action-btn-blowing text-white cursor-pointer active:scale-[0.98]'
+              : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-black/5 dark:border-white/5 cursor-not-allowed'
           }`}
         >
           {isDispatching ? (
@@ -190,7 +134,7 @@ export default function ClearanceButton({
           ) : isReady ? (
             <>
               <span>PROCEED</span>
-              <ArrowRightIcon className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" />
             </>
           ) : (
             <>
@@ -203,4 +147,3 @@ export default function ClearanceButton({
     </div>
   );
 }
-

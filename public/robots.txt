@@ -44,4 +44,4 @@ Disallow: /safety-status
 Disallow: /*?q=
 Disallow: /*?s=
 
-Sitemap: /sitemap.xml
+Sitemap: https://my.alyonogame.com/sitemap.xml
