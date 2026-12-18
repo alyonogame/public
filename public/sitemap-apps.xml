@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://my.alyonogame.com/app/ever-77</loc>
+    <lastmod>2026-12-18T16:55:13+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797612269/nr5pfczaemwyx9n8b6f0.webp</image:loc>
+      <image:title>EVER 77</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/spin-crush</loc>
+    <lastmod>2026-12-18T16:51:53+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797612544/h1nrksvfkznfdzp7gpnw.webp</image:loc>
+      <image:title>SPIN CRUSH</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://my.alyonogame.com/app/yono-arcade</loc>
     <lastmod>2026-12-14T16:54:08+00:00</lastmod>
     <changefreq>weekly</changefreq>

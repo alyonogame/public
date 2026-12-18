@@ -5,12 +5,28 @@
     <link>https://my.alyonogame.com/</link>
     <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Mon, 14 Dec 2026 16:54:08 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 18 Dec 2026 16:55:13 GMT</lastBuildDate>
     <image>
       <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
       <title><![CDATA[All Yono Game Updates]]></title>
       <link>https://my.alyonogame.com/</link>
     </image>
+    <item>
+      <title><![CDATA[EVER 77]]></title>
+      <link>https://my.alyonogame.com/app/ever-77</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/ever-77</guid>
+      <category><![CDATA[Yono Cards, All Apps, General]]></category>
+      <description><![CDATA[Learn how Ever 77 works: keep the shared card pile at or below 77 using Reverse, Skip, and Subtract cards, manage Pile Recall, and play offline AI.]]></description>
+      <pubDate>Fri, 18 Dec 2026 16:55:13 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[SPIN CRUSH]]></title>
+      <link>https://my.alyonogame.com/app/spin-crush</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/spin-crush</guid>
+      <category><![CDATA[All Apps, Yono Slots]]></category>
+      <description><![CDATA[Browse all 13 themed mini-games inside Spin Crush—from Baking Master to Wukong—plus lobby switching, 3D load notes, and virtual-score play.]]></description>
+      <pubDate>Fri, 18 Dec 2026 16:51:53 GMT</pubDate>
+    </item>
     <item>
       <title><![CDATA[YONO ARCADE]]></title>
       <link>https://my.alyonogame.com/app/yono-arcade</link>
