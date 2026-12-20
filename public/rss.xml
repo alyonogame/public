@@ -5,12 +5,28 @@
     <link>https://my.alyonogame.com/</link>
     <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Fri, 18 Dec 2026 16:55:13 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 11:08:38 GMT</lastBuildDate>
     <image>
       <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
       <title><![CDATA[All Yono Game Updates]]></title>
       <link>https://my.alyonogame.com/</link>
     </image>
+    <item>
+      <title><![CDATA[JAIHO 91]]></title>
+      <link>https://my.alyonogame.com/app/jaiho-91</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/jaiho-91</guid>
+      <category><![CDATA[All Apps, Yono Cards]]></category>
+      <description><![CDATA[Explore Jaiho 91 on All Yono Game: 13-Card Rummy and Teen Patti rules, table modes, scoring basics, practical habits, and safe download tips.]]></description>
+      <pubDate>Sun, 20 Dec 2026 11:08:38 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[BOSS RUMMY]]></title>
+      <link>https://my.alyonogame.com/app/boss-rummy</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/boss-rummy</guid>
+      <category><![CDATA[All Apps, Yono Cards]]></category>
+      <description><![CDATA[See how Boss Rummy pairs offline AI card brackets and Zone Boss rule twists with a customizable Boss Office, match analytics, and tactical replays.]]></description>
+      <pubDate>Sun, 20 Dec 2026 11:05:32 GMT</pubDate>
+    </item>
     <item>
       <title><![CDATA[EVER 77]]></title>
       <link>https://my.alyonogame.com/app/ever-77</link>
@@ -90,14 +106,6 @@
       <category><![CDATA[All Apps, Yono Cards]]></category>
       <description><![CDATA[Read an overview of 123Rummy on All Yono Game: 3-stage rule drills, Best of Three and Triple Table modes, hand replay tools, and safety checks.]]></description>
       <pubDate>Mon, 14 Dec 2026 08:51:40 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[JAIHO 91]]></title>
-      <link>https://my.alyonogame.com/app/jaiho-91</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/jaiho-91</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Explore Jaiho 91 on All Yono Game: 13-Card Rummy and Teen Patti rules, table modes, scoring basics, practical habits, and safe download tips.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:47:54 GMT</pubDate>
     </item>
   </channel>
 </rss>
