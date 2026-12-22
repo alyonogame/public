@@ -10,6 +10,7 @@ import { useData } from '../contexts/DataContextPublic';
 import { mockVideos as staticMockVideos, loadFullStaticDataset } from '../lib/lightFallback';
 import { ArrowLeft, MessageSquare, Send, Calendar, ShieldAlert } from 'lucide-react';
 import { getCleanCanonicalUrl, normalizeNonWwwDomain } from '../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 interface Comment {
   id: string;
@@ -199,7 +200,7 @@ export default function VideoDetailPage() {
   }
   const origin = typeof window !== 'undefined' ? normalizeNonWwwDomain(window.location.origin) : '';
   const videoId = extractYoutubeId(videoItem.youtube_url);
-  const canonicalVideoUrl = getCleanCanonicalUrl(videoItem.canonical_url, `/videos/${encodeURIComponent(videoItem.slug || videoItem.id)}`);
+  const canonicalVideoUrl = getCleanCanonicalUrl(videoItem.canonical_url, `/videos/${encodeURIComponent(normalizeUrlSlugSegment(videoItem.slug || videoItem.id))}`);
   const rawUploadDate = (videoItem as any).updated_at || videoItem.created_at || (videoItem as any).published_at || (videoItem as any).date || '2026-09-01T00:00:00.000Z';
   const parsedUploadDate = Date.parse(String(rawUploadDate));
   const uploadDateIso = !isNaN(parsedUploadDate) && parsedUploadDate > 0 ? new Date(parsedUploadDate).toISOString() : '2026-09-01T00:00:00.000Z';

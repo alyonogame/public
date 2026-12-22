@@ -18,6 +18,7 @@ if (fs.existsSync(path.join(cwdRoot, '.env'))) {
 
 import { injectSeoTags, fetchStoreData, resolveAppSlug, cleanRootContainer } from './src/seoHelper';
 import { normalizeNonWwwDomain } from './src/lib/seoUtils';
+import { normalizePathname, normalizeUrlSlugSegment, hasNonCanonicalUrlPath } from './src/lib/urlNormalizer';
 import { adminAuthRouter, requireAdminAuth } from './src/server/routes/adminAuthRoutes';
 import { communityRouter } from './src/server/routes/communityRoutes';
 import { reportRouter } from './src/server/routes/reportRoutes';
@@ -201,23 +202,73 @@ async function startServer() {
     next();
   }, requireAdminAuth);
 
-  // 301 Permanent Redirect: strictly enforce non-www domain for all www requests (SEO canonical consistency)
+  // Single-hop 301 Permanent Redirect: enforce non-www, https:// (non-local in prod), collapsed slashes, and NO trailing slash (except root /)
   app.use((req, res, next) => {
     const rawHost = (req.headers['x-forwarded-host'] as string || req.get('host') || '').split(',')[0].trim().toLowerCase();
     const host = rawHost.split(':')[0];
-    if (host.startsWith('www.')) {
-      const bareHost = host.replace(/^www\./, '');
-      const port = rawHost.includes(':') ? `:${rawHost.split(':')[1]}` : '';
-      let targetProto = (req.headers['x-forwarded-proto'] as string || req.protocol || 'https').split(',')[0].trim();
-      if (configuredDomain) {
-        try {
-          const parsed = new URL(configuredDomain.startsWith('http') ? configuredDomain : `https://${configuredDomain}`);
-          if (parsed.protocol) targetProto = parsed.protocol.replace(':', '');
-        } catch {
-          // ignore
-        }
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.local');
+    const port = rawHost.includes(':') ? `:${rawHost.split(':')[1]}` : '';
+
+    const reqProto = (req.headers['x-forwarded-proto'] as string || req.protocol || 'https').split(',')[0].trim().toLowerCase();
+    let targetProto = reqProto;
+    if (configuredDomain) {
+      try {
+        const parsed = new URL(configuredDomain.startsWith('http') ? configuredDomain : `https://${configuredDomain}`);
+        if (parsed.protocol) targetProto = parsed.protocol.replace(':', '').toLowerCase();
+      } catch {
+        // ignore
       }
-      return res.redirect(301, `${targetProto}://${bareHost}${port}${req.originalUrl}`);
+    } else if (!isLocalHost && process.env.NODE_ENV === 'production') {
+      targetProto = 'https';
+    }
+
+    const isWww = host.startsWith('www.');
+    const bareHost = isWww ? host.replace(/^www\./, '') : host;
+    const isProtoUpgrade = !isLocalHost && process.env.NODE_ENV === 'production' && reqProto !== targetProto && targetProto === 'https';
+
+    const rawOriginalUrl = req.originalUrl || '/';
+    const qIdx = rawOriginalUrl.indexOf('?');
+    const rawPathPart = qIdx >= 0 ? rawOriginalUrl.slice(0, qIdx) : rawOriginalUrl;
+    const rawQueryPart = qIdx >= 0 ? rawOriginalUrl.slice(qIdx) : '';
+    const isSafeMethod = req.method === 'GET' || req.method === 'HEAD';
+    const isApiOrInternal =
+      rawPathPart.toLowerCase().startsWith('/api/') ||
+      rawPathPart.startsWith('/@') ||
+      rawPathPart.startsWith('/node_modules/') ||
+      rawPathPart.startsWith('/assets/');
+
+    const normalizedPath = !isApiOrInternal ? normalizePathname(rawPathPart) : rawPathPart;
+    const lowerNormalized = normalizedPath.toLowerCase();
+    let legacyTargetPath = normalizedPath;
+    if (isSafeMethod && !isApiOrInternal) {
+      if (lowerNormalized === '/developer' || lowerNormalized.startsWith('/developer/')) {
+        legacyTargetPath = '/developers';
+      } else if (lowerNormalized === '/faqs') {
+        legacyTargetPath = '/faq';
+      } else if (lowerNormalized.startsWith('/video/')) {
+        const legacyVideoSlug = normalizeUrlSlugSegment(normalizedPath.slice('/video/'.length));
+        legacyTargetPath = legacyVideoSlug ? `/videos/${legacyVideoSlug}` : '/videos';
+      }
+    }
+
+    const needsPathClean = isSafeMethod && !isApiOrInternal && (hasNonCanonicalUrlPath(rawPathPart) || legacyTargetPath !== normalizedPath);
+    const cleanPathPart = needsPathClean ? legacyTargetPath : rawPathPart;
+
+    if (isWww || isProtoUpgrade || needsPathClean) {
+      const targetUrl = `${targetProto}://${bareHost}${port}${cleanPathPart}${rawQueryPart}`;
+      const isPrivateRedirect =
+        cleanPathPart.toLowerCase().startsWith('/moreinfo') ||
+        cleanPathPart.toLowerCase().startsWith('/admin') ||
+        cleanPathPart.toLowerCase().startsWith('/login') ||
+        cleanPathPart.toLowerCase().startsWith('/masterworld');
+      if (isPrivateRedirect) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+        res.setHeader('Cache-Control', 'no-store, private, max-age=0');
+      }
+      if (isWww || isProtoUpgrade) {
+        return res.redirect(301, targetUrl);
+      }
+      return res.redirect(301, `${cleanPathPart}${rawQueryPart}`);
     }
     next();
   });
@@ -505,10 +556,10 @@ async function startServer() {
       }).send(disguised404Html);
     }
 
-    // 2. Canonicalize trailing slashes (e.g. /app/sample-app/ -> /app/sample-app) except root
-    if (rawPath.length > 1 && rawPath.endsWith('/')) {
+    // 2. Canonicalize trailing slashes & duplicate slashes (e.g. /app/sample-app/ -> /app/sample-app) except root
+    if (hasNonCanonicalUrlPath(rawPath)) {
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
-      return res.redirect(301, rawPath.replace(/\/+$/, '') + query);
+      return res.redirect(301, normalizePathname(rawPath) + query);
     }
 
     // 2.1 Permanent 301 Redirect old blog paths to home
@@ -517,48 +568,43 @@ async function startServer() {
       return res.redirect(301, '/');
     }
 
-    // 2.2 Canonical 301 Redirect /developer to /developers
-    if (pathLower === '/developer' || pathLower === '/developer/') {
+    // 2.2 Canonical 301 Redirect /developer and /developer/* directly to /developers (eliminates 301 -> 404 chain)
+    if (pathLower === '/developer' || pathLower.startsWith('/developer/')) {
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       return res.redirect(301, '/developers' + query);
     }
-    if (pathLower.startsWith('/developer/')) {
-      const rest = rawPath.substring('/developer/'.length);
-      const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
-      return res.redirect(301, '/developers/' + rest + query);
-    }
 
     // 2.3 Canonical 301 Redirect /faqs to /faq, /video/* to /videos/*, and legacy app prefixes (/apps/, /game/, /apk/) to /app/
-    if (pathLower === '/faqs' || pathLower === '/faqs/') {
+    if (pathLower === '/faqs') {
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       return res.redirect(301, '/faq' + query);
     }
-    if (pathLower === '/video' || pathLower === '/video/') {
+    if (pathLower === '/video') {
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       return res.redirect(301, '/videos' + query);
     }
     if (pathLower.startsWith('/video/')) {
-      const rest = rawPath.substring('/video/'.length).replace(/^\/+|\/+$/g, '');
+      const rest = normalizeUrlSlugSegment(rawPath.substring('/video/'.length));
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       return res.redirect(301, (rest ? `/videos/${rest}` : '/videos') + query);
     }
     if (pathLower.startsWith('/apps/') || pathLower.startsWith('/game/') || pathLower.startsWith('/apk/')) {
-      const rest = rawPath.replace(/^\/(apps|game|apk)\//i, '').replace(/^\/+|\/+$/g, '');
+      const rest = normalizeUrlSlugSegment(rawPath.replace(/^\/(apps|game|apk)\//i, ''));
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       if (rest) {
         return res.redirect(301, `/app/${rest}${query}`);
       }
     }
 
-    // 2.4 Canonical 301 Redirect for fuzzy/alias /app/:slug URLs (e.g. /app/instagram-apk -> /app/instagram)
+    // 2.4 Canonical 301 Redirect for fuzzy/alias/uppercase /app/:slug URLs (e.g. /app/instagram-apk -> /app/instagram)
     if (pathLower.startsWith('/app/')) {
       const requestedAppSlug = rawPath.substring('/app/'.length).replace(/^\/+|\/+$/g, '');
       if (requestedAppSlug && !requestedAppSlug.includes('/')) {
         try {
           const storeData = await fetchStoreData();
           const resolvedApp = resolveAppSlug(requestedAppSlug, storeData.apps || []);
-          const canonicalSlug = resolvedApp ? String(resolvedApp.slug || resolvedApp.id || '').trim().replace(/^\/+|\/+$/g, '') : '';
-          if (canonicalSlug && canonicalSlug.toLowerCase() !== requestedAppSlug.toLowerCase()) {
+          const canonicalSlug = resolvedApp ? normalizeUrlSlugSegment(String(resolvedApp.slug || resolvedApp.id || '')) : '';
+          if (canonicalSlug && canonicalSlug !== requestedAppSlug) {
             const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
             return res.redirect(301, `/app/${canonicalSlug}${query}`);
           }
@@ -804,8 +850,10 @@ async function startServer() {
       if (cleanHost.toLowerCase().startsWith('www.')) {
         cleanHost = cleanHost.replace(/^www\./i, '');
       }
-      const proto = String(protocol).split(',')[0].trim();
-      const hostUrl = `${proto}://${cleanHost}`;
+      const isLocalHostUrl = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::|$)/i.test(cleanHost);
+      const rawProto = String(protocol).split(',')[0].trim().toLowerCase();
+      const proto = isLocalHostUrl ? rawProto : (process.env.NODE_ENV === 'production' ? 'https' : rawProto);
+      const hostUrl = normalizeNonWwwDomain(`${proto}://${cleanHost}`);
       const userAgent = req.headers['user-agent'] || '';
 
       const seoResult = await injectSeoTags(template, req.originalUrl, hostUrl, userAgent);

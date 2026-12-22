@@ -80,13 +80,13 @@ function verify() {
   const sampleNews = publicNews[0];
   const routesToInspect = [
     { route: '/', file: path.join(distDir, 'index.html'), type: 'home' },
-    { route: '/new-apps', file: path.join(distDir, 'new-apps/index.html'), type: 'collection' },
-    { route: '/categories', file: path.join(distDir, 'categories/index.html'), type: 'collection' },
-    { route: '/news', file: path.join(distDir, 'news/index.html'), type: 'news-list' },
-    { route: '/about', file: path.join(distDir, 'about/index.html'), type: 'static' },
-    { route: '/faq', file: path.join(distDir, 'faq/index.html'), type: 'faq' },
-    ...(sampleApp ? [{ route: `/app/${sampleApp.slug}`, file: path.join(distDir, `app/${sampleApp.slug}/index.html`), type: 'app', record: sampleApp }] : []),
-    ...(sampleNews ? [{ route: `/news/${sampleNews.slug}`, file: path.join(distDir, `news/${sampleNews.slug}/index.html`), type: 'news-detail', record: sampleNews }] : [])
+    { route: '/new-apps', file: path.join(distDir, 'new-apps.html'), type: 'collection' },
+    { route: '/categories', file: path.join(distDir, 'categories.html'), type: 'collection' },
+    { route: '/news', file: path.join(distDir, 'news.html'), type: 'news-list' },
+    { route: '/about', file: path.join(distDir, 'about.html'), type: 'static' },
+    { route: '/faq', file: path.join(distDir, 'faq.html'), type: 'faq' },
+    ...(sampleApp ? [{ route: `/app/${sampleApp.slug}`, file: path.join(distDir, `app/${sampleApp.slug}.html`), type: 'app', record: sampleApp }] : []),
+    ...(sampleNews ? [{ route: `/news/${sampleNews.slug}`, file: path.join(distDir, `news/${sampleNews.slug}.html`), type: 'news-detail', record: sampleNews }] : [])
   ];
 
   let metaIntegrityPassed = true;
@@ -562,15 +562,15 @@ async function verifyModulesAndLiveServer() {
 
     const indexRootHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
     const homeDistHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
-    const newsIndexDistHtml = fs.readFileSync(path.join(distDir, 'news/index.html'), 'utf8');
-    const app1Html = firstAppSlug && fs.existsSync(path.join(distDir, `app/${firstAppSlug}/index.html`))
-      ? fs.readFileSync(path.join(distDir, `app/${firstAppSlug}/index.html`), 'utf8')
+    const newsIndexDistHtml = fs.readFileSync(path.join(distDir, 'news.html'), 'utf8');
+    const app1Html = firstAppSlug && fs.existsSync(path.join(distDir, `app/${firstAppSlug}.html`))
+      ? fs.readFileSync(path.join(distDir, `app/${firstAppSlug}.html`), 'utf8')
       : '';
-    const app2Html = secondAppSlug && fs.existsSync(path.join(distDir, `app/${secondAppSlug}/index.html`))
-      ? fs.readFileSync(path.join(distDir, `app/${secondAppSlug}/index.html`), 'utf8')
+    const app2Html = secondAppSlug && fs.existsSync(path.join(distDir, `app/${secondAppSlug}.html`))
+      ? fs.readFileSync(path.join(distDir, `app/${secondAppSlug}.html`), 'utf8')
       : '';
-    const news1Html = firstNewsSlug && fs.existsSync(path.join(distDir, `news/${firstNewsSlug}/index.html`))
-      ? fs.readFileSync(path.join(distDir, `news/${firstNewsSlug}/index.html`), 'utf8')
+    const news1Html = firstNewsSlug && fs.existsSync(path.join(distDir, `news/${firstNewsSlug}.html`))
+      ? fs.readFileSync(path.join(distDir, `news/${firstNewsSlug}.html`), 'utf8')
       : '';
 
     // 1. Zero Turnstile script in index.html & zero /moreinfo static HTML files or crawlable anchors

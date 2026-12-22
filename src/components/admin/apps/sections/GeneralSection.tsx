@@ -1,6 +1,7 @@
 import React from 'react';
 import ImageUpload from "../../../ImageUpload";
 import { safeDecrypt } from '../../../../lib/cryptoUtils';
+import { sanitizeSlug } from '../../../../lib/urlNormalizer';
 
 interface GeneralSectionProps {
   formFields: any;
@@ -78,9 +79,16 @@ export const GeneralSection = ({ formFields, handleFieldChange, categories }: Ge
             name="slug" 
             value={formFields.slug} 
             onChange={e => handleFieldChange('slug', e.target.value)} 
-            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500" 
+            onBlur={e => {
+              const cleaned = sanitizeSlug(e.target.value || formFields.name || '');
+              if (cleaned !== e.target.value) handleFieldChange('slug', cleaned);
+            }}
+            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 font-mono" 
             placeholder="e.g. turbo-vpn"
           />
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono truncate">
+            URL: /app/{sanitizeSlug(formFields.slug || formFields.name || 'your-app')}
+          </p>
         </div>
       </div>
 

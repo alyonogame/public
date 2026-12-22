@@ -2,9 +2,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { safeDecrypt } from '../lib/cryptoUtils';
 import { mockApps } from '../lib/staticData';
 import { formatPageTitle } from '../lib/seoUtils';
+import { sanitizeSlug, normalizePathname } from '../lib/urlNormalizer';
 
-const toSlug = (str: string) =>
-  String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const toSlug = (str: string) => sanitizeSlug(str);
 
 export const useAppForm = (editApp: any, editingAppId: string | null, appsList: any[], categories: string[]) => {
   const prevEditingIdRef = useRef<string | null>(null);
@@ -174,7 +174,14 @@ export const useAppForm = (editApp: any, editingAppId: string | null, appsList: 
       slugManuallyEditedRef.current = Boolean(String(value || '').trim());
     }
     setFormFields((prev: any) => {
-      const next = { ...prev, [field]: value };
+      let nextValue = value;
+      if (field === 'canonical_url' && typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed.startsWith('/')) {
+          nextValue = normalizePathname(trimmed);
+        }
+      }
+      const next = { ...prev, [field]: nextValue };
       if (
         field === 'name' &&
         !slugManuallyEditedRef.current &&

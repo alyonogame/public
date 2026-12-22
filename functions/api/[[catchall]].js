@@ -1419,6 +1419,30 @@ export async function onRequest(context) {
         return s === clean;
       }) || resolveAppSlug(clean, apps);
     if (app) {
+      const isMinimal = url.searchParams.get('minimal') === '1' || url.searchParams.get('minimal') === 'true';
+      if (isMinimal) {
+        return new Response(
+          JSON.stringify({
+            status: 'OK',
+            app: {
+              id: app.id,
+              name: app.name,
+              slug: typeof app.slug === 'string' ? app.slug.trim() : app.slug,
+              icon_url: app.icon_url || '',
+              version: app.version || '',
+              is_coming_soon: Boolean(app.is_coming_soon),
+              safety_status: app.safety_status || '',
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'public, max-age=300, s-maxage=3600',
+            },
+          }
+        );
+      }
       const sanitizedApp = { ...app };
       for (const key of [
         'more_information_url',

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Video as VideoIcon, Plus, Trash2, LayoutDashboard, Edit2, Save } from 'lucide-react';
+import { sanitizeSlug } from '../../lib/urlNormalizer';
 
 interface AdminVideosTabProps {
   videosList: any[];
@@ -81,7 +82,21 @@ export const AdminVideosTab = React.memo(({
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Slug (URL)</label>
-                        <input type="text" value={item.slug || ''} onChange={e => handleVideosChange(item.id, 'slug', e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all" />
+                        <input
+                          type="text"
+                          value={item.slug || ''}
+                          onChange={e => handleVideosChange(item.id, 'slug', e.target.value)}
+                          onBlur={e => {
+                            const cleaned = sanitizeSlug(e.target.value || item.title || '');
+                            if (cleaned && cleaned !== e.target.value) handleVideosChange(item.id, 'slug', cleaned);
+                          }}
+                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                        />
+                        {item.slug && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-mono truncate">
+                            /videos/{sanitizeSlug(item.slug)}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">YouTube URL</label>

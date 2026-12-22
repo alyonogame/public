@@ -1,15 +1,13 @@
 /**
- * Front-end entry point of the Portal Directory application
- * Mounts the core React layout with Global Error Boundary handlers.
+ * Front-end entry point of the Portal Directory application.
+ * Isolates /moreinfo* cold boots into a minimal gateway shell so mobile visitors on slow
+ * networks never download the full catalog, Firebase, reviews, or icon bundles just to verify.
  */
 
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
-import GlobalErrorBoundary from './components/GlobalErrorBoundary';
-import { isLazyPublicRoute, preloadRoute } from './lib/routePreloader';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './index.css';
-import './i18n';
 
 // Clean query parameters like _v to guarantee 100% clean canonical SEO URLs
 if (typeof window !== 'undefined' && window.location.search && window.location.search.includes('_v=')) {
@@ -45,15 +43,13 @@ if (typeof window !== 'undefined') {
 // Global chunk loading error handler: only reload if an actual dynamic JavaScript module fails to load after a deployment
 if (typeof window !== 'undefined') {
   const handleChunkError = (event: ErrorEvent | PromiseRejectionEvent) => {
-    // Ignore HTML DOM element resource errors (e.g., 404 images, favicons, audio, video)
     if ('target' in event && event.target && event.target !== window && (event.target as any).tagName) {
       return;
     }
 
     const error = 'reason' in event ? event.reason : event.error;
     const errorMsg = String(error?.message || error || (event as ErrorEvent).message || '');
-    
-    // Strictly verify this is a dynamic JS module chunk failure and not a generic network/image error
+
     const isChunkError =
       error?.name === 'ChunkLoadError' ||
       /Failed to fetch dynamically imported module/i.test(errorMsg) ||
@@ -145,14 +141,12 @@ const scheduleFullStylesheetHydration = () => {
     } catch (_) {}
   };
 
-  // Load immediately upon first user interaction so SPA route transitions never lack any class
   const onFirstInteract = () => {
     loadFullCss();
   };
   document.addEventListener('pointerdown', onFirstInteract, { once: true, capture: true, passive: true });
   document.addEventListener('keydown', onFirstInteract, { once: true, capture: true, passive: true });
 
-  // Otherwise load gently during browser idle time well after FCP/LCP
   const win = window as any;
   if (typeof win.requestIdleCallback === 'function') {
     win.requestIdleCallback(loadFullCss, { timeout: 1500 });
@@ -161,31 +155,73 @@ const scheduleFullStylesheetHydration = () => {
   }
 };
 
+function isGatewayBootPath(pathname: string): boolean {
+  const clean = pathname.toLowerCase();
+  return clean === '/moreinfo' || clean.startsWith('/moreinfo/');
+}
+
 const rootEl = document.getElementById('root');
 if (rootEl) {
-  const mountApp = () => {
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+
+  if (isGatewayBootPath(currentPath)) {
+    // Ultra-lightweight isolated boot for /moreinfo*: zero AppPublic, Home, AppDetails, Firebase, or lucide-react chunks
+    const LazyGatewayOnly = lazy(() => import('./pages/GatewayPage'));
+    const ExitGatewayToRoute = () => {
+      useEffect(() => {
+        if (typeof window !== 'undefined') {
+          window.location.replace(window.location.href);
+        }
+      }, []);
+      return null;
+    };
+
     createRoot(rootEl).render(
       <StrictMode>
-        <GlobalErrorBoundary>
-          <App />
-        </GlobalErrorBoundary>
+        <BrowserRouter>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/moreinfo/:slug" element={<LazyGatewayOnly />} />
+              <Route path="/moreinfo/*" element={<LazyGatewayOnly />} />
+              <Route path="/moreinfo" element={<LazyGatewayOnly />} />
+              <Route path="*" element={<ExitGatewayToRoute />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
       </StrictMode>
     );
-    scheduleFullStylesheetHydration();
-  };
-
-  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
-  if (isLazyPublicRoute(currentPath)) {
-    // Keep pre-rendered SSR HTML visible until the active lazy page chunk is resolved in memory,
-    // then mount synchronously with 0ms blank-page flash or Suspense spinner flicker.
-    Promise.race([
-      preloadRoute(currentPath),
-      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
-    ]).finally(mountApp);
   } else {
-    mountApp();
+    void (async () => {
+      const [, { default: App }, { default: GlobalErrorBoundary }, preloaderMod] = await Promise.all([
+        import('./i18n'),
+        import('./App'),
+        import('./components/GlobalErrorBoundary'),
+        import('./lib/routePreloader'),
+      ]);
+
+      const mountFullApp = () => {
+        createRoot(rootEl).render(
+          <StrictMode>
+            <GlobalErrorBoundary>
+              <App />
+            </GlobalErrorBoundary>
+          </StrictMode>
+        );
+        scheduleFullStylesheetHydration();
+      };
+
+      if (preloaderMod.isLazyPublicRoute(currentPath)) {
+        Promise.race([
+          preloaderMod.preloadRoute(currentPath),
+          new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        ]).finally(mountFullApp);
+      } else {
+        mountFullApp();
+      }
+    })();
   }
 }
+
 
 
 

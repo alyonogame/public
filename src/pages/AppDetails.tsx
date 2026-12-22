@@ -9,6 +9,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Meta from '../components/Meta';
 import { getCleanCanonicalUrl } from '../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 import { useLiveAppStats } from '../hooks/useReviews';
 import { getCachedLiveAppStats } from '../lib/communityFirebase';
 
@@ -452,7 +453,7 @@ export default function AppDetails() {
   const softwareSchema = buildSoftwareSchema(app, desc, hasLiveReviews, realRatingVal, realReviewCount);
   const webPageSchema = buildWebPageSchema(app, title, desc);
   const breadcrumbSchema = buildBreadcrumbSchema(app, specificCategory);
-  const normalizedAppSlug = String(app.slug || '').trim().toLowerCase();
+  const normalizedAppSlug = normalizeUrlSlugSegment(app.slug || app.id);
   const canonicalAppUrl = getCleanCanonicalUrl(undefined, `/app/${normalizedAppSlug}`);
 
   const copyToClipboard = () => {

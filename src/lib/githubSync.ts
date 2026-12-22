@@ -10,6 +10,7 @@ import { safeEncrypt, safeDecrypt } from './cryptoUtils';
 import { structureHtmlFragment } from './safeHtmlPublic';
 import { formatNewsDate, calculateReadingTime, getPlainTextSnippet } from './newsUtils';
 import { formatPageTitle, cleanSettingsMetaTitles, isPublicReadyApp, isPublicReadyNews, resolvePublicSiteDomain } from './seoUtils';
+import { normalizeUrlSlugSegment } from './urlNormalizer';
 export { isPublicReadyApp, isPublicReadyNews, resolvePublicSiteDomain };
 
 export function encryptUrlIfNeeded(url: string, existingCiphertext?: string): string {
@@ -49,7 +50,7 @@ export function compileCanonicalApp(app: any, options?: { stripDownloadLinks?: b
   if (!app || typeof app !== 'object') return app;
   const copy = JSON.parse(JSON.stringify(app));
   if (typeof copy.slug === 'string') {
-    copy.slug = copy.slug.trim().replace(/^\/+|\/+$/g, '');
+    copy.slug = normalizeUrlSlugSegment(copy.slug);
   }
   if (typeof copy.id === 'string') {
     copy.id = copy.id.trim();
@@ -135,7 +136,7 @@ export function compileCanonicalNews(item: any, siteTitle?: string): any {
   if (!item || typeof item !== 'object') return item;
   const copy = JSON.parse(JSON.stringify(item));
   if (typeof copy.slug === 'string') {
-    copy.slug = copy.slug.trim().replace(/^\/+|\/+$/g, '');
+    copy.slug = normalizeUrlSlugSegment(copy.slug);
   }
   if (typeof copy.id === 'string') {
     copy.id = copy.id.trim();
@@ -344,15 +345,20 @@ export function generateStaticDataFileCode(
     .filter((v: any) => v && v.sync_to_public !== false && v.sync_to_public !== 'false' && v.is_published !== false && v.is_draft !== true)
     .map((v: any) => {
       if (!v || typeof v !== 'object') return v;
+      const rawSlug = typeof v.slug === 'string' && v.slug.trim() ? v.slug : (typeof v.id === 'string' ? v.id : '');
+      const cleanVideoSlug = normalizeUrlSlugSegment(rawSlug);
       const rawSeoTitle = (v.seo_title !== undefined ? v.seo_title : (v.meta_title || '')).trim();
       const cleanVideoSeoTitle = rawSeoTitle ? formatPageTitle(rawSeoTitle, '', siteTitle) : '';
-      return {
+      const next: any = {
         ...v,
+        ...(cleanVideoSlug ? { slug: cleanVideoSlug, canonical_url: `/videos/${cleanVideoSlug}` } : {}),
         ...(typeof v.title === 'string' && v.title.trim() ? { title: formatPageTitle(v.title, v.title.trim(), siteTitle) } : {}),
         ...(rawSeoTitle || v.seo_title !== undefined || v.meta_title !== undefined
           ? { seo_title: cleanVideoSeoTitle, meta_title: cleanVideoSeoTitle }
           : {})
       };
+      if (!cleanVideoSlug) delete next.canonical_url;
+      return next;
     });
 
   return `// No secureStorage import to avoid Vercel build errors when secureStorage is stripped

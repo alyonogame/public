@@ -110,6 +110,7 @@ githubSyncRouter.get('/api/github-sync/public-core-files', (req, res) => {
       'src/lib/lazyWithRetry.ts',
       'src/lib/safeHtmlPublic.ts',
       'src/lib/newsUtils.ts',
+      'src/lib/urlNormalizer.ts',
       'src/lib/seoUtils.ts',
       'src/lib/sitemapGenerator.ts',
       'src/lib/communityFirebase.ts',

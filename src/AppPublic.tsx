@@ -10,6 +10,13 @@ import { Shield } from 'lucide-react';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { lazyWithRetry } from './lib/lazyWithRetry';
+import { normalizePathname, hasNonCanonicalUrlPath, normalizeUrlSlugSegment } from './lib/urlNormalizer';
+
+function VideoLegacyRedirect() {
+  const { slug } = useParams();
+  const cleanSlug = normalizeUrlSlugSegment(slug || '');
+  return <Navigate to={cleanSlug ? `/videos/${cleanSlug}` : '/videos'} replace />;
+}
 
 // Error Boundary component for robust UI
 interface ErrorBoundaryProps {
@@ -249,6 +256,13 @@ function AppContent() {
     };
   }, [location.pathname, isAdminPath]);
 
+  // Client-side canonical URL guard: never let SPA navigation sit on a trailing slash or duplicate slash URL
+  const hasNonCanonicalSpaPath = !isAdminPath && hasNonCanonicalUrlPath(location.pathname);
+  if (hasNonCanonicalSpaPath) {
+    const cleanTarget = normalizePathname(location.pathname) + location.search + location.hash;
+    return <Navigate to={cleanTarget} replace />;
+  }
+
   // Isolated zero-chrome shell for /moreinfo gateway routes (no header, footer, ticker, or public overlays)
   if (isGatewayRoute) {
     return (
@@ -309,7 +323,7 @@ function AppContent() {
                 <Route path="/ethics" element={<Ethics />} />
                 <Route path="/disclaimer" element={<Disclaimer />} />
                 <Route path="/faq" element={<FaqPage />} />
-                <Route path="/faqs" element={<FaqPage />} />
+                <Route path="/faqs" element={<Navigate to="/faq" replace />} />
                 <Route path="/safety" element={<SafetyStatus />} />
                 <Route path="/safety-status" element={<SafetyStatus />} />
 
@@ -323,7 +337,7 @@ function AppContent() {
                 <Route path="/blogs/:slug" element={<Navigate to="/" replace />} />
                 <Route path="/blog/:slug" element={<Navigate to="/" replace />} />
                 <Route path="/videos/:slug" element={<VideoDetailPage />} />
-                <Route path="/video/:slug" element={<VideoDetailPage />} />
+                <Route path="/video/:slug" element={<VideoLegacyRedirect />} />
                 
                 <Route path="/login" element={<Navigate to="/admin/login" replace />} />
                 <Route path="/wp-admin" element={<Navigate to="/" replace />} />

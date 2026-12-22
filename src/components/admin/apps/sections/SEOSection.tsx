@@ -1,6 +1,8 @@
 import React from 'react';
 import ImageUpload from "../../../ImageUpload";
 import { SeoFieldWithLimit } from "../../SeoFieldWithLimit";
+import { resolvePublicSiteDomain } from '../../../../lib/seoUtils';
+import { sanitizeSlug, normalizePathname, normalizeOrigin } from '../../../../lib/urlNormalizer';
 
 interface SEOSectionProps {
   formFields: any;
@@ -12,6 +14,9 @@ export const SEOSection = ({ formFields, handleFieldChange }: SEOSectionProps) =
   const descText = formFields.seo_description || 'Write an eye-catching SEO description to maximize organic click-through rate on Google...';
   const isTitleOver = (formFields.seo_title || '').length > 58;
   const isDescOver = (formFields.seo_description || '').length > 155;
+
+  const publicPreviewOrigin = resolvePublicSiteDomain() || (typeof window !== 'undefined' ? normalizeOrigin(window.location.origin) : 'https://example.com');
+  const previewSlug = sanitizeSlug(formFields.slug || formFields.name || '');
 
   const handleAutoFillFromApp = () => {
     const cleanName = String(formFields.name || '').trim();
@@ -32,6 +37,9 @@ export const SEOSection = ({ formFields, handleFieldChange }: SEOSectionProps) =
     if (formFields.icon_url && !String(formFields.og_image_url || '').trim()) {
       handleFieldChange('og_image_url', formFields.icon_url);
     }
+    if (previewSlug && !String(formFields.canonical_url || '').trim()) {
+      handleFieldChange('canonical_url', `/app/${previewSlug}`);
+    }
   };
 
   return (
@@ -50,8 +58,8 @@ export const SEOSection = ({ formFields, handleFieldChange }: SEOSectionProps) =
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs max-w-full font-sans">
           <div className="text-[12px] text-slate-500 dark:text-slate-400 font-normal truncate flex items-center gap-1">
-            <span>{typeof window !== 'undefined' ? window.location.origin : ((import.meta as any).env?.VITE_PUBLIC_DOMAIN || 'https://example.com')}</span>
-            <span className="text-slate-400">› app › {formFields.slug || 'url-slug'}</span>
+            <span>{publicPreviewOrigin}</span>
+            <span className="text-slate-400">› app › {previewSlug || 'url-slug'}</span>
           </div>
           <div className="text-[18px] text-blue-600 dark:text-blue-400 font-medium hover:underline cursor-pointer leading-tight truncate mt-0.5">
             {isTitleOver ? (
@@ -121,13 +129,30 @@ export const SEOSection = ({ formFields, handleFieldChange }: SEOSectionProps) =
         <div>
           <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Canonical URL</label>
           <input 
-            type="url" 
+            type="text" 
             name="canonical_url" 
             value={formFields.canonical_url} 
             onChange={e => handleFieldChange('canonical_url', e.target.value)} 
+            onBlur={e => {
+              const raw = e.target.value.trim();
+              if (!raw) return;
+              if (raw.startsWith('/')) {
+                const cleaned = normalizePathname(raw);
+                if (cleaned !== e.target.value) handleFieldChange('canonical_url', cleaned);
+              } else {
+                try {
+                  const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+                  const cleaned = `${normalizeOrigin(parsed.origin)}${normalizePathname(parsed.pathname)}${parsed.search}`;
+                  if (cleaned !== e.target.value) handleFieldChange('canonical_url', cleaned);
+                } catch {}
+              }
+            }}
             className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 font-mono" 
-            placeholder="https://..."
+            placeholder={previewSlug ? `/app/${previewSlug}` : 'https://...'}
           />
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+            Trailing slashes are removed automatically to keep URLs consistent.
+          </p>
         </div>
 
         <div>
