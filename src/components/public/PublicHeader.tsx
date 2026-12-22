@@ -13,6 +13,7 @@ import { MobileMenuModal } from './MobileMenuModal';
 export function PublicHeader() {
   const { settings, apps = [], fetchApps } = useData();
   const { pathname } = useLocation();
+  const cleanPathname = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -133,13 +134,13 @@ export function PublicHeader() {
           </Link>
           
           <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
-            <Link to="/" onClick={triggerHaptic} aria-current={pathname === '/' ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${pathname === '/' ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
+            <Link to="/" onClick={triggerHaptic} aria-current={cleanPathname === '/' ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${cleanPathname === '/' ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
               {t('Home')}
-              {pathname === '/' && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
+              {cleanPathname === '/' && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
             </Link>
-            <Link to="/news" onClick={triggerHaptic} aria-current={pathname.startsWith('/news') ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${pathname.startsWith('/news') ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
+            <Link to="/news" onClick={triggerHaptic} aria-current={cleanPathname === '/news' || cleanPathname.startsWith('/news/') ? 'page' : undefined} className={`py-2 whitespace-nowrap shrink-0 transition-colors relative ${cleanPathname === '/news' || cleanPathname.startsWith('/news/') ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}>
               {t('News')}
-              {pathname.startsWith('/news') && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
+              {(cleanPathname === '/news' || cleanPathname.startsWith('/news/')) && <span className="absolute bottom-0 inset-x-0 h-[2px] bg-zinc-900 dark:bg-white rounded-full" aria-hidden="true" />}
             </Link>
             <div
               ref={moreMenuRef}
@@ -152,7 +153,7 @@ export function PublicHeader() {
                 aria-expanded={moreOpen}
                 aria-haspopup="true"
                 aria-label="More navigation links"
-                className={`py-2 whitespace-nowrap shrink-0 transition-colors flex items-center gap-1 relative cursor-pointer ${['/new-apps', '/videos', '/faq', '/developers', '/contact', '/privacy', '/report-removal', '/terms', '/about', '/responsibility', '/notice', '/ethics', '/disclaimer'].includes(pathname) ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}
+                className={`py-2 whitespace-nowrap shrink-0 transition-colors flex items-center gap-1 relative cursor-pointer ${['/new-apps', '/videos', '/faq', '/developers', '/contact', '/privacy', '/report-removal', '/terms', '/about', '/responsibility', '/notice', '/ethics', '/disclaimer'].includes(cleanPathname) ? 'text-zinc-950 dark:text-white font-semibold' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}
                 onClick={() => {
                   triggerHaptic();
                   setMoreOpen(prev => !prev);
@@ -185,7 +186,7 @@ export function PublicHeader() {
                       key={`more-link-${item.to}-${idx}`}
                       to={item.to} 
                       onClick={() => { setMoreOpen(false); triggerHaptic(); }}
-                      className={`flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium transition-colors ${pathname === item.to ? 'text-zinc-950 dark:text-white bg-zinc-100 dark:bg-zinc-800 font-semibold' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'}`}
+                      className={`flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium transition-colors ${cleanPathname === item.to ? 'text-zinc-950 dark:text-white bg-zinc-100 dark:bg-zinc-800 font-semibold' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'}`}
                     >
                       <item.icon className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true" />
                       <span className="truncate">{item.label}</span>

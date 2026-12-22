@@ -171,9 +171,9 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
                     Featured
                   </span>
                   <div>
-                    <h3 className="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-snug mb-0.5 text-left line-clamp-1">
+                    <h2 className="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-snug mb-0.5 text-left line-clamp-1">
                       {item.title}
-                    </h3>
+                    </h2>
                     {item.subtitle && (
                       <p className="text-white/80 text-[11px] xs:text-xs sm:text-sm font-normal leading-tight line-clamp-1 text-left">
                         {item.subtitle}

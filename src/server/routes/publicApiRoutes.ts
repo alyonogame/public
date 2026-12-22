@@ -2,6 +2,7 @@ import { Router } from 'express';
 import staticData from '../../lib/staticData.json';
 import { fetchStoreData } from '../../seoHelper';
 import { resolveAppSlug } from '../../lib/slugResolver';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 import { isPublicReadyApp, isPublicReadyNews } from '../../lib/seoUtils';
 import { formatNewsDate, calculateReadingTime, getPlainTextSnippet } from '../../lib/newsUtils';
 import { getPublicTurnstileSiteKey, getEnvOnlyTurnstileSiteKey, isValidTurnstileSiteKey } from '../services/linkService';
@@ -138,14 +139,35 @@ publicApiRouter.get('/api/v1/public/app/:slug', async (req, res) => {
     return res.status(400).json({ status: 'ERROR', error: 'Slug parameter is required' });
   }
 
-  const data = await fetchStoreData();
-  const apps = (data?.apps || (staticData as any)?.apps || []).filter((a: any) => isPublicReadyApp(a));
-  const app = resolveAppSlug(slugParam, apps);
+  let data = await fetchStoreData();
+  let apps = (data?.apps || (staticData as any)?.apps || []).filter((a: any) => isPublicReadyApp(a));
+  let app = resolveAppSlug(slugParam, apps);
+
+  if (!app) {
+    data = await fetchStoreData(true);
+    apps = (data?.apps || (staticData as any)?.apps || []).filter((a: any) => isPublicReadyApp(a));
+    app = resolveAppSlug(slugParam, apps);
+  }
 
   if (app) {
+    const isMinimal = req.query.minimal === '1' || req.query.minimal === 'true';
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
     res.setHeader('CDN-Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    if (isMinimal) {
+      return res.json({
+        status: 'OK',
+        app: {
+          id: app.id,
+          name: app.name,
+          slug: typeof app.slug === 'string' ? app.slug.trim() : app.slug,
+          icon_url: app.icon_url || '',
+          version: app.version || '',
+          is_coming_soon: Boolean(app.is_coming_soon),
+          safety_status: app.safety_status || '',
+        },
+      });
+    }
     const catalogApps = apps.map((a: any) => sanitizeAppForPublicClient(a, false));
     return res.json({ status: 'OK', app: sanitizeAppForPublicClient(app, true), catalogApps });
   }
@@ -165,17 +187,29 @@ publicApiRouter.get('/api/v1/public/news', async (req, res) => {
 
 publicApiRouter.get('/api/v1/public/news/:slug', async (req, res) => {
   const slugParam = decodeURIComponent(req.params.slug || '').toLowerCase().trim();
+  const slugNorm = normalizeUrlSlugSegment(req.params.slug || '');
   if (!slugParam) {
     return res.status(400).json({ status: 'ERROR', error: 'Slug parameter is required' });
   }
 
-  const data = await fetchStoreData();
-  const newsList = (data?.news || (staticData as any)?.news || []).filter((n: any) => isPublicReadyNews(n));
-  const newsItem = newsList.find((n: any) => {
-    const s = String(n.slug || n.id || '').toLowerCase().trim();
-    const id = String(n.id || '').toLowerCase().trim();
-    return s === slugParam || id === slugParam;
-  });
+  const findNewsBySlug = (list: any[]) =>
+    list.find((n: any) => {
+      const s = String(n.slug || n.id || '').toLowerCase().trim();
+      const id = String(n.id || '').toLowerCase().trim();
+      const normS = normalizeUrlSlugSegment(String(n.slug || n.id || ''));
+      const normId = normalizeUrlSlugSegment(String(n.id || ''));
+      return s === slugParam || id === slugParam || (slugNorm && (normS === slugNorm || normId === slugNorm));
+    });
+
+  let data = await fetchStoreData();
+  let newsList = (data?.news || (staticData as any)?.news || []).filter((n: any) => isPublicReadyNews(n));
+  let newsItem = findNewsBySlug(newsList);
+
+  if (!newsItem) {
+    data = await fetchStoreData(true);
+    newsList = (data?.news || (staticData as any)?.news || []).filter((n: any) => isPublicReadyNews(n));
+    newsItem = findNewsBySlug(newsList);
+  }
 
   if (newsItem) {
     res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=604800');
@@ -196,9 +230,14 @@ function isPublicReadyVideo(v: any): boolean {
 }
 
 publicApiRouter.get('/api/v1/public/videos', async (req, res) => {
-  const data = await fetchStoreData();
-  const rawVideos = data?.videos || (staticData as any)?.videos || [];
-  const videos = Array.isArray(rawVideos) ? rawVideos.filter(isPublicReadyVideo) : [];
+  let data = await fetchStoreData();
+  let rawVideos = data?.videos || (staticData as any)?.videos || [];
+  let videos = Array.isArray(rawVideos) ? rawVideos.filter(isPublicReadyVideo) : [];
+  if (videos.length === 0) {
+    data = await fetchStoreData(true);
+    rawVideos = data?.videos || (staticData as any)?.videos || [];
+    videos = Array.isArray(rawVideos) ? rawVideos.filter(isPublicReadyVideo) : [];
+  }
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=1200, stale-while-revalidate=86400');
   res.json({ status: 'OK', videos });
 });

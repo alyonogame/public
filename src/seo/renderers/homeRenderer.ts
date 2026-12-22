@@ -9,6 +9,7 @@ import {
   getCategoryMetadata,
   isRootAllAppsCategory
 } from '../../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 export interface HomeRenderOptions {
   activeTab?: string;
@@ -70,7 +71,7 @@ export function renderHome(
   pageApps.forEach((app, idx) => {
     const i = startIndex + idx;
     const name = getField(app, 'name');
-    const slug = getField(app, 'slug');
+    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
     const category = getField(app, 'category', '');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
@@ -100,7 +101,7 @@ export function renderHome(
             ${isHot && isNew ? `<div class="absolute -top-1 -right-1 z-20 pointer-events-none"><span class="inline-flex items-center rounded-[5px] overflow-hidden ring-1 ring-white/20 font-bold text-[8px] xs:text-[9px] uppercase tracking-wider"><span class="bg-red-600 text-white px-1.5 py-0.5">HOT</span><span class="bg-emerald-700 text-white px-1.5 py-0.5">NEW</span></span></div>` : isHot ? `<div class="absolute -top-1 -right-1 z-20 pointer-events-none"><span class="bg-red-600 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">HOT</span></div>` : isNew ? `<div class="absolute -top-1 -right-1 z-20 pointer-events-none"><span class="bg-emerald-700 text-white text-[8px] xs:text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] ring-1 ring-white/20 uppercase tracking-wider block">NEW</span></div>` : ''}
           </div>
           <div class="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-            <h3 class="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">${escapeHtml(name)}</h3>
+            <h2 class="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">${escapeHtml(name)}</h2>
             ${category ? `<div class="text-[12px] ml:text-[12.5px] sm:text-[13px] font-normal text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(category)}</div>` : ''}
             ${(rating || isVerified) ? `<div class="flex items-center gap-1 text-[11.5px] xs:text-xs sm:text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
               ${rating ? `<span>${rating}</span><svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-amber-400" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>` : ''}
@@ -123,13 +124,13 @@ export function renderHome(
   let newAdditionsHtml = '';
   if (isHomeTab && newApps.length > 0) {
     newAdditionsHtml = `
-      <aside data-nosnippet class="px-0 animate-fade-in">
+      <aside data-nosnippet class="px-0">
         <h2 class="text-base xs:text-lg sm:text-xl font-bold tracking-tight mb-2 xs:mb-3 mt-1.5 xs:mt-3 sm:mt-4 text-zinc-900 dark:text-zinc-100 px-0">
           New Additions
         </h2>
         <div class="flex overflow-x-auto gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 md:gap-5 px-2.5 xs:px-3 ml:px-4 sm:px-1 pt-2 pb-2 mb-1.5 scrollbar-none snap-x snap-mandatory -mx-2.5 xs:-mx-3 ml:-mx-4 sm:mx-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           ${newApps.slice(0, 10).map((app, index) => {
-            const nSlug = getField(app, 'slug');
+            const nSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
             const nName = getField(app, 'name');
             const nRawIcon = getField(app, 'icon_url');
             const nIcon = nRawIcon ? optimizeImageUrl(nRawIcon, 160) : '';
@@ -177,7 +178,7 @@ export function renderHome(
                       Featured
                     </span>
                     <div>
-                      <h3 class="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-snug mb-0.5 text-left line-clamp-1">${escapeHtml(bannerTitle)}</h3>
+                      <h2 class="text-white text-[15px] xs:text-base ml:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-snug mb-0.5 text-left line-clamp-1">${escapeHtml(bannerTitle)}</h2>
                       ${bannerSubtitle ? `<p class="text-white/80 text-[11px] xs:text-xs sm:text-sm font-normal leading-tight line-clamp-1 text-left">${escapeHtml(bannerSubtitle)}</p>` : ''}
                     </div>
                   </div>
@@ -409,7 +410,6 @@ export function renderHome(
   } else if (isHomeTab) {
     mainContentHtml = `
       <div class="px-0 sm:px-1">
-        ${sorted.length > 0 ? `<h2 class="sr-only">${isNewAppsRoute ? 'Latest Applications' : 'Applications'}</h2>` : ''}
         <div class="space-y-1.5">
           ${sorted.length > 0 ? appsHtml : `
             <div class="py-12 px-6 text-center bg-zinc-50/70 dark:bg-zinc-900/50 rounded-xl mt-3 border border-zinc-200 dark:border-zinc-800">
@@ -438,7 +438,7 @@ export function renderHome(
       <h2 class="text-xs sm:text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3 uppercase tracking-wider">More Applications in Catalog (${remainingApps.length})</h2>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
         ${remainingApps.map((app) => {
-          const rSlug = getField(app, 'slug');
+          const rSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
           const rName = getField(app, 'name');
           return `<a href="/app/${encodeURIComponent(rSlug)}" class="min-h-[38px] flex items-center px-3 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-blue-50 dark:hover:bg-blue-950/30 border border-zinc-200/60 dark:border-zinc-800/60 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 truncate no-underline transition-colors"><span class="truncate">${escapeHtml(rName)}</span></a>`;
         }).join('')}
@@ -549,7 +549,7 @@ export function renderCategory(categoryName: string, _categorySlug: string, cate
   
   sorted.forEach((app, i) => {
     const name = getField(app, 'name');
-    const slug = getField(app, 'slug');
+    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
     const category = getField(app, 'category');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
@@ -602,7 +602,7 @@ export function renderNewApps(newApps: any[], settings: any): string {
   let appsHtml = '';
   newApps.forEach((app, i) => {
     const name = getField(app, 'name');
-    const slug = getField(app, 'slug');
+    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
     const category = getField(app, 'category');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));

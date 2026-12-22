@@ -220,7 +220,7 @@ export default function UserReviews({
                     <div className="flex-1 space-y-2">
                       <div className="flex items-center justify-between gap-4">
                         <div className="h-3 w-24 bg-zinc-200 dark:bg-zinc-800 rounded" />
-                        <div className="h-2 w-16 bg-zinc-200 dark:bg-zinc-805 rounded" />
+                        <div className="h-2 w-16 bg-zinc-200 dark:bg-zinc-800 rounded" />
                       </div>
                       <div className="flex items-center gap-0.5 mt-0.5 select-none">
                         {Array.from({ length: 5 }).map((_, s) => (
@@ -230,7 +230,7 @@ export default function UserReviews({
                       <div className="space-y-1.5 pt-1.5">
                         <div className="h-2.5 w-full bg-zinc-200 dark:bg-zinc-800 rounded" />
                         <div className="h-2.5 w-[92%] bg-zinc-200 dark:bg-zinc-800 rounded" />
-                        <div className="h-2.5 w-[65%] bg-zinc-200 dark:bg-zinc-805 rounded" />
+                        <div className="h-2.5 w-[65%] bg-zinc-200 dark:bg-zinc-800 rounded" />
                       </div>
                     </div>
                   </div>

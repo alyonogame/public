@@ -45,8 +45,12 @@ export default function HomeCategoryGrid({
     );
   }
 
+  const isSsrInitial =
+    typeof window !== 'undefined' &&
+    Boolean((window as any).__SSR_PATH__ || (window as any).__INITIAL_DATA__?._ssrPath);
+
   return (
-    <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 animate-fade-in px-0">
+    <div className={`grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 ${isSsrInitial ? '' : 'animate-fade-in '}px-0`}>
       {uniqueCats.map((cat, idx) => {
         const slug = categoryToSlug(cat);
         const href = slug ? `/category/${slug}` : '/categories';

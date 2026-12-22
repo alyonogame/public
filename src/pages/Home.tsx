@@ -693,9 +693,6 @@ export default function Home() {
 
       {!deferredSearchTerm && isHomeTab && (
         <div className="px-0 sm:px-1">
-          {tabFilteredApps.length > 0 && (
-            <h2 className="sr-only">{isNewAppsRoute ? 'Latest Applications' : 'Applications'}</h2>
-          )}
           <div className="space-y-1.5">
             {tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={app.id || app.slug || index} app={app} index={index + 1} />

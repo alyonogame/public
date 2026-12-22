@@ -126,8 +126,11 @@ const Meta: React.FC<MetaProps> = ({
     setMetaTag('name', 'bingbot', robotsDirective);
 
     // 2b. Synchronize Favicon, Apple Touch Icon, and Google Search Result Multi-Size Icons in <head>
-    const hasBrandIcon = Boolean(iconSet.masterFavicon || iconSet.masterLogo);
-    if (!hasBrandIcon) {
+    const isGatewayPath = cleanPathLower === '/moreinfo' || cleanPathLower.startsWith('/moreinfo/');
+    const hasBrandIcon = !isGatewayPath && Boolean(iconSet.masterFavicon || iconSet.masterLogo);
+    if (isGatewayPath) {
+      // Keep /moreinfo isolated without triggering brand favicon requests
+    } else if (!hasBrandIcon) {
       // Never wipe valid server-rendered brand favicons while client settings are still hydrating
       const hasExistingServerBrandIcon = Boolean(
         document.head.querySelector('link[rel="icon"]:not([href="data:,"])')

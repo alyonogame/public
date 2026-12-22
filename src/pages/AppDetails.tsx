@@ -6,7 +6,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContextPublic';
 import { Check } from 'lucide-react';
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import Meta from '../components/Meta';
 import { getCleanCanonicalUrl } from '../lib/seoUtils';
 import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
@@ -146,22 +146,6 @@ export default function AppDetails() {
 
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [shareToast, setShareToast] = useState(false);
-  const [mainIconReady, setMainIconReady] = useState<boolean>(() => !app?.icon_url);
-
-  const handleMainIconReady = useCallback(() => {
-    setMainIconReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!app?.icon_url) {
-      setMainIconReady(true);
-      return;
-    }
-    setMainIconReady(false);
-    // Failsafe cap so secondary icons never stall if the main icon CDN is slow or offline
-    const timer = window.setTimeout(() => setMainIconReady(true), 350);
-    return () => window.clearTimeout(timer);
-  }, [app?.slug, app?.icon_url]);
 
   const specificCategory = useMemo(() => {
     return extractPrimaryCategory(app?.category);
@@ -351,8 +335,10 @@ export default function AppDetails() {
 
       const inFlight = getInFlightAppFetch(slugKey);
       if (inFlight) {
+        let isDisposed = false;
         inFlight
           .then(prefetchedApp => {
+            if (isDisposed) return;
             if (prefetchedApp) {
               if (updateAppDetail) updateAppDetail(prefetchedApp);
               if (activeSlugRef.current === slugKey) {
@@ -362,16 +348,20 @@ export default function AppDetails() {
           })
           .catch(() => {})
           .finally(() => {
-            if (activeSlugRef.current === slugKey) {
+            if (!isDisposed && activeSlugRef.current === slugKey) {
               setIsFetchingDetails(false);
               setRemoteCheckDoneSlug(slugKey);
             }
           });
-        return;
+        return () => {
+          isDisposed = true;
+        };
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      let isDisposed = false;
+      let completed = false;
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       fetch(`/api/v1/public/app/${encodeURIComponent(slugKey)}`, {
         signal: controller.signal
@@ -381,6 +371,7 @@ export default function AppDetails() {
           throw new Error(`HTTP ${res.status}`);
         })
         .then(data => {
+          if (isDisposed) return;
           if (data?.status === 'OK' && data?.app) {
             if (Array.isArray(data.catalogApps) && data.catalogApps.length > 0 && mergeCatalogApps) {
               mergeCatalogApps(data.catalogApps);
@@ -391,19 +382,27 @@ export default function AppDetails() {
             }
           }
         })
-        .catch(() => {
-          // Graceful fallback to static local cache
+        .catch((err) => {
+          if (isDisposed) return;
+          if (err?.name === 'AbortError') {
+            delete syncAttemptedRef.current[slugKey];
+          }
         })
         .finally(() => {
+          completed = true;
           clearTimeout(timeoutId);
-          if (activeSlugRef.current === slugKey) {
+          if (!isDisposed && activeSlugRef.current === slugKey) {
             setIsFetchingDetails(false);
             setRemoteCheckDoneSlug(slugKey);
           }
         });
 
       return () => {
+        isDisposed = true;
         clearTimeout(timeoutId);
+        if (!completed) {
+          delete syncAttemptedRef.current[slugKey];
+        }
         controller.abort();
       };
     }
@@ -510,7 +509,7 @@ export default function AppDetails() {
         breadcrumbSchema={breadcrumbSchema}
       />
       <article aria-labelledby="app-title" className="w-full">
-        <AppHeader app={app} onIconReady={handleMainIconReady} />
+        <AppHeader app={app} />
 
         <AppSpecsBar 
           rating={realRatingVal} 
@@ -530,8 +529,7 @@ export default function AppDetails() {
           relatedApps={relatedApps} 
           specificCategory={specificCategory} 
           totalCategoryCount={totalCategoryAppsCount}
-          deferImages={!mainIconReady}
-          isLoading={relatedApps.length === 0 && (loading || isFetchingDetails || (Array.isArray(mockApps) && mockApps.length <= 1))}
+          isLoading={relatedApps.length === 0 && !(app as any)._isFullApp && (loading || isFetchingDetails)}
         />
 
         <AppScreenshots app={app} />

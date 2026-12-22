@@ -82,7 +82,11 @@ export function useReviews(
   });
 
   const [stats, setStats] = useState<any>(() => initialCached?.stats || getCachedLiveAppStats(cleanAppId, cleanAppSlug));
-  const [loading, setLoading] = useState<boolean>(() => !initialCached);
+  const hasSsrAppShell =
+    !initialCached &&
+    typeof window !== 'undefined' &&
+    Boolean((window as any).__INITIAL_DATA__?._ssrPath?.startsWith('/app/'));
+  const [loading, setLoading] = useState<boolean>(() => !initialCached && !hasSsrAppShell);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState<boolean>(() => Boolean(initialCached?.hasMore));
   const [nextCursor, setNextCursor] = useState<string | null>(() => initialCached?.nextCursor || null);
@@ -109,7 +113,7 @@ export function useReviews(
   const [expandedReviews, setExpandedReviews] = useState<Record<string, boolean>>({});
 
   // Dynamic Live Review Fetcher - Loads exactly 5 comments per batch
-  const fetchReviews = useCallback(async (isLoadMore = false, overrideFilter?: string, overrideSort?: string) => {
+  const fetchReviews = useCallback(async (isLoadMore = false, overrideFilter?: string, overrideSort?: string, silent = false) => {
     const targetKey = cleanAppId || cleanAppSlug;
     if (!targetKey) return;
     
@@ -124,7 +128,7 @@ export function useReviews(
     try {
       if (isLoadMore) {
         setLoadingMore(true);
-      } else {
+      } else if (!silent) {
         setLoading(prev => (reviews.length === 0 ? true : false));
       }
 
@@ -195,12 +199,12 @@ export function useReviews(
         setReviews([]);
         setStats(getCachedLiveAppStats(cleanAppId, cleanAppSlug));
         setHasMore(false);
-        fetchReviews(false);
+        fetchReviews(false, undefined, undefined, hasSsrAppShell);
       }
     } else if (reviews.length === 0 && loading) {
       fetchReviews(false);
     }
-  }, [cleanAppId, cleanAppSlug, inView, fetchReviews, reviews.length, loading]);
+  }, [cleanAppId, cleanAppSlug, inView, fetchReviews, reviews.length, loading, hasSsrAppShell]);
 
   // Refetch 5 items when filter or sorting changes
   const isFirstFilterMount = useRef(true);

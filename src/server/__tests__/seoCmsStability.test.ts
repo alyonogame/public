@@ -628,7 +628,8 @@ test('App Details LCP logo priority, deferred similar icons, font display=option
 
   const appHtml = renderAppDetails('nova-quest', richDataset.apps, richDataset.settings, []);
   assert.ok(appHtml.includes('decoding="sync"'), 'Main app icon must use decoding="sync" for fastest LCP paint');
-  assert.ok(appHtml.includes('data-defer-src="https://cdn.example.org/icons/star-sim.png"'), 'Similar app icons in SSR must defer eager fetching so they do not compete with the main app icon');
+  assert.ok(appHtml.includes('src="https://cdn.example.org/icons/star-sim.png"') && appHtml.includes('loading="lazy" decoding="async" fetchpriority="low"'), 'Similar app icons in SSR must render lazy img with low fetchpriority instead of empty grey deferred placeholders');
+  assert.ok(appHtml.includes('<form class="space-y-3.5">'), 'SSR review form must match hydrated ReviewForm markup 1:1');
   assert.ok(appHtml.includes('aria-label="Star Runner"'), 'Similar app links must expose explicit aria-label');
   assert.ok(appHtml.includes('<section aria-labelledby="ratings-reviews-heading"'), 'Reviews block must use semantic <section> linked to heading');
   assert.ok(appHtml.includes('id="ratings-reviews-heading"'), 'Ratings and reviews heading must have matching id');
@@ -1729,6 +1730,61 @@ test('360-degree Sitemap, RSS 2.0 discovery, future-date clamping, Last-Modified
   const ssrFooterHtml = renderFooter(fullCatalog.settings);
   assert.ok(publicFooterSrc.includes("to: '/faq'"), 'PublicFooter.tsx must link /faq so it is not orphaned');
   assert.ok(ssrFooterHtml.includes('href="/faq"'), 'SSR footer must link /faq for 1:1 crawler parity');
+});
+
+test('trailing-slash stability, vercel.json redirects/rewrites, and SSR-to-React DOM parity', async () => {
+  const rootDir = process.cwd();
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
+  assert.ok(Array.isArray(vercelCfg.redirects) && vercelCfg.redirects.length > 0, 'vercel.json must define permanent redirects');
+  const slashRedirect = vercelCfg.redirects.find(
+    (r: any) => r.source === '/:path+/' && r.destination === '/:path+' && r.permanent === true
+  );
+  assert.ok(slashRedirect, 'vercel.json must 301/308 strip trailing slashes on non-root routes before rewrites');
+  const hasGatewayRewrite = (vercelCfg.rewrites || []).some(
+    (r: any) => r.source === '/moreinfo/(.*)' && r.destination === '/gateway.html'
+  );
+  assert.ok(hasGatewayRewrite, 'vercel.json must rewrite /moreinfo/(.*) to /gateway.html');
+
+  // Edge middleware must 301 strip trailing slashes on non-root public paths and never emit /masterworld/ in robots.txt
+  const { onRequest } = await import('../../../functions/_middleware.js');
+  const slashRes = await onRequest({
+    request: new Request('https://brand.test/app/sample-app/'),
+    env: {},
+    next: async () => new Response('ok', { status: 200 }),
+  });
+  assert.equal(slashRes.status, 301, 'Edge middleware must 301 redirect trailing-slash app URL');
+  assert.equal(slashRes.headers.get('location'), 'https://brand.test/app/sample-app');
+
+  const edgeRobotsRes = await onRequest({
+    request: new Request('https://brand.test/robots.txt'),
+    env: {},
+    next: async () => new Response('not found', { status: 404 }),
+  });
+  const edgeRobotsTxt = await edgeRobotsRes.text();
+  assert.ok(!/masterworld/i.test(edgeRobotsTxt), 'Edge robots.txt must not leak /masterworld/');
+
+  // Public interactive CSS seed must exist & remain isolated from /moreinfo gateway seed
+  const { PUBLIC_INTERACTIVE_CSS_SEED, GATEWAY_CSS_CLASS_SEED } = await import('../../seo/criticalCss');
+  assert.ok(PUBLIC_INTERACTIVE_CSS_SEED.includes('bg-blue-600') || PUBLIC_INTERACTIVE_CSS_SEED.length > 20, 'PUBLIC_INTERACTIVE_CSS_SEED must be populated');
+  assert.ok(!GATEWAY_CSS_CLASS_SEED.includes('ratings-reviews-heading'), 'Gateway CSS seed must stay isolated from public app sections');
+
+  // SSR home must emit zero sr-only cloaked headings and zero animate-fade-in wrapper flash
+  const sampleApps = [
+    { id: 'a1', slug: 'alpha-app', name: 'Alpha App', category: 'Games', rating: 4.5, is_new: true, sync_to_public: true },
+  ];
+  const sampleDataset = {
+    apps: sampleApps,
+    news: [],
+    videos: [],
+    settings: { site_title: 'Test', categories: ['All Apps', 'Games'], hero_title_visible: false },
+  };
+  const ssrHome = await getPagePreRender('/', sampleDataset);
+  assert.ok(!/class="sr-only"/i.test(ssrHome), 'SSR home must not emit sr-only cloaked headings');
+  assert.ok(!ssrHome.includes('animate-fade-in'), 'SSR home New Additions must not replay animate-fade-in');
+
+  // /app/:slug initial data must always include appReviews seed (even empty) to avoid client skeleton flash
+  const appSeed = optimizeInitialDataForRoute(sampleDataset, '/app/alpha-app', sampleApps[0], null, null);
+  assert.ok(appSeed && 'appReviews' in appSeed, 'initialDataOptimizer must emit appReviews on /app/:slug to prevent review skeleton flash');
 });
 
 

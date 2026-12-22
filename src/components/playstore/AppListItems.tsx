@@ -225,9 +225,9 @@ const CatalogAppRow = React.memo(({ app, displayIndex, eager }: { app: any; disp
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-          <h3 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">
+          <h2 className="font-semibold text-[14px] xs:text-[15px] ml:text-[15.5px] sm:text-[16px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate w-full">
             {app.name}
-          </h3>
+          </h2>
           {app.category && (
             <div className="text-[12px] ml:text-[12.5px] sm:text-[13px] font-normal text-zinc-500 dark:text-zinc-400 truncate">
               {app.category}

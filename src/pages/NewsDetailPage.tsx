@@ -184,7 +184,9 @@ export default function NewsDetailPage() {
       setIsRefreshing(true);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      let isDisposed = false;
+      let completed = false;
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       fetch(`/api/v1/public/news/${encodeURIComponent(slugKey)}`, {
         headers: { 'Accept': 'application/json' },
@@ -195,7 +197,7 @@ export default function NewsDetailPage() {
           return res.json();
         })
         .then(data => {
-          if (activeSlugRef.current !== slugKey) return;
+          if (isDisposed || activeSlugRef.current !== slugKey) return;
           const resolvedNews = data?.news || data?.newsItem;
           if (data?.status === 'OK' && resolvedNews) {
             setFetchedNewsItem(resolvedNews);
@@ -204,16 +206,30 @@ export default function NewsDetailPage() {
             refreshAll(true);
           }
         })
-        .catch(() => {
+        .catch((err) => {
+          if (isDisposed) return;
+          if (err?.name === 'AbortError') {
+            delete syncAttemptedRef.current[slugKey];
+          }
           if (!newsItem && refreshAll) refreshAll(true);
         })
         .finally(() => {
+          completed = true;
           clearTimeout(timeoutId);
-          if (activeSlugRef.current === slugKey) {
+          if (!isDisposed && activeSlugRef.current === slugKey) {
             setIsRefreshing(false);
             setRemoteCheckDoneSlug(slugKey);
           }
         });
+
+      return () => {
+        isDisposed = true;
+        clearTimeout(timeoutId);
+        if (!completed) {
+          delete syncAttemptedRef.current[slugKey];
+        }
+        controller.abort();
+      };
     }
   }, [cleanSlug, hasFullBody]);
 
