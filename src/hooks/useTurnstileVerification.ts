@@ -6,7 +6,7 @@ import {
   TURNSTILE_UI_TIMEOUT_MS,
   SESSION_RETRY_MAX,
 } from '../lib/gateConfig';
-import { collectEnv, inspectClientMobileGate, type FrozenEnvProbe } from '../lib/deviceProbe';
+import { collectEnv, type FrozenEnvProbe } from '../lib/deviceProbe';
 
 declare global {
   interface Window {
@@ -23,133 +23,29 @@ export interface UseTurnstileVerificationOptions {
   adminTurnstileSiteKey?: string;
 }
 
-const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-const SESSION_INIT_TIMEOUT_MS = 10_000;
-const SCRIPT_RETRY_BASE_MS = 1_500;
-const MAX_SCRIPT_LOAD_ATTEMPTS = 3;
 
-const turnstileLoadListeners = new Set<() => void>();
-let scriptLoadAttempts = 0;
-let scriptRetryNotBefore = 0;
-
-/**
- * Classifies Cloudflare Turnstile error codes into permanent key/domain misconfigurations
- * versus transient mobile network/challenge timeouts.
- * Only permanent key/domain errors may rotate/blacklist a sitekey; transient errors MUST
- * retry cleanly on the same valid sitekey.
- */
-export function isPermanentTurnstileKeyError(errorCode: unknown): boolean {
-  const code = String(errorCode ?? '').trim();
-  if (!code) return false;
-  return (
-    code === '110100' || // Invalid sitekey
-    code === '110110' || // Sitekey not found
-    code === '110200' || // Domain not authorized for sitekey
-    code === '400020'    // Invalid/malformed sitekey parameter
-  );
-}
-
-export function ensureTurnstilePreconnect(): void {
-  if (typeof document === 'undefined') return;
-  try {
-    if (!document.head.querySelector(`link[rel="preconnect"][href="${TURNSTILE_ORIGIN}"]`)) {
-      const preconnect = document.createElement('link');
-      preconnect.rel = 'preconnect';
-      preconnect.href = TURNSTILE_ORIGIN;
-      preconnect.crossOrigin = 'anonymous';
-      document.head.appendChild(preconnect);
-    }
-    if (!document.head.querySelector(`link[rel="dns-prefetch"][href="${TURNSTILE_ORIGIN}"]`)) {
-      const dnsPrefetch = document.createElement('link');
-      dnsPrefetch.rel = 'dns-prefetch';
-      dnsPrefetch.href = TURNSTILE_ORIGIN;
-      document.head.appendChild(dnsPrefetch);
-    }
-  } catch {
-    // Ignore preconnect injection errors
-  }
-}
-
-function notifyTurnstileLoaded(): void {
-  scriptLoadAttempts = 0;
-  scriptRetryNotBefore = 0;
-  const listeners = Array.from(turnstileLoadListeners);
-  turnstileLoadListeners.clear();
-  for (const fn of listeners) {
-    try {
-      fn();
-    } catch {
-      // Ignore individual listener errors
-    }
-  }
-}
-
-export function ensureTurnstileScriptLoaded(forceReload = false, onLoad?: () => void): void {
+function ensureTurnstileScriptLoaded(forceReload = false): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  ensureTurnstilePreconnect();
-  if (window.turnstile) {
-    if (onLoad) onLoad();
-    return;
-  }
-  if (onLoad) {
-    turnstileLoadListeners.add(onLoad);
-  }
-  if (forceReload) {
-    scriptLoadAttempts = 0;
-    scriptRetryNotBefore = 0;
-  }
-
+  if (window.turnstile) return;
   const existing = document.querySelector(
     'script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]'
-  ) as HTMLScriptElement | null;
+  );
   if (existing) {
-    if (!forceReload) {
-      if (!(existing as any).__rdLoadBound) {
-        (existing as any).__rdLoadBound = true;
-        existing.addEventListener('load', () => notifyTurnstileLoaded(), { once: true });
-        existing.addEventListener(
-          'error',
-          () => {
-            scriptLoadAttempts += 1;
-            scriptRetryNotBefore = Date.now() + SCRIPT_RETRY_BASE_MS * scriptLoadAttempts;
-            try {
-              existing.remove();
-            } catch {
-              // Ignore removal error
-            }
-          },
-          { once: true }
-        );
-      }
-      return;
-    }
+    if (!forceReload) return;
     try {
       existing.remove();
     } catch {
       // Ignore removal error
     }
   }
-
-  // Prevent 50ms script injection storms on flaky cellular connections
-  if (!forceReload) {
-    if (scriptLoadAttempts >= MAX_SCRIPT_LOAD_ATTEMPTS) return;
-    if (Date.now() < scriptRetryNotBefore) return;
-  }
-
   try {
     const s = document.createElement('script');
-    (s as any).__rdLoadBound = true;
     s.src = TURNSTILE_SCRIPT_SRC;
     s.async = true;
     s.defer = true;
-    s.onload = () => {
-      notifyTurnstileLoaded();
-    };
     s.onerror = () => {
-      scriptLoadAttempts += 1;
-      scriptRetryNotBefore = Date.now() + SCRIPT_RETRY_BASE_MS * scriptLoadAttempts;
       try {
         s.remove();
       } catch {
@@ -160,10 +56,6 @@ export function ensureTurnstileScriptLoaded(forceReload = false, onLoad?: () => 
   } catch {
     // Ignore DOM injection errors
   }
-}
-
-export function preloadTurnstileScript(): void {
-  ensureTurnstileScriptLoaded(false);
 }
 
 function sanitizeTurnstileKey(raw: unknown): string {
@@ -236,7 +128,6 @@ export function useTurnstileVerification({
   const envRef = useRef<FrozenEnvProbe | null>(null);
   const initResponseTimeRef = useRef<number>(0);
   const retryCountRef = useRef<number>(0);
-  const transientWidgetRetryRef = useRef<number>(0);
   const keyIndexRef = useRef<number>(0);
   const wasHiddenRef = useRef<boolean>(false);
   const solvedWithRealKeyRef = useRef<boolean>(false);
@@ -252,7 +143,6 @@ export function useTurnstileVerification({
   const scriptWaitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const callbackDeferTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initAbortRef = useRef<AbortController | null>(null);
   const unmountedRef = useRef<boolean>(false);
 
   const clearTimers = useCallback(() => {
@@ -279,14 +169,6 @@ export function useTurnstileVerification({
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
-    }
-    if (initAbortRef.current) {
-      try {
-        initAbortRef.current.abort();
-      } catch {
-        // Ignore abort errors
-      }
-      initAbortRef.current = null;
     }
   }, []);
 
@@ -402,59 +284,9 @@ export function useTurnstileVerification({
         }
       }, TURNSTILE_UI_TIMEOUT_MS);
 
-      const scheduleSessionRetry = () => {
-        if (retryCountRef.current < SESSION_RETRY_MAX) {
-          retryCountRef.current += 1;
-          const backoffMs = Math.min(2400, 700 * retryCountRef.current);
-          if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-          retryTimerRef.current = setTimeout(() => {
-            retryTimerRef.current = null;
-            if (!unmountedRef.current) void startSessionFlow(true);
-          }, backoffMs);
-        } else {
-          clearTimers();
-          removeWidget();
-          setUiTimeoutExceeded(true);
-        }
-      };
-
       try {
-        // Fast synchronous desktop/bot short-circuit before making any network call (§5.3)
-        if (inspectClientMobileGate().failed) {
-          clearTimers();
-          removeWidget();
-          setIsBotBlocked(true);
-          return;
-        }
-
-        const safeAppId = appId.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
-
-        // 1 & 2. Run frozen env probe AND server-issued signed nonce request in parallel (§5.3 & §5.4)
-        // Bounded with a 10s AbortController so dropped cellular packets recover automatically.
-        const controller = new AbortController();
-        initAbortRef.current = controller;
-        const initFetchTimeout = setTimeout(() => controller.abort(), SESSION_INIT_TIMEOUT_MS);
-
-        let env: FrozenEnvProbe;
-        let res: Response;
-        try {
-          [env, res] = await Promise.all([
-            collectEnv(),
-            fetch('/api/v1/app/session-init', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'same-origin',
-              body: JSON.stringify({ appId: safeAppId }),
-              signal: controller.signal,
-            }),
-          ]);
-        } finally {
-          clearTimeout(initFetchTimeout);
-          if (initAbortRef.current === controller) {
-            initAbortRef.current = null;
-          }
-        }
-
+        // 1. Collect frozen env probe once (§5.3)
+        const env = await collectEnv();
         if (unmountedRef.current) return;
         envRef.current = env;
 
@@ -465,6 +297,18 @@ export function useTurnstileVerification({
           return;
         }
 
+        const safeAppId = appId.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
+
+        // 2. Request server-issued signed nonce + device cookie + runtime siteKey (§5.4)
+        const res = await fetch('/api/v1/app/session-init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ appId: safeAppId }),
+        });
+
+        if (unmountedRef.current) return;
+
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || data.status === 'retry' || typeof data.nonce !== 'string') {
           if (res.status === 404) {
@@ -473,7 +317,18 @@ export function useTurnstileVerification({
             setIsBotBlocked(true);
             return;
           }
-          scheduleSessionRetry();
+          if (retryCountRef.current < SESSION_RETRY_MAX) {
+            retryCountRef.current += 1;
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = setTimeout(() => {
+              retryTimerRef.current = null;
+              if (!unmountedRef.current) void startSessionFlow(true);
+            }, 600);
+          } else {
+            clearTimers();
+            removeWidget();
+            setUiTimeoutExceeded(true);
+          }
           return;
         }
 
@@ -489,12 +344,7 @@ export function useTurnstileVerification({
         // If no real siteKey is resolved yet, check /api/v1/public/runtime-config (strictly env-backed)
         if (resolveCandidateSiteKeys().length === 0) {
           try {
-            const rcController = new AbortController();
-            const rcTimer = setTimeout(() => rcController.abort(), 6000);
-            const rcRes = await fetch('/api/v1/public/runtime-config', {
-              signal: rcController.signal,
-            }).catch(() => null);
-            clearTimeout(rcTimer);
+            const rcRes = await fetch('/api/v1/public/runtime-config').catch(() => null);
             if (rcRes && rcRes.ok) {
               const rcData = await rcRes.json().catch(() => null);
               const runtimeKey = rcData?.turnstileSiteKey || rcData?.turnstile?.siteKey;
@@ -527,7 +377,6 @@ export function useTurnstileVerification({
             document.visibilityState === 'visible'
           ) {
             retryCountRef.current = 0;
-            transientWidgetRetryRef.current = 0;
             void startSessionFlow(true);
           }
         }, NONCE_REFRESH_MS);
@@ -535,10 +384,6 @@ export function useTurnstileVerification({
         // 3. Render visible Turnstile widget with hardware commitment cData = `${appId}_${nid}_${hw}` (§5.5)
         const renderTurnstileWidget = () => {
           if (unmountedRef.current) return;
-          if (scriptWaitTimerRef.current) {
-            clearTimeout(scriptWaitTimerRef.current);
-            scriptWaitTimerRef.current = null;
-          }
 
           const candidates = resolveCandidateSiteKeys();
           if (candidates.length === 0) {
@@ -548,9 +393,7 @@ export function useTurnstileVerification({
           }
 
           if (!window.turnstile || !widgetRef.current) {
-            ensureTurnstileScriptLoaded(false, renderTurnstileWidget);
-            const waitDelay = scriptLoadAttempts > 0 ? 400 : 120;
-            scriptWaitTimerRef.current = setTimeout(renderTurnstileWidget, waitDelay);
+            scriptWaitTimerRef.current = setTimeout(renderTurnstileWidget, 100);
             return;
           }
 
@@ -561,55 +404,29 @@ export function useTurnstileVerification({
           const sitekey = candidates[idx];
           activeSiteKeyRef.current = sitekey;
 
-          const handleWidgetFailure = (errorCode?: unknown) => {
+          const softReinit = () => {
             if (unmountedRef.current) return;
             cfTokenRef.current = null;
             solvedWithRealKeyRef.current = false;
             setIsReady(false);
-
-            const permanentKeyFailure = isPermanentTurnstileKeyError(errorCode);
-            if (permanentKeyFailure && sitekey) {
+            if (sitekey) {
               failedSiteKeysRef.current.add(sitekey);
             }
-
             if (callbackDeferTimerRef.current) {
               clearTimeout(callbackDeferTimerRef.current);
             }
-
-            const deferMs = permanentKeyFailure
-              ? 40
-              : Math.min(2400, 800 * (transientWidgetRetryRef.current + 1));
-
             callbackDeferTimerRef.current = setTimeout(() => {
               if (unmountedRef.current) return;
-              // Destroy the failed Turnstile iframe cleanly before retrying or showing reload
+              // Immediately destroy the Turnstile iframe so an "Invalid sitekey" error box never stays on screen
               removeWidget();
-
-              if (permanentKeyFailure) {
-                const remainingCandidates = resolveCandidateSiteKeys();
-                if (remainingCandidates.length > 0 && nonceRef.current) {
-                  keyIndexRef.current = 0;
-                  renderTurnstileWidget();
-                  return;
-                }
-                setUiTimeoutExceeded(true);
+              const remainingCandidates = resolveCandidateSiteKeys();
+              if (remainingCandidates.length > 0 && nonceRef.current) {
+                keyIndexRef.current = 0;
+                renderTurnstileWidget();
                 return;
               }
-
-              // Transient slow-network / timeout error: retry on the SAME valid sitekey with backoff
-              if (transientWidgetRetryRef.current < SESSION_RETRY_MAX && nonceRef.current) {
-                transientWidgetRetryRef.current += 1;
-                const nonceAgeMs = Date.now() - initResponseTimeRef.current;
-                if (nonceAgeMs > NONCE_REFRESH_MS) {
-                  void startSessionFlow(true);
-                } else {
-                  renderTurnstileWidget();
-                }
-                return;
-              }
-
               setUiTimeoutExceeded(true);
-            }, deferMs);
+            }, 40);
           };
 
           const cData = `${safeAppId}_${nid}_${env.hw}`;
@@ -628,28 +445,23 @@ export function useTurnstileVerification({
                 solvedWithRealKeyRef.current = !isTestTurnstileSiteKey(sitekey);
                 cfTokenRef.current = t;
                 retryCountRef.current = 0;
-                transientWidgetRetryRef.current = 0;
                 markTokenReady();
               },
-              'error-callback': (errorCode?: unknown) => {
-                handleWidgetFailure(errorCode);
+              'error-callback': () => {
+                softReinit();
                 return true;
               },
               'expired-callback': () => {
                 if (unmountedRef.current) return;
                 cfTokenRef.current = null;
                 setIsReady(false);
-                transientWidgetRetryRef.current = 0;
                 void startSessionFlow(true);
               },
-              'timeout-callback': () => {
-                // Slow-network challenge timeout is transient — never blacklist the valid production sitekey
-                handleWidgetFailure('110600');
-              },
+              'timeout-callback': softReinit,
             });
             widgetIdRef.current = id;
           } catch {
-            handleWidgetFailure('transient-render');
+            softReinit();
           }
         };
 
@@ -657,7 +469,17 @@ export function useTurnstileVerification({
       } catch {
         if (!unmountedRef.current) {
           removeWidget();
-          scheduleSessionRetry();
+          if (retryCountRef.current < SESSION_RETRY_MAX) {
+            retryCountRef.current += 1;
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = setTimeout(() => {
+              retryTimerRef.current = null;
+              if (!unmountedRef.current) void startSessionFlow(true);
+            }, 600);
+          } else {
+            clearTimers();
+            setUiTimeoutExceeded(true);
+          }
         }
       }
     },
@@ -668,7 +490,6 @@ export function useTurnstileVerification({
   useEffect(() => {
     unmountedRef.current = false;
     retryCountRef.current = 0;
-    transientWidgetRetryRef.current = 0;
     keyIndexRef.current = 0;
     failedSiteKeysRef.current.clear();
     wasHiddenRef.current = false;
@@ -682,7 +503,6 @@ export function useTurnstileVerification({
         const tokenAgeMs = Date.now() - initResponseTimeRef.current;
         if (!cfTokenRef.current || !nonceRef.current || tokenAgeMs > 60000) {
           retryCountRef.current = 0;
-          transientWidgetRetryRef.current = 0;
           void startSessionFlow(true);
         }
       }
@@ -691,7 +511,6 @@ export function useTurnstileVerification({
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted) {
         retryCountRef.current = 0;
-        transientWidgetRetryRef.current = 0;
         void startSessionFlow(true);
       }
     };
@@ -726,7 +545,6 @@ export function useTurnstileVerification({
     (manualReset = false) => {
       if (manualReset) {
         retryCountRef.current = 0;
-        transientWidgetRetryRef.current = 0;
         keyIndexRef.current = 0;
         failedSiteKeysRef.current.clear();
         ensureTurnstileScriptLoaded(true);
@@ -759,4 +577,3 @@ export function useTurnstileVerification({
     wipeSessionSecrets,
   };
 }
-

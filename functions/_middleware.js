@@ -148,49 +148,15 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
   const rawHost = url.hostname.toLowerCase();
 
-  // 1. Single-hop 301 Canonical Redirect: enforce https:// (non-local), non-www, collapsed slashes, and NO trailing slash (except root /)
-  const rawMethod = (context.request.method || 'GET').toUpperCase();
-  const isSafeRedirectMethod = rawMethod === 'GET' || rawMethod === 'HEAD';
-  const isEdgeLocalHost =
-    rawHost === 'localhost' ||
-    rawHost === '127.0.0.1' ||
-    rawHost === '[::1]' ||
-    rawHost.endsWith('.local');
-
-  const rawPathname = url.pathname || '/';
-  const isApiPath = rawPathname.toLowerCase().startsWith('/api/');
-
-  let targetProtocol = url.protocol;
-  if (!isEdgeLocalHost && targetProtocol !== 'https:') {
-    targetProtocol = 'https:';
-  }
-  const targetHost = rawHost.startsWith('www.') ? rawHost.replace(/^www\./i, '') : rawHost;
-  let targetPathname = rawPathname;
-  if (!isApiPath) {
-    targetPathname = rawPathname.replace(/\/{2,}/g, '/');
-    if (targetPathname.length > 1 && targetPathname.endsWith('/')) {
-      targetPathname = targetPathname.replace(/\/+$/, '') || '/';
-    }
-  }
-
-  const needsCanonicalRedirect =
-    (targetProtocol !== url.protocol || targetHost !== rawHost) ||
-    (isSafeRedirectMethod && !isApiPath && targetPathname !== rawPathname);
-
-  if (needsCanonicalRedirect) {
-    const portPart = url.port ? `:${url.port}` : '';
-    const locationUrl = `${targetProtocol}//${targetHost}${portPart}${targetPathname}${url.search}`;
-    const isPrivateRedirect =
-      targetPathname.toLowerCase().startsWith('/moreinfo') ||
-      targetPathname.toLowerCase().startsWith('/admin') ||
-      targetPathname.toLowerCase().startsWith('/login') ||
-      targetPathname.toLowerCase().startsWith('/masterworld');
+  // 1. Strict 301 Redirect from www. to non-www
+  if (rawHost.startsWith('www.')) {
+    url.hostname = rawHost.replace(/^www\./i, '');
+    url.protocol = 'https:';
     return new Response(null, {
       status: 301,
       headers: {
-        Location: locationUrl,
-        'Cache-Control': isPrivateRedirect ? 'no-store, private, max-age=0' : 'public, max-age=31536000',
-        ...(isPrivateRedirect ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet' } : {}),
+        Location: url.toString(),
+        'Cache-Control': 'public, max-age=31536000',
         'Access-Control-Allow-Origin': '*'
       }
     });
@@ -493,22 +459,16 @@ export async function onRequest(context) {
     }
 
     let gatewayRes = response;
-    if (context.env && context.env.ASSETS) {
-      const gwUrl = new URL('/gateway.html', url.origin);
-      const gwAssetRes = await context.env.ASSETS.fetch(new Request(gwUrl.toString(), context.request)).catch(() => null);
-      if (gwAssetRes && gwAssetRes.ok) {
-        gatewayRes = gwAssetRes;
-      } else if (gatewayRes.status === 404) {
-        const tplUrl = new URL('/template.html', url.origin);
-        const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
-        if (tplRes && tplRes.ok) {
-          gatewayRes = tplRes;
-        } else {
-          const idxUrl = new URL('/index.html', url.origin);
-          const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
-          if (idxRes && idxRes.ok) {
-            gatewayRes = idxRes;
-          }
+    if (gatewayRes.status === 404 && context.env && context.env.ASSETS) {
+      const tplUrl = new URL('/template.html', url.origin);
+      const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
+      if (tplRes && tplRes.ok) {
+        gatewayRes = tplRes;
+      } else {
+        const idxUrl = new URL('/index.html', url.origin);
+        const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
+        if (idxRes && idxRes.ok) {
+          gatewayRes = idxRes;
         }
       }
     }
@@ -521,8 +481,6 @@ export async function onRequest(context) {
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
-    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
-    headers.set('Vary', 'Accept-Encoding, User-Agent');
 
     // Inject live Cloudflare Pages runtime Turnstile Site Key directly into /moreinfo HTML at the Edge
     // so even when the site is compiled into static code or env vars are marked Encrypted/Secret,
@@ -555,49 +513,12 @@ export async function onRequest(context) {
     }
 
     const gwContentType = (gatewayRes.headers.get('content-type') || '').toLowerCase();
-    if (gwContentType.includes('text/html')) {
-      let htmlText = await gatewayRes.text();
-      // Safety net: if fallback template.html was served with an unpruned >40KB inline stylesheet,
-      // swap it back to the immutable cached stylesheet URL so slow mobile clients never re-download 308KB uncached CSS.
-      htmlText = htmlText.replace(
-        /<style\b[^>]*id=["']vite-inline-css["'][^>]*data-full-css=["']([^"']+)["'][^>]*>([\s\S]*?)<\/style>/gi,
-        (fullMatch, fullCssHref, cssBody) => {
-          if (typeof cssBody === 'string' && cssBody.length > 40000 && fullCssHref) {
-            return `<link id="vite-inline-css" rel="stylesheet" href="${fullCssHref}">`;
-          }
-          return fullMatch;
-        }
-      );
-
-      // Strip public SEO, social tags, JSON-LD, manifest, opensearch, RSS, non-gateway preloads, and external fonts on /moreinfo
-      htmlText = htmlText
-        .replace(/<title[\s\S]*?<\/title>/gi, '')
-        .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|googlebot|bingbot|referrer|application-name|thumbnail)["'][^>]*\/?>/gi, '')
-        .replace(/<meta\s+[^>]*property=["'](?:og|article):[^"']+["'][^>]*\/?>/gi, '')
-        .replace(/<meta\s+[^>]*name=["']twitter:[^"']+["'][^>]*\/?>/gi, '')
-        .replace(/<link\s+[^>]*rel=["'](?:canonical|manifest|alternate|search|image_src)["'][^>]*\/?>/gi, '')
-        .replace(/<link\s+[^>]*href=["']https?:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|res\.cloudinary\.com)[^"']*["'][^>]*\/?>/gi, '')
-        .replace(/<noscript>\s*<link\s+[^>]*fonts\.googleapis\.com[^>]*\/?>\s*<\/noscript>/gi, '')
-        .replace(/<link\s+[^>]*rel=["']modulepreload["'][^>]*href=["'][^"']*(?:vendor-icons|App-)[^"']*["'][^>]*\/?>/gi, '')
-        .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '');
-
-      const hasTurnstileScript = /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/i.test(htmlText);
-      const hasTurnstilePreconnect = /rel=["']preconnect["'][^>]*challenges\.cloudflare\.com/i.test(htmlText);
-
-      const gatewayHeadTags = [
-        '<title>Verification Portal</title>',
-        '<meta name="description" content="Verification Portal">',
-        '<meta name="referrer" content="no-referrer">',
-        '<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">',
-        !hasTurnstilePreconnect ? '<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>' : '',
-        !hasTurnstilePreconnect ? '<link rel="dns-prefetch" href="https://challenges.cloudflare.com">' : '',
-        !hasTurnstileScript ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : '',
-        edgeSiteKey ? `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>` : '',
-      ].filter(Boolean).join('');
-
+    if (edgeSiteKey && gwContentType.includes('text/html')) {
+      const htmlText = await gatewayRes.text();
+      const edgeScript = `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>`;
       const injectedHtml = htmlText.includes('</head>')
-        ? htmlText.replace('</head>', `${gatewayHeadTags}</head>`)
-        : `${gatewayHeadTags}${htmlText}`;
+        ? htmlText.replace('</head>', `${edgeScript}</head>`)
+        : `${edgeScript}${htmlText}`;
       headers.delete('content-length');
       headers.delete('etag');
       return new Response(injectedHtml, {
@@ -775,15 +696,6 @@ export async function onRequest(context) {
       text = await response.text();
     }
 
-    const cleanEdgeSlug = (raw) =>
-      String(raw || '')
-        .trim()
-        .replace(/^\/+|\/+$/g, '')
-        .replace(/\/+/g, '-')
-        .replace(/\s+/g, '-')
-        .replace(/-{2,}/g, '-')
-        .toLowerCase();
-
     // Self-heal if static file was missing OR if sitemaps were built empty while staticData is populated
     if (
       !text ||
@@ -801,7 +713,7 @@ export async function onRequest(context) {
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${idxEntries.join('\n')}\n</sitemapindex>\n`;
       } else if (lowerPath === '/sitemap-apps.xml') {
         const urlEntries = apps.map(a => {
-          const s = encodeURI(cleanEdgeSlug(a.slug || a.id));
+          const s = encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, ''));
           const img = a.og_image_url || a.icon_url || '';
           const title = escapeEdgeXml(a.seo_title || a.name || 'Application');
           const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
@@ -832,7 +744,7 @@ export async function onRequest(context) {
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${catEntries}\n</urlset>\n`;
       } else if (lowerPath === '/sitemap-news.xml') {
         const urlEntries = news.map(n => {
-          const s = encodeURI(cleanEdgeSlug(n.slug || n.id));
+          const s = encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, ''));
           const img = n.og_image_url || n.image_url || n.logo_url || '';
           const title = escapeEdgeXml(n.title || 'News Article');
           const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
@@ -863,7 +775,7 @@ export async function onRequest(context) {
       } else if (lowerPath === '/sitemap-videos.xml') {
         const vidEntries = videos.length > 0
           ? videos.map((v) => {
-              const s = encodeURI(cleanEdgeSlug(v.slug || v.id));
+              const s = encodeURI(String(v.slug || v.id).trim().replace(/^\/+|\/+$/g, ''));
               return `  <url>\n    <loc>${canonicalOrigin}/videos/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(v, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
             }).join('\n')
           : `  <url><loc>${canonicalOrigin}/videos</loc><lastmod>${settingsDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`;
@@ -877,14 +789,14 @@ export async function onRequest(context) {
         const feedItems = [
           ...news.map((n) => ({
             title: String(n.title || 'News Article').trim(),
-            link: `${canonicalOrigin}/news/${escapeEdgeXml(encodeURI(cleanEdgeSlug(n.slug || n.id)))}`,
+            link: `${canonicalOrigin}/news/${escapeEdgeXml(encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, '')))}`,
             desc: String(n.seo_description || n.description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
             cat: String(n.category || 'News').trim(),
             ms: Date.parse(resolveEdgeItemDate(n, settingsDate))
           })),
           ...apps.map((a) => ({
             title: String(a.name || 'Application').trim(),
-            link: `${canonicalOrigin}/app/${escapeEdgeXml(encodeURI(cleanEdgeSlug(a.slug || a.id)))}`,
+            link: `${canonicalOrigin}/app/${escapeEdgeXml(encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, '')))}`,
             desc: String(a.seo_description || a.short_description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
             cat: String(a.category || 'Apps').trim(),
             ms: Date.parse(resolveEdgeItemDate(a, settingsDate))
@@ -992,14 +904,9 @@ export async function onRequest(context) {
       'gi'
     );
     const normalizedPathPart = (pathPart) => {
-      let candidate = String(pathPart || pathname || '/').trim().split('?')[0].split('#')[0];
-      if (!candidate) return '/';
-      if (!candidate.startsWith('/')) candidate = `/${candidate}`;
-      candidate = candidate.replace(/\/{2,}/g, '/');
-      if (candidate.length > 1 && candidate.endsWith('/')) {
-        candidate = candidate.replace(/\/+$/, '') || '/';
-      }
-      return candidate;
+      const candidate = pathPart || pathname || '/';
+      if (candidate === '/' || candidate === '') return '/';
+      return candidate.replace(/\/+$/, '');
     };
     html = html
       .replace(hostVariantRegex, canonicalOrigin)

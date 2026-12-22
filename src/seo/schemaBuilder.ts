@@ -1,7 +1,6 @@
 import { getField, stripHtml, optimizeImageUrl, normalizeSchemaCategory, getYoutubeThumbnail, normalizeIsoDate, cleanFaqQuestion } from './utils';
 import { fetchSEOReviewsForApp } from './reviewFallback';
 import { formatPageTitle, normalizeNonWwwDomain, categoryToSlug, isRootAllAppsCategory } from '../lib/seoUtils';
-import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 export interface BuildSchemaParams {
   pageType: 'home' | 'app' | 'news' | 'video' | 'static' | 'collection' | 'gateway' | '404';
@@ -218,8 +217,6 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     ];
 
     const specificCatSlug = specificCat && !isRootAllAppsCategory(specificCat) ? categoryToSlug(specificCat) : '';
-    const normalizedAppSchemaSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
-    const breadcrumbAppUrl = appPageUrl || `${hostOrigin}/app/${encodeURIComponent(normalizedAppSchemaSlug)}`;
     if (specificCatSlug) {
       breadcrumbs.push({
         "@type": "ListItem",
@@ -231,14 +228,14 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@type": "ListItem",
         "position": 3,
         "name": name,
-        "item": breadcrumbAppUrl
+        "item": `${hostOrigin}/app/${getField(app, 'slug')}`
       });
     } else {
       breadcrumbs.push({
         "@type": "ListItem",
         "position": 2,
         "name": name,
-        "item": breadcrumbAppUrl
+        "item": `${hostOrigin}/app/${getField(app, 'slug')}`
       });
     }
 
@@ -356,8 +353,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     const ytId = ytMatch && ytMatch[1] ? ytMatch[1] : '';
     const embedUrl = ytId ? `https://www.youtube.com/embed/${ytId}` : undefined;
     const uploadDate = normalizeIsoDate(getField(v, 'updated_at') || getField(v, 'created_at') || getField(v, 'published_at') || getField(v, 'date'));
-    const videoSlugClean = normalizeUrlSlugSegment(getField(v, 'slug') || getField(v, 'id'));
-    const videoUrl = params.url || `${hostOrigin}/videos/${encodeURIComponent(videoSlugClean)}`;
+    const videoUrl = params.url || `${hostOrigin}/videos/${getField(v, 'slug') || getField(v, 'id')}`;
     const videoTitle = getField(v, 'seo_title') || getField(v, 'meta_title') || getField(v, 'title');
     const videoDesc = cleanSeoDescription(
       getField(v, 'seo_description') || getField(v, 'meta_description') || getField(v, 'description') || videoTitle
