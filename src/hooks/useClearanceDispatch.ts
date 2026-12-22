@@ -200,7 +200,7 @@ export function useClearanceDispatch({
       const encodedToken = utf8ToBase64Url(JSON.stringify(tokenObj));
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       try {
         const res = await fetch('/api/v1/app/session-clearance', {

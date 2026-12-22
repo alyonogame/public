@@ -9,7 +9,6 @@ import {
   getCategoryMetadata,
   isRootAllAppsCategory
 } from '../../lib/seoUtils';
-import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 export interface HomeRenderOptions {
   activeTab?: string;
@@ -71,7 +70,7 @@ export function renderHome(
   pageApps.forEach((app, idx) => {
     const i = startIndex + idx;
     const name = getField(app, 'name');
-    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+    const slug = getField(app, 'slug');
     const category = getField(app, 'category', '');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
@@ -130,7 +129,7 @@ export function renderHome(
         </h2>
         <div class="flex overflow-x-auto gap-2.5 xs:gap-3 ml:gap-3.5 sm:gap-4 md:gap-5 px-2.5 xs:px-3 ml:px-4 sm:px-1 pt-2 pb-2 mb-1.5 scrollbar-none snap-x snap-mandatory -mx-2.5 xs:-mx-3 ml:-mx-4 sm:mx-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           ${newApps.slice(0, 10).map((app, index) => {
-            const nSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+            const nSlug = getField(app, 'slug');
             const nName = getField(app, 'name');
             const nRawIcon = getField(app, 'icon_url');
             const nIcon = nRawIcon ? optimizeImageUrl(nRawIcon, 160) : '';
@@ -439,7 +438,7 @@ export function renderHome(
       <h2 class="text-xs sm:text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-3 uppercase tracking-wider">More Applications in Catalog (${remainingApps.length})</h2>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
         ${remainingApps.map((app) => {
-          const rSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+          const rSlug = getField(app, 'slug');
           const rName = getField(app, 'name');
           return `<a href="/app/${encodeURIComponent(rSlug)}" class="min-h-[38px] flex items-center px-3 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-blue-50 dark:hover:bg-blue-950/30 border border-zinc-200/60 dark:border-zinc-800/60 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 truncate no-underline transition-colors"><span class="truncate">${escapeHtml(rName)}</span></a>`;
         }).join('')}
@@ -550,7 +549,7 @@ export function renderCategory(categoryName: string, _categorySlug: string, cate
   
   sorted.forEach((app, i) => {
     const name = getField(app, 'name');
-    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+    const slug = getField(app, 'slug');
     const category = getField(app, 'category');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));
@@ -603,7 +602,7 @@ export function renderNewApps(newApps: any[], settings: any): string {
   let appsHtml = '';
   newApps.forEach((app, i) => {
     const name = getField(app, 'name');
-    const slug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+    const slug = getField(app, 'slug');
     const category = getField(app, 'category');
     const ratingRaw = getField(app, 'rating', '');
     const ratingVal = typeof ratingRaw === 'number' ? ratingRaw : parseFloat(String(ratingRaw));

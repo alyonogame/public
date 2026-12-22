@@ -1,7 +1,6 @@
 import { getField, stripHtml, optimizeImageUrl, normalizeSchemaCategory, getYoutubeThumbnail, normalizeIsoDate, cleanFaqQuestion } from './utils';
 import { fetchSEOReviewsForApp } from './reviewFallback';
 import { formatPageTitle, normalizeNonWwwDomain, categoryToSlug, isRootAllAppsCategory } from '../lib/seoUtils';
-import { normalizeUrlSlugSegment, buildCanonicalUrl } from '../lib/urlNormalizer';
 
 export interface BuildSchemaParams {
   pageType: 'home' | 'app' | 'news' | 'video' | 'static' | 'collection' | 'gateway' | '404';
@@ -51,9 +50,6 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
       hostOrigin = defaultHostOrigin;
     }
   }
-  const canonicalParamsUrl = params.url
-    ? (buildCanonicalUrl({ rawUrl: params.url, origin: hostOrigin }) || params.url)
-    : '';
 
   if (params.pageType === 'app' && params.app) {
     const app = params.app;
@@ -90,7 +86,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     const fileSize = getField(app, 'file_size') || '';
     const version = getField(app, 'version') || '';
 
-    const appPageUrl = canonicalParamsUrl || `${hostOrigin}/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id')))}`;
+    const appPageUrl = params.url || `${hostOrigin}/app/${getField(app, 'slug')}`;
     const ratingValue = clampedRating > 0 ? parseFloat(clampedRating.toFixed(1)) : 0;
 
     // Sample reviews for Rich Snippet compliance
@@ -216,13 +212,11 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": hostOrigin ? `${hostOrigin}/` : '/'
+        "item": hostOrigin
       }
     ];
 
     const specificCatSlug = specificCat && !isRootAllAppsCategory(specificCat) ? categoryToSlug(specificCat) : '';
-    const normalizedAppSchemaSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
-    const breadcrumbAppUrl = appPageUrl || `${hostOrigin}/app/${encodeURIComponent(normalizedAppSchemaSlug)}`;
     if (specificCatSlug) {
       breadcrumbs.push({
         "@type": "ListItem",
@@ -234,14 +228,14 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
         "@type": "ListItem",
         "position": 3,
         "name": name,
-        "item": breadcrumbAppUrl
+        "item": `${hostOrigin}/app/${getField(app, 'slug')}`
       });
     } else {
       breadcrumbs.push({
         "@type": "ListItem",
         "position": 2,
         "name": name,
-        "item": breadcrumbAppUrl
+        "item": `${hostOrigin}/app/${getField(app, 'slug')}`
       });
     }
 
@@ -268,8 +262,8 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     const rawNewsImg = getField(item, 'og_image_url') || getField(item, 'image_url') || getField(item, 'logo_url') || params.logoUrl;
     const newsImg = optimizeImageUrl(rawNewsImg, 1200) || rawNewsImg;
 
-    const newsSlugStr = normalizeUrlSlugSegment(getField(item, 'slug') || getField(item, 'id'));
-    const canonicalPageUrl = canonicalParamsUrl || `${hostOrigin}/news/${encodeURIComponent(newsSlugStr)}`;
+    const newsSlugStr = getField(item, 'slug') || getField(item, 'id');
+    const canonicalPageUrl = params.url || `${hostOrigin}/news/${newsSlugStr}`;
     const rawArticleBody = stripHtml(getField(item, 'content') || getField(item, 'description_html') || desc);
 
     schemas.push({
@@ -336,7 +330,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": hostOrigin ? `${hostOrigin}/` : '/'
+          "item": hostOrigin
         },
         {
           "@type": "ListItem",
@@ -359,8 +353,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     const ytId = ytMatch && ytMatch[1] ? ytMatch[1] : '';
     const embedUrl = ytId ? `https://www.youtube.com/embed/${ytId}` : undefined;
     const uploadDate = normalizeIsoDate(getField(v, 'updated_at') || getField(v, 'created_at') || getField(v, 'published_at') || getField(v, 'date'));
-    const videoSlugClean = normalizeUrlSlugSegment(getField(v, 'slug') || getField(v, 'id'));
-    const videoUrl = canonicalParamsUrl || `${hostOrigin}/videos/${encodeURIComponent(videoSlugClean)}`;
+    const videoUrl = params.url || `${hostOrigin}/videos/${getField(v, 'slug') || getField(v, 'id')}`;
     const videoTitle = getField(v, 'seo_title') || getField(v, 'meta_title') || getField(v, 'title');
     const videoDesc = cleanSeoDescription(
       getField(v, 'seo_description') || getField(v, 'meta_description') || getField(v, 'description') || videoTitle
@@ -423,7 +416,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": hostOrigin ? `${hostOrigin}/` : '/'
+          "item": hostOrigin
         },
         {
           "@type": "ListItem",
@@ -451,14 +444,13 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
           }
         }
       : {};
-    const resolvedCollectionUrl = canonicalParamsUrl || params.url;
     const collectionSchema: any = {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      "@id": `${resolvedCollectionUrl}#webpage`,
+      "@id": `${params.url}#webpage`,
       "name": params.title,
       "description": params.description,
-      "url": resolvedCollectionUrl,
+      "url": params.url,
       "inLanguage": "en",
       "isPartOf": {
         "@type": "WebSite",
@@ -478,13 +470,13 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     if (params.collectionItems && params.collectionItems.length > 0) {
       const itemListObj = {
         "@type": "ItemList",
-        "@id": `${resolvedCollectionUrl}#itemlist`,
+        "@id": `${params.url}#itemlist`,
         "name": params.title,
         "itemListElement": params.collectionItems.map((item, idx) => ({
           "@type": "ListItem",
           "position": idx + 1,
           "name": item.name,
-          "url": buildCanonicalUrl({ rawUrl: item.url, origin: hostOrigin }) || item.url,
+          "url": item.url,
           ...(item.image ? { "image": item.image } : {}),
           ...(item.description ? { "description": item.description } : {})
         }))
@@ -501,7 +493,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
           "@type": "ListItem",
           "position": idx + 1,
           "name": b.name,
-          "item": buildCanonicalUrl({ rawUrl: b.url, origin: hostOrigin }) || b.url
+          "item": b.url
         }))
       });
     }
@@ -562,12 +554,11 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
           }
         }
       : {};
-    const resolvedStaticUrl = canonicalParamsUrl || params.url;
     schemas.push({
       "@context": "https://schema.org",
       "@type": "WebPage",
-      "@id": `${resolvedStaticUrl}#webpage`,
-      "url": resolvedStaticUrl,
+      "@id": `${params.url}#webpage`,
+      "url": params.url,
       "name": params.title,
       "headline": params.title,
       "description": params.description,
@@ -588,7 +579,7 @@ export async function buildJsonLdSchema(params: BuildSchemaParams): Promise<stri
     });
 
     // On /about, also emit the Organization schema for brand verification
-    if (resolvedStaticUrl && /\/about\/?$/i.test(resolvedStaticUrl)) {
+    if (params.url && /\/about\/?$/i.test(params.url)) {
       schemas.push({
         "@context": "https://schema.org",
         "@type": "Organization",

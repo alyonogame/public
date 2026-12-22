@@ -503,7 +503,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initialFetchDoneRef.current = true;
 
     const p = typeof window !== 'undefined' ? (window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/') : '/';
-    const isGateway = p === '/moreinfo' || p.startsWith('/moreinfo/');
+    const isGateway = p.startsWith('/moreinfo/');
     const isAppDetail = p.startsWith('/app/');
     const isNewsDetail = p.startsWith('/news/') && p !== '/news';
     const isCatalog = p === '/' || p === '/new-apps' || p.startsWith('/categories') || p.startsWith('/category');

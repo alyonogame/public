@@ -5,7 +5,6 @@ import { getRelatedNewsForApp } from '../../lib/newsUtils';
 import communityCatalogStats from '../../lib/communityCatalogStats.json';
 import { formatReviewDate } from '../../lib/communityFirebase';
 import { escapeHtml, sanitizeHtml, minifySsrHtml } from './common';
-import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 const AVATAR_COLORS = [
   'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700',
@@ -44,7 +43,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   const relatedNewsArticles = getRelatedNewsForApp(app, news);
   const relatedNewsCount = relatedNewsArticles.length;
   const primaryNewsSlug = (relatedNewsArticles.length > 0 && (getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id')))
-    ? normalizeUrlSlugSegment(getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id'))
+    ? String(getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id')).trim()
     : '';
   const topNewsHref = primaryNewsSlug ? `/news/${encodeURIComponent(primaryNewsSlug)}` : `/news?q=${encodeURIComponent(name)}`;
 
@@ -472,7 +471,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         <div class="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-1.5rem)/4.15)] xs:auto-cols-[calc((100%-2.25rem)/4.25)] ml:auto-cols-[calc((100%-2.5rem)/4.35)] sm:auto-cols-[calc((100%-3.75rem)/5.5)] md:auto-cols-[calc((100%-4.5rem)/6.5)] lg:auto-cols-[calc((100%-5.25rem)/8)] gap-x-2 xs:gap-x-3 gap-y-3 xs:gap-y-3.5 sm:gap-y-4 overflow-x-auto pt-2.5 pb-2 -mx-2.5 px-2.5 xs:-mx-3 xs:px-3 ml:-mx-4 ml:px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain;">
           ${displaySimilarApps.slice(0, 16).map((sim) => {
             const simName = getField(sim, 'name');
-            const simSlug = normalizeUrlSlugSegment(getField(sim, 'slug') || getField(sim, 'id'));
+            const simSlug = getField(sim, 'slug');
             const rawSimIcon = getField(sim, 'icon_url') || '';
             const simIcon = rawSimIcon ? optimizeImageUrl(rawSimIcon, 120) : '';
             const simIconSrcSet = rawSimIcon ? getOptimizedImageSrcSet(rawSimIcon, [96, 144, 192]) : '';
@@ -511,7 +510,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           ${relatedNewsArticles.slice(0, 6).map((rn: any) => {
-            const rnSlug = normalizeUrlSlugSegment(getField(rn, 'slug') || getField(rn, 'id'));
+            const rnSlug = (getField(rn, 'slug') || getField(rn, 'id') || '').trim();
             const rnTitle = getField(rn, 'title') || 'News Article';
             return `
               <a href="/news/${encodeURIComponent(rnSlug)}" class="p-3.5 min-h-[52px] rounded-xl border border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors flex items-center justify-between gap-2.5 no-underline">
@@ -527,7 +526,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   const safetyStatus = getField(app, 'safety_status', '') || '';
 
-  const ctaSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+  const ctaSlug = String(getField(app, 'slug') || getField(app, 'id') || '').trim();
 
   // 1:1 Layout Match with AppDetails.tsx
   return minifySsrHtml(`
