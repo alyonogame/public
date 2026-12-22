@@ -17,7 +17,7 @@ if (fs.existsSync(path.join(cwdRoot, '.env'))) {
 }
 
 import { injectSeoTags, fetchStoreData, resolveAppSlug, cleanRootContainer } from './src/seoHelper';
-import { normalizeNonWwwDomain } from './src/lib/seoUtils';
+import { normalizeNonWwwDomain, categoryToSlug } from './src/lib/seoUtils';
 import { normalizePathname, normalizeUrlSlugSegment, hasNonCanonicalUrlPath } from './src/lib/urlNormalizer';
 import { adminAuthRouter, requireAdminAuth } from './src/server/routes/adminAuthRoutes';
 import { communityRouter } from './src/server/routes/communityRoutes';
@@ -245,9 +245,21 @@ async function startServer() {
         legacyTargetPath = '/developers';
       } else if (lowerNormalized === '/faqs') {
         legacyTargetPath = '/faq';
+      } else if (lowerNormalized === '/video') {
+        legacyTargetPath = '/videos';
       } else if (lowerNormalized.startsWith('/video/')) {
         const legacyVideoSlug = normalizeUrlSlugSegment(normalizedPath.slice('/video/'.length));
         legacyTargetPath = legacyVideoSlug ? `/videos/${legacyVideoSlug}` : '/videos';
+      } else if (lowerNormalized === '/blogs' || lowerNormalized.startsWith('/blogs/') || lowerNormalized === '/blog' || lowerNormalized.startsWith('/blog/')) {
+        legacyTargetPath = '/';
+      } else if (lowerNormalized.startsWith('/apps/') || lowerNormalized.startsWith('/game/') || lowerNormalized.startsWith('/apk/')) {
+        const rawRest = normalizedPath.replace(/^\/(?:apps|game|apk)\//i, '');
+        const cleanSeg = normalizeUrlSlugSegment(rawRest);
+        legacyTargetPath = cleanSeg ? `/app/${cleanSeg}` : '/';
+      } else if (lowerNormalized.startsWith('/categories/')) {
+        const rawRest = normalizedPath.slice('/categories/'.length);
+        const cleanSeg = categoryToSlug(rawRest);
+        legacyTargetPath = cleanSeg ? `/category/${cleanSeg}` : '/categories';
       }
     }
 
@@ -690,12 +702,14 @@ async function startServer() {
         const publicApps = (storeData.apps || []).filter((a: any) => a && a.sync_to_public !== false);
         const resolvedApp = resolveAppSlug(cleanSegment, publicApps);
         if (resolvedApp && (resolvedApp.slug || resolvedApp.id)) {
-          return res.redirect(301, `/app/${resolvedApp.slug || resolvedApp.id}`);
+          const cleanSlug = normalizeUrlSlugSegment(String(resolvedApp.slug || resolvedApp.id));
+          if (cleanSlug) return res.redirect(301, `/app/${cleanSlug}`);
         }
 
         const newsItem = (storeData.news || []).find((n: any) => n && n.sync_to_public !== false && n.slug?.toLowerCase() === cleanSegment);
         if (newsItem && newsItem.slug) {
-          return res.redirect(301, `/news/${newsItem.slug}`);
+          const cleanSlug = normalizeUrlSlugSegment(String(newsItem.slug));
+          if (cleanSlug) return res.redirect(301, `/news/${cleanSlug}`);
         }
 
         const videoItem = (storeData.videos || []).find(
@@ -708,7 +722,8 @@ async function startServer() {
             v.slug?.toLowerCase() === cleanSegment
         );
         if (videoItem && videoItem.slug) {
-          return res.redirect(301, `/videos/${videoItem.slug}`);
+          const cleanSlug = normalizeUrlSlugSegment(String(videoItem.slug));
+          if (cleanSlug) return res.redirect(301, `/videos/${cleanSlug}`);
         }
       } catch (err) {
         console.warn('[SERVER REDIRECT] Error resolving slug:', err);

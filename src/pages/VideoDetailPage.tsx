@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
-import { useParams, Navigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import Meta from '../components/Meta';
 import { useData } from '../contexts/DataContextPublic';
 import { mockVideos as staticMockVideos, loadFullStaticDataset } from '../lib/lightFallback';
@@ -22,6 +22,15 @@ interface Comment {
 export default function VideoDetailPage() {
   const { videos: mockVideos, settings: mockSettings, loading, videosSyncedWithServer, serverVideosFetched, refreshAll } = useData();
   const { slug } = useParams();
+  const navigate = useNavigate();
+  const cleanSlugKey = (() => {
+    if (!slug) return '';
+    try {
+      return decodeURIComponent(slug).toLowerCase().trim().replace(/\/+$/, '');
+    } catch {
+      return slug.toLowerCase().trim().replace(/\/+$/, '');
+    }
+  })();
   const [fetchedVideo, setFetchedVideo] = useState<any | null>(null);
   const isPublicVideo = (v: any) =>
     v &&
@@ -30,9 +39,9 @@ export default function VideoDetailPage() {
     v.is_published !== false &&
     v.is_draft !== true;
 
-  const videoItem = mockVideos.find(v => isPublicVideo(v) && (v.slug?.toLowerCase() === slug?.toLowerCase() || v.id?.toLowerCase() === slug?.toLowerCase())) ||
-                    staticMockVideos.find(v => isPublicVideo(v) && (v.slug?.toLowerCase() === slug?.toLowerCase() || v.id?.toLowerCase() === slug?.toLowerCase())) ||
-                    (fetchedVideo && isPublicVideo(fetchedVideo) && (fetchedVideo.slug?.toLowerCase() === slug?.toLowerCase() || fetchedVideo.id?.toLowerCase() === slug?.toLowerCase()) ? fetchedVideo : undefined);
+  const videoItem = mockVideos.find(v => isPublicVideo(v) && (v.slug?.toLowerCase().trim() === cleanSlugKey || String(v.id || '').toLowerCase().trim() === cleanSlugKey)) ||
+                    staticMockVideos.find(v => isPublicVideo(v) && (v.slug?.toLowerCase().trim() === cleanSlugKey || String(v.id || '').toLowerCase().trim() === cleanSlugKey)) ||
+                    (fetchedVideo && isPublicVideo(fetchedVideo) && (fetchedVideo.slug?.toLowerCase().trim() === cleanSlugKey || String(fetchedVideo.id || '').toLowerCase().trim() === cleanSlugKey) ? fetchedVideo : undefined);
   const [commentText, setCommentText] = useState('');
   
   const [triedRefresh, setTriedRefresh] = useState(false);
@@ -50,12 +59,22 @@ export default function VideoDetailPage() {
     setIsRefreshing(false);
   }, [slug]);
 
+  useEffect(() => {
+    if (videoItem?.slug && slug) {
+      const canonicalSlug = normalizeUrlSlugSegment(String(videoItem.slug));
+      const requestedSlug = String(slug).trim().replace(/^\/+|\/+$/g, '');
+      if (canonicalSlug && requestedSlug && canonicalSlug !== requestedSlug) {
+        navigate(`/videos/${encodeURIComponent(canonicalSlug)}`, { replace: true });
+      }
+    }
+  }, [videoItem, slug, navigate]);
+
   // Automatically resolve from static dataset in 0ms or trigger a bounded cloud sync
   useEffect(() => {
-    const slugKey = slug?.toLowerCase() || '';
+    const slugKey = cleanSlugKey;
     if (!slugKey) return;
 
-    const found = mockVideos.some(v => isPublicVideo(v) && (v.slug?.toLowerCase() === slugKey || v.id?.toLowerCase() === slugKey));
+    const found = mockVideos.some(v => isPublicVideo(v) && (v.slug?.toLowerCase().trim() === slugKey || String(v.id || '').toLowerCase().trim() === slugKey));
     if (found) {
       setTriedRefresh(true);
       setIsRefreshing(false);
@@ -250,7 +269,7 @@ export default function VideoDetailPage() {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": origin || "/"
+        "item": origin ? `${origin}/` : "/"
       },
       {
         "@type": "ListItem",

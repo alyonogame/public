@@ -1,5 +1,6 @@
 import { normalizeSchemaCategory, getOptimizedImageUrl, stripHtml, cleanFaqQuestion, getDefaultOrigin } from '../../../seo/utils';
 import { normalizeNonWwwDomain, categoryToSlug, isRootAllAppsCategory } from '../../../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../../../lib/urlNormalizer';
 
 function resolveClientOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
@@ -10,7 +11,7 @@ function resolveClientOrigin(): string {
 
 export function buildSoftwareSchema(app: any, desc: string, hasLiveReviews: boolean, realRatingVal: number, realReviewCount: number) {
   const baseOrigin = resolveClientOrigin();
-  const cleanSlug = String(app?.slug || '').trim().toLowerCase();
+  const cleanSlug = encodeURIComponent(normalizeUrlSlugSegment(app?.slug || app?.id));
   const appUrl = `${baseOrigin}/app/${cleanSlug}`;
   const configuredCount = parseInt(String(app.review_count || app.reviews || '').replace(/[^0-9]/g, ''), 10) || 0;
   const validCount = Math.round(hasLiveReviews && realReviewCount > 0 ? realReviewCount : (realReviewCount > 0 ? realReviewCount : configuredCount));
@@ -62,7 +63,7 @@ export function buildSoftwareSchema(app: any, desc: string, hasLiveReviews: bool
 
 export function buildWebPageSchema(app: any, title: string, desc: string) {
   const baseOrigin = resolveClientOrigin();
-  const cleanSlug = String(app?.slug || '').trim().toLowerCase();
+  const cleanSlug = encodeURIComponent(normalizeUrlSlugSegment(app?.slug || app?.id));
   const appUrl = `${baseOrigin}/app/${cleanSlug}`;
   return {
     "@context": "https://schema.org",
@@ -86,7 +87,7 @@ export function buildBreadcrumbSchema(app: any, specificCategory: string) {
       "@type": "ListItem",
       "position": 1,
       "name": "Home",
-      "item": baseOrigin || "/"
+      "item": baseOrigin ? `${baseOrigin}/` : "/"
     }
   ];
 
@@ -94,7 +95,7 @@ export function buildBreadcrumbSchema(app: any, specificCategory: string) {
     ? categoryToSlug(specificCategory)
     : '';
 
-  const cleanSlug = String(app?.slug || '').trim().toLowerCase();
+  const cleanSlug = encodeURIComponent(normalizeUrlSlugSegment(app?.slug || app?.id));
   if (categorySlug) {
     breadcrumbElements.push({
       "@type": "ListItem",

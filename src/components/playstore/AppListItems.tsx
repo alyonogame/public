@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Star, ShieldCheck, MoreVertical, Share2, Flag } from 'lucide-react';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../seo/utils';
 import { preloadAppDetails } from '../../lib/preloadHelper';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 const AppOptionsMenu = ({ app, onMenuToggle }: { app: any; onMenuToggle?: (isOpen: boolean) => void }) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -65,7 +66,7 @@ const AppOptionsMenu = ({ app, onMenuToggle }: { app: any; onMenuToggle?: (isOpe
   const handleShare = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const appUrl = `${window.location.origin}/app/${app.slug}`;
+    const appUrl = `${window.location.origin}/app/${encodeURIComponent(normalizeUrlSlugSegment(app.slug || app.id))}`;
     const shareTitle = app.seo_title || app.meta_title || app.name;
     const confirmCopied = () => {
       setCopied(true);
@@ -165,7 +166,7 @@ const CatalogAppRow = React.memo(({ app, displayIndex, eager }: { app: any; disp
   return (
     <div className={`relative group ${isMenuOpen ? 'z-[100]' : 'z-1'}`}>
       <Link
-        to={`/app/${app.slug}`}
+        to={`/app/${encodeURIComponent(normalizeUrlSlugSegment(app.slug || app.id))}`}
         state={{ fromCatalog: true }}
         onMouseEnter={() => preloadAppDetails(app)}
         onFocus={() => preloadAppDetails(app)}

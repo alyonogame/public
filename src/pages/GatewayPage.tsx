@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import ClearanceButton from '../components/ClearanceButton';
 import { NAV_BREADCRUMB_TTL_MS } from '../lib/gateConfig';
 import { collectEnv, inspectClientMobileGate } from '../lib/deviceProbe';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 interface GatewayAppSummary {
   id: string;
@@ -373,7 +374,7 @@ export default function GatewayPage() {
       {/* Minimal Borderless Back Action */}
       <div className="w-full max-w-sm mx-auto flex items-center">
         <Link
-          to={`/app/${app.slug}`}
+          to={`/app/${encodeURIComponent(normalizeUrlSlugSegment(app.slug || app.id))}`}
           className="inline-flex items-center gap-1.5 min-h-[44px] -ml-2 px-2 text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
         >
           <ArrowLeftIcon className="w-4 h-4 shrink-0" />

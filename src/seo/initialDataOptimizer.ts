@@ -3,6 +3,7 @@ import { structureHtmlFragment } from '../lib/safeHtmlPublic';
 import { computeSimilarApps, checkAppIsNew, checkAppIsHot } from '../lib/slugResolver';
 import { getNextNewsChain, resolveRelatedAppForNews, getRelatedNewsForApp } from '../lib/newsUtils';
 import { isPublicReadyApp, isPublicReadyNews } from '../lib/seoUtils';
+import { normalizeUrlSlugSegment, buildCanonicalUrl } from '../lib/urlNormalizer';
 
 export function optimizeInitialDataForRoute(
   data: any,
@@ -15,7 +16,7 @@ export function optimizeInitialDataForRoute(
   if (!data) return {};
 
   const isAppDetailPage = cleanPathLower.startsWith('/app/');
-  const isGatewayPage = cleanPathLower.startsWith('/moreinfo/');
+  const isGatewayPage = cleanPathLower === '/moreinfo' || cleanPathLower.startsWith('/moreinfo/');
   const isNewsDetailPage = cleanPathLower.startsWith('/news/') && cleanPathLower !== '/news';
   const isNewsIndexPage = cleanPathLower === '/news';
   const isVideoPage = cleanPathLower === '/videos' || cleanPathLower.startsWith('/videos/') || cleanPathLower.startsWith('/video/');
@@ -53,9 +54,9 @@ export function optimizeInitialDataForRoute(
     };
   }
 
-  // Ultra-lean single-app payload for /moreinfo/:slug gateway pages (~95% payload reduction)
+  // Strictly isolated, zero-leak minimal payload for /moreinfo/:slug gateway pages (~99% payload reduction)
+  // Excludes all personal/helpline contacts, site branding, social links, categories, and link fields.
   if (isGatewayPage) {
-    const rawSettings = data.settings || {};
     const gatewayApps = targetApp
       ? [
           {
@@ -63,43 +64,16 @@ export function optimizeInitialDataForRoute(
             name: targetApp.name,
             slug: targetApp.slug,
             icon_url: targetApp.icon_url || '',
-            category: targetApp.category || '',
-            rating: Number(targetApp.rating) || 0,
             version: targetApp.version || '',
-            file_size: targetApp.file_size || '',
             safety_status: targetApp.safety_status || '',
-            developer: targetApp.developer || '',
-            serial_number: targetApp.serial_number ?? undefined,
             is_coming_soon: Boolean(targetApp.is_coming_soon),
-            has_secure_link: Boolean(
-              targetApp.has_secure_link ||
-                targetApp.link_configured ||
-                targetApp.more_information_url ||
-                targetApp.encrypted_link ||
-                targetApp.download_url
-            ),
-            link_configured: Boolean(
-              targetApp.has_secure_link ||
-                targetApp.link_configured ||
-                targetApp.more_information_url ||
-                targetApp.encrypted_link ||
-                targetApp.download_url
-            ),
           },
         ]
       : [];
 
     return {
       apps: gatewayApps,
-      settings: {
-        site_title: rawSettings.site_title || '',
-        logo_url: rawSettings.logo_url || '',
-        favicon_url: rawSettings.favicon_url || '',
-        helpline_whatsapp: rawSettings.helpline_whatsapp || '',
-        helpline_telegram: rawSettings.helpline_telegram || '',
-        social_links: Array.isArray(rawSettings.social_links) ? rawSettings.social_links : [],
-        categories: Array.isArray(rawSettings.categories) ? rawSettings.categories : [],
-      },
+      settings: {},
       news: [],
       videos: [],
       developers: [],
@@ -164,7 +138,7 @@ export function optimizeInitialDataForRoute(
       meta_description: targetApp.meta_description || '',
       seo_keywords: targetApp.seo_keywords || '',
       og_image_url: targetApp.og_image_url || '',
-      canonical_url: targetApp.slug ? `/app/${String(targetApp.slug).trim().toLowerCase()}` : '',
+      canonical_url: targetApp.slug ? `/app/${normalizeUrlSlugSegment(String(targetApp.slug))}` : '',
       description_html: targetApp.description_html ? structureHtmlFragment(String(targetApp.description_html)) : '',
       features_html: targetApp.features_html ? structureHtmlFragment(String(targetApp.features_html)) : '',
       screenshots: Array.isArray(targetApp.screenshots) ? targetApp.screenshots : [],
@@ -307,7 +281,7 @@ export function optimizeInitialDataForRoute(
           meta_description: app.meta_description || '',
           seo_keywords: app.seo_keywords || '',
           og_image_url: app.og_image_url || '',
-          canonical_url: app.slug ? `/app/${String(app.slug).trim().toLowerCase()}` : '',
+          canonical_url: app.slug ? `/app/${normalizeUrlSlugSegment(String(app.slug))}` : '',
           description_html: app.description_html ? structureHtmlFragment(String(app.description_html)) : '',
           features_html: app.features_html ? structureHtmlFragment(String(app.features_html)) : '',
           screenshots: Array.isArray(app.screenshots) ? app.screenshots : [],
@@ -387,7 +361,7 @@ export function optimizeInitialDataForRoute(
         seo_title: app.seo_title || '',
         seo_description: app.seo_description || '',
         ...(app.seo_keywords ? { seo_keywords: app.seo_keywords } : {}),
-        canonical_url: app.slug ? `/app/${String(app.slug).trim().toLowerCase()}` : '',
+        canonical_url: app.slug ? `/app/${normalizeUrlSlugSegment(String(app.slug))}` : '',
         has_secure_link: hasSecureLink,
         link_configured: hasSecureLink,
         _isTrimmed: true
@@ -431,7 +405,7 @@ export function optimizeInitialDataForRoute(
       seo_description: item.seo_description || item.meta_description || '',
       meta_description: item.meta_description || item.seo_description || '',
       seo_keywords: item.seo_keywords || '',
-      canonical_url: item.canonical_url || '',
+      canonical_url: item.canonical_url ? buildCanonicalUrl({ rawUrl: String(item.canonical_url) }) : '',
       target_region: item.target_region || '',
       link: item.link || '',
       tags: Array.isArray(item.tags) ? item.tags : [],

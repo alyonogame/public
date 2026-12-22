@@ -129,6 +129,16 @@ export default function NewsDetailPage() {
     });
   }, [slug, cleanSlug]);
 
+  useEffect(() => {
+    if (newsItem?.slug && slug) {
+      const canonicalSlug = normalizeUrlSlugSegment(String(newsItem.slug));
+      const requestedSlug = String(slug).trim().replace(/^\/+|\/+$/g, '');
+      if (canonicalSlug && requestedSlug && canonicalSlug !== requestedSlug) {
+        navigate(`/news/${encodeURIComponent(canonicalSlug)}`, { replace: true });
+      }
+    }
+  }, [newsItem, slug, navigate]);
+
   const hasFullBody = useMemo(() => {
     if (!newsItem) return false;
     if ((newsItem as any)._isFullArticle) return true;
@@ -213,7 +223,7 @@ export default function NewsDetailPage() {
 
   const downloadTarget = useMemo(() => {
     if (relatedApp) {
-      return { url: `/app/${relatedApp.slug || relatedApp.id}`, isInternal: true };
+      return { url: `/app/${encodeURIComponent(normalizeUrlSlugSegment(relatedApp.slug || relatedApp.id))}`, isInternal: true };
     }
     if (newsItem?.link && newsItem.link.trim()) {
       const rawLink = newsItem.link.trim();
@@ -350,7 +360,7 @@ export default function NewsDetailPage() {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": origin || "/"
+        "item": origin ? `${origin}/` : "/"
       },
       {
         "@type": "ListItem",
@@ -455,7 +465,7 @@ export default function NewsDetailPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {recentNews.map((rn: any) => {
-              const rnSlug = String(rn.slug || rn.id || '').trim();
+              const rnSlug = normalizeUrlSlugSegment(rn.slug || rn.id);
               const rnTitle = rn.title || 'News Article';
               const rnCat = (rn.category || 'Update').trim();
               const rnDate = formatNewsDate(rn.date, rn.published_at, rn.created_at);

@@ -10,6 +10,7 @@ import { useData } from '../contexts/DataContextPublic';
 import { Video, Search, ArrowLeft, ArrowRight, Play, Calendar, ShieldCheck, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { normalizeNonWwwDomain } from '../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 const ITEMS_PER_PAGE = 6;
 
@@ -212,7 +213,7 @@ export default function VideosPage() {
                 >
                   {/* Visual Thumbnail Frame */}
                   <Link
-                    to={`/videos/${video.slug || video.id}`}
+                    to={`/videos/${encodeURIComponent(normalizeUrlSlugSegment(video.slug || video.id))}`}
                     aria-label={`Watch guide: ${video.title || 'Video Guide'}`}
                     className="relative aspect-video w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800 block"
                   >
@@ -262,7 +263,7 @@ export default function VideosPage() {
                     </div>
 
                     <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-2">
-                      <Link to={`/videos/${video.slug || video.id}`}>
+                      <Link to={`/videos/${encodeURIComponent(normalizeUrlSlugSegment(video.slug || video.id))}`}>
                         {video.title}
                       </Link>
                     </h2>
@@ -278,7 +279,7 @@ export default function VideosPage() {
                         ID: {String(video.id || video.slug || '').substring(0, 8).toUpperCase()}
                       </span>
                       <Link 
-                        to={`/videos/${video.slug || video.id}`}
+                        to={`/videos/${encodeURIComponent(normalizeUrlSlugSegment(video.slug || video.id))}`}
                         className="inline-flex items-center gap-1 min-h-[36px] text-xs font-bold text-blue-600 dark:text-blue-400 group-hover:underline"
                       >
                         Watch Guide

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Clock, Calendar, Pin, Share2 } from 'lucide-react';
 import { getOptimizedImageUrl } from '../../../seo/utils';
 import { calculateReadingTime, formatNewsDate, getPlainTextSnippet } from './newsUtils';
+import { normalizeUrlSlugSegment } from '../../../lib/urlNormalizer';
 
 interface NewsCardProps {
   item: any;
@@ -18,7 +19,7 @@ function NewsCardComponent({ item, index, onShare }: NewsCardProps) {
   const readingTime = calculateReadingTime(item.content || item.description_html || item.description);
   const formattedDate = formatNewsDate(item.date, item.published_at, item.created_at);
   const snippet = getPlainTextSnippet(item.description || item.seo_description || item.content);
-  const slugOrId = String(item.slug || item.id || '').trim();
+  const slugOrId = normalizeUrlSlugSegment(item.slug || item.id);
   const articleUrl = `/news/${encodeURIComponent(slugOrId)}`;
   const category = (item.category || '').trim();
   const isEager = typeof index === 'number' && index < 3;

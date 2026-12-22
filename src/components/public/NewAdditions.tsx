@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AppConfig } from '../../types';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../seo/utils';
 import { preloadAppDetails } from '../../lib/preloadHelper';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 interface NewAdditionsProps {
   loading?: boolean;
@@ -26,7 +27,7 @@ export default React.memo(function NewAdditions({ apps }: NewAdditionsProps) {
             className="flex-none w-[72px] xxs:w-[76px] xs:w-[82px] ml:w-[88px] sm:w-[98px] md:w-[106px] lg:w-[112px] snap-start"
           >
             <Link 
-              to={`/app/${app.slug}`} 
+              to={`/app/${encodeURIComponent(normalizeUrlSlugSegment(app.slug || app.id))}`} 
               state={{ fromCatalog: true }}
               onMouseEnter={() => preloadAppDetails(app.slug)}
               onFocus={() => preloadAppDetails(app.slug)}

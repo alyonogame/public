@@ -11,6 +11,7 @@ import { ShieldCheck, ArrowLeft, Sparkles, LayoutGrid, Info, CheckCircle2 } from
 import NeutralSyncButton from '../components/NeutralSyncButton';
 import { useMemo, useState, useEffect } from 'react';
 import { getOptimizedImageUrl } from '../seo/utils';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 export default function SafetyStatus() {
   const { apps = [], loading } = useData();
@@ -60,7 +61,7 @@ export default function SafetyStatus() {
       {/* Neutral Header */}
       <div className="max-w-4xl mx-auto mb-5 sm:mb-12">
         <Link 
-          to={`/app/${app.slug}`}
+          to={`/app/${encodeURIComponent(normalizeUrlSlugSegment(app.slug || app.id))}`}
           className="inline-flex items-center gap-2 min-h-[40px] py-1 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hover:text-emerald-500 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Overview

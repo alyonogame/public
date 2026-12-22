@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Newspaper, ArrowRight } from 'lucide-react';
+import { normalizeUrlSlugSegment } from '../../../lib/urlNormalizer';
 
 interface AppDetailsNavigationProps {
   appName: string;
@@ -11,7 +12,8 @@ interface AppDetailsNavigationProps {
 export const AppDetailsNavigation: React.FC<AppDetailsNavigationProps> = ({ appName, relatedNewsCount, relatedNewsSlug }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const newsLink = relatedNewsSlug ? `/news/${encodeURIComponent(relatedNewsSlug)}` : `/news?q=${encodeURIComponent(appName)}`;
+  const cleanNewsSlug = relatedNewsSlug ? normalizeUrlSlugSegment(relatedNewsSlug) : '';
+  const newsLink = cleanNewsSlug ? `/news/${encodeURIComponent(cleanNewsSlug)}` : `/news?q=${encodeURIComponent(appName)}`;
   const cameFromCatalog = Boolean((location.state as { fromCatalog?: boolean } | null)?.fromCatalog);
 
   const handleBackClick = (e: React.MouseEvent<HTMLAnchorElement>) => {

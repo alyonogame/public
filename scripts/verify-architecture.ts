@@ -199,7 +199,8 @@ function verify() {
   record('B8', 'JSON-LD Schema Validity & Zero Unwanted Schema Enforcement', schemaPassed, schemaIssues.length === 0 ? `All JSON-LD blocks valid; zero Product/Merchant/FAQPage bloat; clean SoftwareApplication + WebPage + BreadcrumbList on /app/*; CollectionPage on /news` : schemaIssues.join('; '));
 
   // 3. Verify Cloudinary URL Folder Preservation (B5)
-  const appHtml = sampleApp ? fs.readFileSync(path.join(distDir, `app/${sampleApp.slug}/index.html`), 'utf8') : '';
+  const appSlugClean = String(sampleApp?.slug || '').trim().toLowerCase();
+  const appHtml = sampleApp && appSlugClean ? fs.readFileSync(path.join(distDir, `app/${appSlugClean}.html`), 'utf8') : '';
   const hasBrokenCloudinary = appHtml.includes('res.cloudinary.com') && /\/upload\/f_auto,q_auto,w_\d+\/[^/]+\.(png|jpg|webp)/i.test(appHtml) && (sampleApp?.icon_url || '').includes('uploads/');
   record('B5', 'Cloudinary Folder Path Preservation', !hasBrokenCloudinary, 'Verified getOptimizedImageUrl preserves nested folder paths (uploads/) and version tokens');
 
@@ -238,7 +239,8 @@ function verify() {
   record('B3/B6', 'Cloudflare Routing Non-Shadowing, True 404.html, Edge Security Headers & Brand Fidelity', !hasShadowingRule && hasTrueStatic404 && hasEdgeSecurityHeaders && !hasDestructiveBrandStrip, `Verified _redirects non-shadowing, true static dist/404.html (${hasTrueStatic404}), Cloudflare security headers HSTS/CSP/COOP/Permissions-Policy (${hasEdgeSecurityHeaders}), and Admin brand fidelity`);
 
   // 6. Verify App Detail & News Detail Mobile LCP, 1:1 SSR Parity & Initial Data Trim
-  const newsHtml = sampleNews ? fs.readFileSync(path.join(distDir, `news/${sampleNews.slug}/index.html`), 'utf8') : '';
+  const newsSlugClean = String(sampleNews?.slug || '').trim().toLowerCase();
+  const newsHtml = sampleNews && newsSlugClean ? fs.readFileSync(path.join(distDir, `news/${newsSlugClean}.html`), 'utf8') : '';
   const appHas1to1ReviewsSummary = !sampleApp || (appHtml.includes('Ratings and reviews') && appHtml.includes('Ratings and reviews are contributed by players and moderated'));
   const appHasRichTypography = !sampleApp || appHtml.includes('[&amp;_strong]:text-blue-600') || appHtml.includes('[&_strong]:text-blue-600');
   const appNoLegalBloat = !appHtml.includes('"privacy_content":') && !appHtml.includes('"terms_content":');

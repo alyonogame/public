@@ -143,9 +143,24 @@ publicApiRouter.get('/api/v1/public/app/:slug', async (req, res) => {
   const app = resolveAppSlug(slugParam, apps);
 
   if (app) {
+    const isMinimal = req.query.minimal === '1' || req.query.minimal === 'true';
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
     res.setHeader('CDN-Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.setHeader('Cloudflare-CDN-Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    if (isMinimal) {
+      return res.json({
+        status: 'OK',
+        app: {
+          id: app.id,
+          name: app.name,
+          slug: typeof app.slug === 'string' ? app.slug.trim() : app.slug,
+          icon_url: app.icon_url || '',
+          version: app.version || '',
+          is_coming_soon: Boolean(app.is_coming_soon),
+          safety_status: app.safety_status || '',
+        },
+      });
+    }
     const catalogApps = apps.map((a: any) => sanitizeAppForPublicClient(a, false));
     return res.json({ status: 'OK', app: sanitizeAppForPublicClient(app, true), catalogApps });
   }

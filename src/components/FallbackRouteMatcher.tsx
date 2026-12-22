@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useLocation, Link, Navigate } from 'react-router-dom';
 import { useData } from '../contexts/DataContextPublic';
 import { resolveAppSlug } from '../lib/slugResolver';
+import { normalizeUrlSlugSegment, sanitizeSlug } from '../lib/urlNormalizer';
 import * as lightFallback from '../lib/lightFallback';
 import Meta from './Meta';
 
@@ -78,8 +79,8 @@ export default function FallbackRouteMatcher() {
     resolveAppSlug(slug, initData.apps || []) ||
     resolveAppSlug(slug, staticDataset?.apps || []);
   if (matchedApp && (matchedApp.slug || matchedApp.id)) {
-    const targetSlug = matchedApp.slug || matchedApp.id;
-    return <Navigate to={`/app/${targetSlug}`} replace />;
+    const targetSlug = normalizeUrlSlugSegment(matchedApp.slug || matchedApp.id);
+    if (targetSlug) return <Navigate to={`/app/${targetSlug}`} replace />;
   }
 
   // 2. Check if slug matches news -> Redirect to /news/:slug
@@ -87,8 +88,9 @@ export default function FallbackRouteMatcher() {
     news.find(n => n.slug?.toLowerCase() === slug) ||
     (initData.news || []).find((n: any) => n.slug?.toLowerCase() === slug) ||
     (staticDataset?.news || []).find(n => n.slug?.toLowerCase() === slug);
-  if (matchedNews && matchedNews.slug) {
-    return <Navigate to={`/news/${matchedNews.slug}`} replace />;
+  if (matchedNews && (matchedNews.slug || matchedNews.id)) {
+    const targetSlug = normalizeUrlSlugSegment(matchedNews.slug || matchedNews.id);
+    if (targetSlug) return <Navigate to={`/news/${targetSlug}`} replace />;
   }
 
   // 3. Check if slug matches video -> Redirect to /videos/:slug
@@ -96,17 +98,19 @@ export default function FallbackRouteMatcher() {
     videos.find(v => v.slug?.toLowerCase() === slug) ||
     (initData.videos || []).find((v: any) => v.slug?.toLowerCase() === slug) ||
     (staticDataset?.videos || []).find(v => v.slug?.toLowerCase() === slug);
-  if (matchedVideo && matchedVideo.slug) {
-    return <Navigate to={`/videos/${matchedVideo.slug}`} replace />;
+  if (matchedVideo && (matchedVideo.slug || matchedVideo.id)) {
+    const targetSlug = normalizeUrlSlugSegment(matchedVideo.slug || matchedVideo.id);
+    if (targetSlug) return <Navigate to={`/videos/${targetSlug}`} replace />;
   }
 
   // 4. Check if slug matches a category -> Redirect to /category/:slug
   const allCandidateApps = apps.length > 50 ? apps : (staticDataset?.apps || apps);
+  const cleanCatSlug = sanitizeSlug(slug);
   const matchedCategory =
-    allCandidateApps.some(a => (a.category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-') === slug) ||
-    ['all-apps', 'games', 'apps', 'entertainment', 'arcade', 'board', 'casual'].includes(slug);
-  if (matchedCategory) {
-    return <Navigate to={`/category/${slug}`} replace />;
+    allCandidateApps.some(a => sanitizeSlug(a.category || '') === cleanCatSlug || (a.category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-') === slug) ||
+    ['all-apps', 'games', 'apps', 'entertainment', 'arcade', 'board', 'casual'].includes(cleanCatSlug);
+  if (matchedCategory && cleanCatSlug) {
+    return <Navigate to={`/category/${cleanCatSlug}`} replace />;
   }
 
   // 5. If data is still loading

@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { getOptimizedImageUrl, getOptimizedImageSrcSet } from '../../../seo/utils';
 import { preloadAppDetails } from '../../../lib/preloadHelper';
 import { categoryToSlug, isRootAllAppsCategory } from '../../../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../../../lib/urlNormalizer';
 
 export interface RelatedAppItem {
   id: string | number;
@@ -154,7 +155,7 @@ export const AppSimilarCarousel: React.FC<AppSimilarCarouselProps> = ({
           return (
             <Link
               key={`${relatedApp.id}-${index}`}
-              to={`/app/${relatedApp.slug}`}
+              to={`/app/${encodeURIComponent(normalizeUrlSlugSegment(String(relatedApp.slug || relatedApp.id || '')))}`}
               aria-label={relatedApp.name}
               onMouseEnter={() => preloadAppDetails(relatedApp.slug)}
               onFocus={() => preloadAppDetails(relatedApp.slug)}

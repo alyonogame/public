@@ -274,12 +274,12 @@ export default function AppDetails() {
 
   useEffect(() => {
     if (app?.slug && slug) {
-      const canonicalSlug = String(app.slug).trim().replace(/^\/+|\/+$/g, '');
+      const canonicalSlug = normalizeUrlSlugSegment(String(app.slug));
       const requestedSlug = String(slug).trim().replace(/^\/+|\/+$/g, '');
       if (
         canonicalSlug &&
         requestedSlug &&
-        canonicalSlug.toLowerCase() !== requestedSlug.toLowerCase() &&
+        canonicalSlug !== requestedSlug &&
         Boolean(resolveAppSlug(requestedSlug, [app]))
       ) {
         navigate(`/app/${canonicalSlug}`, { replace: true });
@@ -549,7 +549,7 @@ export default function AppDetails() {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {relatedNewsArticles.slice(0, 6).map((rn: any) => {
-                const rnSlug = String(rn.slug || rn.id || '').trim();
+                const rnSlug = normalizeUrlSlugSegment(rn.slug || rn.id);
                 const rnTitle = rn.title || 'News Article';
                 return (
                   <a

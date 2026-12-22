@@ -10,6 +10,7 @@ import { useData } from '../contexts/DataContextPublic';
 import { Link, useSearchParams } from 'react-router-dom';
 import Meta from '../components/Meta';
 import { normalizeNonWwwDomain } from '../lib/seoUtils';
+import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 import NewsCard from '../components/public/news/NewsCard';
 import NewsPagination from '../components/public/news/NewsPagination';
 import { getPlainTextSnippet } from '../components/public/news/newsUtils';
@@ -132,7 +133,7 @@ export default function NewsPage() {
 
   const handleShare = useCallback((item: any) => {
     const cleanOrigin = typeof window !== 'undefined' ? normalizeNonWwwDomain(window.location.origin) : '';
-    const url = `${cleanOrigin}/news/${item.slug || item.id}`;
+    const url = `${cleanOrigin}/news/${encodeURIComponent(normalizeUrlSlugSegment(item.slug || item.id))}`;
     if (navigator.share) {
       navigator.share({
         title: item.title,
@@ -184,7 +185,7 @@ export default function NewsPage() {
         "@type": "ListItem",
         "position": idx + 1,
         "name": item.title,
-        "url": `${origin}/news/${item.slug || item.id}`
+        "url": `${origin}/news/${encodeURIComponent(normalizeUrlSlugSegment(item.slug || item.id))}`
       }))
     }
   }), [origin, canonicalUrl, seoTitle, seoDescription, publicNewsList]);
@@ -197,7 +198,7 @@ export default function NewsPage() {
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": origin || "/"
+        "item": origin ? `${origin}/` : "/"
       },
       {
         "@type": "ListItem",
@@ -332,7 +333,7 @@ export default function NewsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {remainingNews.map((n: any) => {
               const nTitle = n.title || 'News Article';
-              const nSlug = String(n.slug || n.id || '').trim();
+              const nSlug = normalizeUrlSlugSegment(n.slug || n.id);
               return (
                 <Link
                   key={n.id || nSlug}
