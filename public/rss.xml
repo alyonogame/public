@@ -5,12 +5,28 @@
     <link>https://my.alyonogame.com/</link>
     <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Sun, 20 Dec 2026 11:08:38 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 22 Dec 2026 04:07:17 GMT</lastBuildDate>
     <image>
       <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
       <title><![CDATA[All Yono Game Updates]]></title>
       <link>https://my.alyonogame.com/</link>
     </image>
+    <item>
+      <title><![CDATA[GOLD RUMMY]]></title>
+      <link>https://my.alyonogame.com/app/gold-rummy</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/gold-rummy</guid>
+      <category><![CDATA[Yono Cards, All Apps]]></category>
+      <description><![CDATA[Gold Rummy v1.0.6 by Moonfrog Labs: 2-to-5 seat 13-card rules, 80-point scoring, 2G/3G play, 6 regional languages, and how to spot lookalikes.]]></description>
+      <pubDate>Tue, 22 Dec 2026 04:07:17 GMT</pubDate>
+    </item>
+    <item>
+      <title><![CDATA[1 2 3 RUMMY]]></title>
+      <link>https://my.alyonogame.com/app/1-2-3-rummy</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/1-2-3-rummy</guid>
+      <category><![CDATA[All Apps, Yono Cards]]></category>
+      <description><![CDATA[Read an overview of 123Rummy on All Yono Game: 3-stage rule drills, Best of Three and Triple Table modes, hand replay tools, and safety checks.]]></description>
+      <pubDate>Sun, 20 Dec 2026 11:59:53 GMT</pubDate>
+    </item>
     <item>
       <title><![CDATA[JAIHO 91]]></title>
       <link>https://my.alyonogame.com/app/jaiho-91</link>
@@ -98,14 +114,6 @@
       <category><![CDATA[All Apps, Yono Cards]]></category>
       <description><![CDATA[Rummy 77 latest 2026 review (v1.0.8). Explore its minimalist 13-card rummy table, Move Ledger lag tracker, Indian rummy rules, and safety tips.]]></description>
       <pubDate>Mon, 14 Dec 2026 08:56:06 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[1 2 3 RUMMY]]></title>
-      <link>https://my.alyonogame.com/app/1-2-3-rummy</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/1-2-3-rummy</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Read an overview of 123Rummy on All Yono Game: 3-stage rule drills, Best of Three and Triple Table modes, hand replay tools, and safety checks.]]></description>
-      <pubDate>Mon, 14 Dec 2026 08:51:40 GMT</pubDate>
     </item>
   </channel>
 </rss>
