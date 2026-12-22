@@ -16,18 +16,11 @@ import {
   isPublicReadyNews
 } from './lib/seoUtils';
 import { resolveAppSlug, SLUG_ALIAS_MAP } from './lib/slugResolver';
-import { normalizeUrlSlugSegment } from './lib/urlNormalizer';
 import { buildJsonLdSchema } from './seo/schemaBuilder';
 import { buildMetaTags } from './seo/metaBuilder';
 import { optimizeInitialDataForRoute } from './seo/initialDataOptimizer';
 import { getPagePreRender } from './seo/preRenderEngine';
-import {
-  getCriticalCss,
-  getCompiledViteCss,
-  GATEWAY_CSS_CLASS_SEED,
-  PUBLIC_INTERACTIVE_CSS_SEED,
-  GATEWAY_TURNSTILE_HEAD_TAGS
-} from './seo/criticalCss';
+import { getCriticalCss, getCompiledViteCss } from './seo/criticalCss';
 import { pruneCssForHtml } from './seo/cssPruner';
 import { getLocalFallbackReviewsForApp } from './seo/reviewFallback';
 
@@ -88,20 +81,14 @@ const getStaticData = () => {
 let cachedData: any = null;
 let lastFetchTime = 0;
 const CACHE_TTL = 300000; // 5 minutes (prevent quota exhaustion)
-const FORCE_REFRESH_COOLDOWN_MS = 3000;
-let lastForceRefreshTime = 0;
 let isFetchingStoreData = false;
-let inFlightStorePromise: Promise<any> | null = null;
 
 export function clearSeoCache() {
   cachedData = null;
   lastFetchTime = 0;
-  lastForceRefreshTime = 0;
 }
 
 async function doFetchStoreData() {
-  if (inFlightStorePromise) return inFlightStorePromise;
-  inFlightStorePromise = (async () => {
   const now = Date.now();
   let liveData: any = null;
   try {
@@ -240,19 +227,10 @@ async function doFetchStoreData() {
   cachedData = data;
   lastFetchTime = now;
   return data;
-  })().finally(() => {
-    inFlightStorePromise = null;
-  });
-  return inFlightStorePromise;
 }
 
-export async function fetchStoreData(forceRefresh = false) {
+export async function fetchStoreData() {
   const now = Date.now();
-  if (forceRefresh && (now - lastForceRefreshTime) > FORCE_REFRESH_COOLDOWN_MS) {
-    lastForceRefreshTime = now;
-    return await doFetchStoreData();
-  }
-
   const isStale = (now - lastFetchTime) > CACHE_TTL;
   const isSuperStale = (now - lastFetchTime) > (CACHE_TTL * 15);
 
@@ -385,12 +363,12 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     const newAppsList = apps.filter((a: any) => a.is_new === true || (a.is_new && a.is_new.booleanValue === true) || a.is_hot === true).slice(0, 20);
     collectionItems = (newAppsList.length > 0 ? newAppsList : apps.slice(0, 20)).map((a: any) => ({
       name: getField(a, 'name'),
-      url: `${baseOrigin}/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(a, 'slug') || getField(a, 'id')))}`,
+      url: `${baseOrigin}/app/${getField(a, 'slug')}`,
       image: getField(a, 'icon_url'),
       description: cleanSeoDescription(getField(a, 'seo_description') || getField(a, 'meta_description') || stripHtml(getField(a, 'description_html')).substring(0, 120))
     }));
     breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+      { name: 'Home', url: baseOrigin },
       { name: 'New Apps', url: `${baseOrigin}/new-apps` }
     ];
   } else if (cleanPathLower === '/categories') {
@@ -408,12 +386,12 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       const cMeta = getCategoryMetadata(cName, settings);
       return {
         name: cName,
-        url: `${baseOrigin}/category/${encodeURIComponent(cSlug)}`,
+        url: `${baseOrigin}/category/${cSlug}`,
         description: cleanSeoDescription(cMeta?.meta_description || '')
       };
     });
     breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+      { name: 'Home', url: baseOrigin },
       { name: 'Categories', url: `${baseOrigin}/categories` }
     ];
   } else if (cleanPathLower.startsWith('/category/') || cleanPathLower.startsWith('/categories/')) {
@@ -439,12 +417,12 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       });
     collectionItems = categoryApps.slice(0, 50).map((a: any) => ({
       name: getField(a, 'name'),
-      url: `${baseOrigin}/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(a, 'slug') || getField(a, 'id')))}`,
+      url: `${baseOrigin}/app/${getField(a, 'slug')}`,
       image: getField(a, 'icon_url'),
       description: cleanSeoDescription(getField(a, 'seo_description') || getField(a, 'meta_description') || stripHtml(getField(a, 'description_html')).substring(0, 120))
     }));
     breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+      { name: 'Home', url: baseOrigin },
       { name: 'Categories', url: `${baseOrigin}/categories` },
       { name: catName, url: customCanonicalUrl }
     ];
@@ -465,19 +443,19 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       return dateB - dateA;
     });
     collectionItems = sortedNews.slice(0, 30).map((n: any) => {
-      const nSlug = normalizeUrlSlugSegment(getField(n, 'slug') || getField(n, 'id'));
+      const nSlug = getField(n, 'slug') || getField(n, 'id');
       const rawImg = getField(n, 'og_image_url') || getField(n, 'image_url') || getField(n, 'logo_url') || getField(n, 'image');
       const card600 = rawImg ? optimizeImageUrl(rawImg, 600) : undefined;
       return {
         name: getField(n, 'title'),
-        url: `${baseOrigin}/news/${encodeURIComponent(nSlug)}`,
+        url: `${baseOrigin}/news/${nSlug}`,
         image: card600,
         preloadImage: card600,
         description: cleanSeoDescription(getField(n, 'seo_description') || getField(n, 'meta_description') || getField(n, 'description') || stripHtml(getField(n, 'content') || getField(n, 'description_html')).substring(0, 120))
       };
     });
     breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+      { name: 'Home', url: baseOrigin },
       { name: 'News', url: `${baseOrigin}/news` }
     ];
   } else if (cleanPathLower === '/videos') {
@@ -494,21 +472,21 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         v.is_draft !== true
     );
     collectionItems = publicVideos.slice(0, 30).map((v: any) => {
-      const vSlug = normalizeUrlSlugSegment(getField(v, 'slug') || getField(v, 'id'));
+      const vSlug = getField(v, 'slug') || getField(v, 'id');
       const rawUrl = getField(v, 'youtube_url') || getField(v, 'url', '');
       const ytMatch = String(rawUrl).match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([^&?\s]+)/);
       const ytId = ytMatch?.[1] || '';
       const rawThumb = getField(v, 'og_image_url') || getField(v, 'thumbnail_url') || getField(v, 'image_url') || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
       return {
         name: getField(v, 'title'),
-        url: `${baseOrigin}/videos/${encodeURIComponent(vSlug)}`,
+        url: `${baseOrigin}/videos/${vSlug}`,
         image: rawThumb || undefined,
         preloadImage: rawThumb || undefined,
         description: cleanSeoDescription(getField(v, 'description', ''))
       };
     });
     breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+      { name: 'Home', url: baseOrigin },
       { name: 'Videos', url: `${baseOrigin}/videos` }
     ];
   } else if (cleanPathLower.startsWith('/news/')) {
@@ -522,7 +500,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     });
 
     if (!newsItem && cleanNewsSlug) {
-      data = await fetchStoreData(true);
+      data = await doFetchStoreData();
       news = (data.news || []).filter((n: any) => isPublicReadyNews(n));
       newsItem = news.find((n: any) => {
         const nSlug = (getField(n, 'slug') || '').toLowerCase().trim();
@@ -539,7 +517,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         getField(newsItem, 'description') || 
         stripHtml(getField(newsItem, 'content') || getField(newsItem, 'description_html')).substring(0, 160)
       );
-      customCanonicalUrl = `${baseOrigin}/news/${encodeURIComponent(normalizeUrlSlugSegment(getField(newsItem, 'slug') || getField(newsItem, 'id')))}`;
+      customCanonicalUrl = `${baseOrigin}/news/${getField(newsItem, 'slug') || getField(newsItem, 'id')}`;
       pageType = 'news';
       targetNews = newsItem;
     } else {
@@ -550,20 +528,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   } else if (cleanPathLower.startsWith('/videos/') || cleanPathLower.startsWith('/video/')) {
     const slug = cleanPath.replace(/^\/videos?\//i, '').toLowerCase().trim().replace(/\/+$/, '');
-    const matchVideoBySlug = (list: any[]) =>
-      list.find((v: any) => {
-        const vSlug = (getField(v, 'slug') || '').toLowerCase().trim();
-        const vId = (getField(v, 'id') || '').toLowerCase().trim();
-        return (vSlug && vSlug === slug) || (vId && vId === slug);
-      });
-    let videoItem = matchVideoBySlug(videos);
-    if (!videoItem && slug) {
-      data = await fetchStoreData(true);
-      videos = (data.videos || []).filter(
-        (v: any) => v && v.sync_to_public !== false && v.sync_to_public !== 'false' && v.is_published !== false && v.is_draft !== true
-      );
-      videoItem = matchVideoBySlug(videos);
-    }
+    const videoItem = videos.find((v: any) => (getField(v, 'slug') || getField(v, 'id'))?.toLowerCase().trim() === slug);
     if (videoItem) {
       title = getField(videoItem, 'seo_title') || getField(videoItem, 'meta_title') || getField(videoItem, 'title');
       description = cleanSeoDescription(
@@ -571,7 +536,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         getField(videoItem, 'meta_description') ||
         getField(videoItem, 'description', '').substring(0, 160)
       );
-      customCanonicalUrl = `${baseOrigin}/videos/${encodeURIComponent(normalizeUrlSlugSegment(getField(videoItem, 'slug') || getField(videoItem, 'id')))}`;
+      customCanonicalUrl = `${baseOrigin}/videos/${getField(videoItem, 'slug') || getField(videoItem, 'id')}`;
       pageType = 'video';
       targetVideo = videoItem;
     } else {
@@ -629,32 +594,32 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
       description = getField(settings, 'safety_meta_description') || `Live verification, integrity hash checks, and safety ratings for catalog applications.`;
       customCanonicalUrl = `${baseOrigin}/safety-status`;
     }
-  } else if (cleanPathLower === '/moreinfo' || cleanPathLower.startsWith('/moreinfo/')) {
-    const parts = cleanPathLower.split('/').filter(Boolean);
-    const slug = parts.length > 1 ? parts[parts.length - 1] : '';
-    const app = slug ? resolveAppSlug(slug, apps) : null;
-    pageType = 'gateway';
-    description = 'Verification Portal';
+  } else if (cleanPathLower.startsWith('/moreinfo/')) {
+    const parts = cleanPathLower.split('/');
+    const slug = parts[parts.length - 1];
+    const app = resolveAppSlug(slug, apps);
     if (app) {
-      title = `Verification Portal — ${getField(app, 'name')}`;
+      title = `Verification Portal: ${getField(app, 'name')}`;
+      description = `Secure application verification portal.`;
+      customCanonicalUrl = `${baseOrigin}/app/${getField(app, 'slug')}`;
+      pageType = 'gateway';
       targetApp = app;
     } else {
-      title = 'Verification Portal';
       isNotFound = true;
+      pageType = '404';
     }
   } else if (cleanPathLower.startsWith('/app/')) {
     const appSlug = cleanPathLower.replace(/^\/app\//, '/').replace(/^\/|\/$/g, '');
     let app = resolveAppSlug(appSlug, apps);
     if (!app && appSlug) {
-      data = await fetchStoreData(true);
+      data = await doFetchStoreData();
       apps = (data.apps || []).filter((a: any) => isPublicReadyApp(a));
       app = resolveAppSlug(appSlug, apps);
     }
     if (app) {
-      const appSlugNorm = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
       title = getField(app, 'seo_title') || getField(app, 'meta_title') || getField(app, 'name');
       description = cleanSeoDescription(getField(app, 'seo_description') || getField(app, 'meta_description') || stripHtml(getField(app, 'description_html')).substring(0, 160));
-      customCanonicalUrl = `${baseOrigin}/app/${appSlugNorm}`;
+      customCanonicalUrl = `${baseOrigin}/app/${getField(app, 'slug')}`;
       pageType = 'app';
       targetApp = app;
     } else {
@@ -665,31 +630,18 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   } else {
     const appSlug = cleanPathLower.replace(/^\/|\/$/g, '');
-    let app = resolveAppSlug(appSlug, apps) || apps.find((a: any) => getField(a, 'slug')?.toLowerCase() === appSlug);
-    let newsItem = news.find((n: any) => getField(n, 'slug')?.toLowerCase() === appSlug);
-    let videoItem = videos.find((v: any) => getField(v, 'slug')?.toLowerCase() === appSlug);
-
-    if (!app && !newsItem && !videoItem && appSlug && !appSlug.includes('/')) {
-      data = await fetchStoreData(true);
-      apps = (data.apps || []).filter((a: any) => isPublicReadyApp(a));
-      news = (data.news || []).filter((n: any) => isPublicReadyNews(n));
-      videos = (data.videos || []).filter(
-        (v: any) => v && v.sync_to_public !== false && v.sync_to_public !== 'false' && v.is_published !== false && v.is_draft !== true
-      );
-      app = resolveAppSlug(appSlug, apps) || apps.find((a: any) => getField(a, 'slug')?.toLowerCase() === appSlug);
-      newsItem = news.find((n: any) => getField(n, 'slug')?.toLowerCase() === appSlug);
-      videoItem = videos.find((v: any) => getField(v, 'slug')?.toLowerCase() === appSlug);
-    }
+    const app = resolveAppSlug(appSlug, apps) || apps.find((a: any) => getField(a, 'slug')?.toLowerCase() === appSlug);
+    const newsItem = news.find((n: any) => getField(n, 'slug')?.toLowerCase() === appSlug);
+    const videoItem = videos.find((v: any) => getField(v, 'slug')?.toLowerCase() === appSlug);
 
     if (app) {
-      const appSlugClean = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
+      const appSlugClean = String(getField(app, 'slug') || '').trim().toLowerCase();
       title = getField(app, 'seo_title') || getField(app, 'meta_title') || getField(app, 'name');
       description = cleanSeoDescription(getField(app, 'seo_description') || getField(app, 'meta_description') || stripHtml(getField(app, 'description_html')).substring(0, 160));
       customCanonicalUrl = `${baseOrigin}/app/${appSlugClean}`;
       pageType = 'app';
       targetApp = app;
     } else if (newsItem) {
-      const newsSlugClean = normalizeUrlSlugSegment(getField(newsItem, 'slug') || getField(newsItem, 'id'));
       title = getField(newsItem, 'seo_title') || getField(newsItem, 'meta_title') || getField(newsItem, 'title');
       description = cleanSeoDescription(
         getField(newsItem, 'seo_description') ||
@@ -697,18 +649,17 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         getField(newsItem, 'description') ||
         stripHtml(getField(newsItem, 'content') || getField(newsItem, 'description_html')).substring(0, 160)
       );
-      customCanonicalUrl = `${baseOrigin}/news/${newsSlugClean}`;
+      customCanonicalUrl = `${baseOrigin}/news/${getField(newsItem, 'slug') || getField(newsItem, 'id')}`;
       pageType = 'news';
       targetNews = newsItem;
     } else if (videoItem) {
-      const videoSlugClean = normalizeUrlSlugSegment(getField(videoItem, 'slug') || getField(videoItem, 'id'));
       title = getField(videoItem, 'seo_title') || getField(videoItem, 'meta_title') || getField(videoItem, 'title');
       description = cleanSeoDescription(
         getField(videoItem, 'seo_description') ||
         getField(videoItem, 'meta_description') ||
         getField(videoItem, 'description', '').substring(0, 160)
       );
-      customCanonicalUrl = `${baseOrigin}/videos/${videoSlugClean}`;
+      customCanonicalUrl = `${baseOrigin}/videos/${getField(videoItem, 'slug') || getField(videoItem, 'id')}`;
       pageType = 'video';
       targetVideo = videoItem;
     } else {
@@ -719,42 +670,40 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     }
   }
 
-  if (isNotFound && pageType !== 'gateway') {
+  if (isNotFound) {
     title = `404 - Page Not Found`;
     description = `The requested page ${cleanPath} could not be found.`;
   }
 
-  if (pageType !== 'gateway') {
-    title = formatPageTitle(title, '', siteTitle);
-  }
+  title = formatPageTitle(title, '', siteTitle);
 
   let canonicalPath = urlPath;
   if (pageType === 'app' && targetApp) {
-    const appSlug = normalizeUrlSlugSegment(getField(targetApp, 'slug') || getField(targetApp, 'id'));
+    const appSlug = getField(targetApp, 'slug');
     if (appSlug) {
-      canonicalPath = `/app/${appSlug}`;
+      canonicalPath = `/app/${appSlug.replace(/^\/+|\/+$/g, '')}`;
     }
   } else if (pageType === 'news' && targetNews) {
-    const nSlug = normalizeUrlSlugSegment(getField(targetNews, 'slug') || getField(targetNews, 'id'));
+    const nSlug = getField(targetNews, 'slug') || getField(targetNews, 'id');
     if (nSlug) {
-      canonicalPath = `/news/${nSlug}`;
+      canonicalPath = `/news/${nSlug.replace(/^\/+|\/+$/g, '')}`;
     }
   } else if (pageType === 'video' && targetVideo) {
-    const vSlug = normalizeUrlSlugSegment(getField(targetVideo, 'slug') || getField(targetVideo, 'id'));
+    const vSlug = getField(targetVideo, 'slug') || getField(targetVideo, 'id');
     if (vSlug) {
-      canonicalPath = `/videos/${vSlug}`;
+      canonicalPath = `/videos/${vSlug.replace(/^\/+|\/+$/g, '')}`;
     }
   }
 
   let canonicalUrl = '';
   if (pageType === 'gateway' || isNotFound || isNoIndex) {
     canonicalUrl = '';
-  } else if (pageType === 'app' && targetApp && (getField(targetApp, 'slug') || getField(targetApp, 'id'))) {
-    canonicalUrl = getCleanCanonicalUrl(undefined, canonicalPath, baseOrigin);
+  } else if (pageType === 'app' && targetApp && getField(targetApp, 'slug')) {
+    const expectedAppSlug = String(getField(targetApp, 'slug')).trim().toLowerCase();
+    canonicalUrl = baseOrigin ? `${baseOrigin}/app/${expectedAppSlug}` : getCleanCanonicalUrl(undefined, `/app/${expectedAppSlug}`, baseOrigin);
   } else if (pageType === 'news' && targetNews) {
-    canonicalUrl = getCleanCanonicalUrl(undefined, canonicalPath, baseOrigin);
-  } else if (pageType === 'video' && targetVideo) {
-    canonicalUrl = getCleanCanonicalUrl(undefined, canonicalPath, baseOrigin);
+    const nSlug = getField(targetNews, 'slug') || getField(targetNews, 'id');
+    canonicalUrl = baseOrigin ? `${baseOrigin}/news/${nSlug}` : getCleanCanonicalUrl(undefined, `/news/${nSlug}`, baseOrigin);
   } else if (customCanonicalUrl) {
     canonicalUrl = getCleanCanonicalUrl(customCanonicalUrl, canonicalPath, baseOrigin);
   } else {
@@ -867,20 +816,10 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     .replace(/<script>window\.(?:__SSR_PATH__|__INITIAL_DATA__|__FULL_CSS_HREF__)[\s\S]*?<\/script>/gi, '')
     .replace(/<style\s+id=["']server-critical-css["']>[\s\S]*?<\/style>/gi, '');
 
-  if (pageType === 'gateway') {
-    finalHtml = finalHtml
-      .replace(/<link\s+[^>]*rel=["']search["'][^>]*\/?>/gi, '')
-      .replace(/<link\s+[^>]*href=["']https?:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|res\.cloudinary\.com)[^"']*["'][^>]*\/?>/gi, '')
-      .replace(/<noscript>\s*<link\s+[^>]*fonts\.googleapis\.com[^>]*\/?>\s*<\/noscript>/gi, '')
-      .replace(/<link\s+[^>]*rel=["']modulepreload["'][^>]*href=["'][^"']*(?:vendor-icons|App-)[^"']*["'][^>]*\/?>/gi, '');
-  }
-
   const bodyOpenTagMatch = finalHtml.match(/<body\b[^>]*>/i);
-  const routeCssScanHtml = pageType === 'gateway'
-    ? GATEWAY_CSS_CLASS_SEED
-    : preRenderedBody
-      ? `${bodyOpenTagMatch ? bodyOpenTagMatch[0] : ''}${preRenderedBody}${PUBLIC_INTERACTIVE_CSS_SEED}`
-      : '';
+  const routeCssScanHtml = preRenderedBody
+    ? `${bodyOpenTagMatch ? bodyOpenTagMatch[0] : ''}${preRenderedBody}`
+    : '';
 
   let extractedViteCssBlock = '';
   let deferredFullCssHref = '';
@@ -897,7 +836,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         finalHtml = finalHtml.replace(matchedAsset[0], '');
         const routeCss = routeCssScanHtml ? pruneCssForHtml(compiledCss, routeCssScanHtml) : compiledCss;
         extractedViteCssBlock = `<style id="vite-inline-css">${routeCss}</style>`;
-        if (pageType !== 'gateway' && routeCss.length < compiledCss.length) {
+        if (routeCss.length < compiledCss.length) {
           deferredFullCssHref = matchedAsset[1];
         }
       } else {
@@ -920,13 +859,13 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
         ? pruneCssForHtml(existingCssBody, routeCssScanHtml)
         : existingCssBody;
       const prunedTag = `<style id="vite-inline-css">${prunedCssBody}</style>`;
-      if (pageType !== 'gateway' && fullHrefAttr && fullHrefAttr[1] && prunedCssBody.length < existingCssBody.length) {
+      if (fullHrefAttr && fullHrefAttr[1] && prunedCssBody.length < existingCssBody.length) {
         deferredFullCssHref = fullHrefAttr[1];
       }
       if (existingStyleMatch.index !== undefined && initMarkerIdx !== -1 && existingStyleMatch.index > initMarkerIdx) {
         extractedViteCssBlock = prunedTag;
         finalHtml = finalHtml.replace(existingStyleMatch[0], '');
-      } else if (prunedCssBody.length < existingCssBody.length || pageType === 'gateway') {
+      } else if (prunedCssBody.length < existingCssBody.length) {
         finalHtml = finalHtml.replace(existingStyleMatch[0], () => prunedTag);
       }
     }
@@ -954,11 +893,7 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
 
   // Place inline/compiled CSS + critical CSS ahead of heavy JSON-LD structured data and window.__INITIAL_DATA__
   // so the browser builds the CSSOM immediately in the first TCP window before parsing JSON payloads.
-  const gatewayTurnstilePrefix =
-    pageType === 'gateway' && !/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/i.test(finalHtml)
-      ? `${GATEWAY_TURNSTILE_HEAD_TAGS}\n    `
-      : '';
-  const cssPrefix = `${gatewayTurnstilePrefix}${extractedViteCssBlock ? extractedViteCssBlock + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
+  const cssPrefix = `${extractedViteCssBlock ? extractedViteCssBlock + '\n    ' : ''}${criticalCss ? criticalCss + '\n    ' : ''}`;
   const structuredDataBlock = (!isNotFound && !isNoIndex && pageType !== 'gateway' && jsonLdSchema) ? `${jsonLdSchema}\n    ` : '';
   const trailingHeadPayload = `${cssPrefix}${structuredDataBlock}${initialDataScript}`;
   if (finalHtml.includes('<!--INITIAL_DATA_SCRIPT-->')) {

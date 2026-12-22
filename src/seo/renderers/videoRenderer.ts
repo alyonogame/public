@@ -1,6 +1,5 @@
 import { getField } from '../utils';
 import { escapeHtml } from './common';
-import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 function extractYoutubeId(urlStr: string): string {
   if (!urlStr) return '';
@@ -35,7 +34,7 @@ export function renderVideosList(videos: any[], _settings: any): string {
   let cards = '';
   safeVideos.forEach((v, idx) => {
     const title = getField(v, 'title');
-    const slug = normalizeUrlSlugSegment(getField(v, 'slug') || getField(v, 'id'));
+    const slug = getField(v, 'slug') || getField(v, 'id');
     const desc = getField(v, 'description', '');
     const videoUrl = getField(v, 'youtube_url') || getField(v, 'url', '');
     const videoId = extractYoutubeId(videoUrl);

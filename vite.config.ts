@@ -4,7 +4,6 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import {defineConfig, loadEnv} from 'vite';
-import { normalizeOrigin } from './src/lib/urlNormalizer';
 
 function adminAuthDevPlugin(env: Record<string, string>) {
   const devAdminSecret = crypto.randomBytes(32).toString('hex');
@@ -428,8 +427,7 @@ function adminAuthDevPlugin(env: Record<string, string>) {
           const staticData = fs.existsSync(staticPath) ? JSON.parse(fs.readFileSync(staticPath, 'utf8')) : {};
           const reqHostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000').split(',')[0].trim();
           const reqProto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
-          const rawConfiguredHost = (env.PUBLIC_DOMAIN || env.VITE_PUBLIC_DOMAIN || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim();
-          const configuredHost = rawConfiguredHost ? normalizeOrigin(rawConfiguredHost) : '';
+          const configuredHost = (env.PUBLIC_DOMAIN || env.VITE_PUBLIC_DOMAIN || process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || '').trim().replace(/\/+$/, '');
           const HOST = configuredHost || `${reqProto}://${reqHostHeader}`;
 
           if (req.url === '/robots.txt') {
@@ -1330,12 +1328,6 @@ export default defineConfig(({mode}) => {
           replacement: fs.existsSync(path.resolve(__dirname, 'src/lib/routePreloader.ts'))
             ? path.resolve(__dirname, 'src/lib/routePreloader.ts')
             : path.resolve(__dirname, 'src/lib/dummyRoutePreloader.ts')
-        },
-        { 
-          find: /.*\/pages\/GatewayPage$/, 
-          replacement: fs.existsSync(path.resolve(__dirname, 'src/pages/GatewayPage.tsx')) 
-            ? path.resolve(__dirname, 'src/pages/GatewayPage.tsx') 
-            : path.resolve(__dirname, 'src/lib/dummyComponent.tsx') 
         },
         { 
           find: /.*\/lib\/adminCommunityFirebase$/, 

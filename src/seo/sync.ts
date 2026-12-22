@@ -2,12 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import { getRawFirebaseConfig, parseFirestoreDoc } from './firebaseConfig';
 import { formatPageTitle, cleanSettingsMetaTitles, isPublicReadyApp, isPublicReadyNews } from '../lib/seoUtils';
-import { normalizeUrlSlugSegment } from '../lib/urlNormalizer';
 
 function cleanItemSeo(item: any): any {
   if (!item || typeof item !== 'object') return item;
   if (typeof item.slug === 'string') {
-    item.slug = normalizeUrlSlugSegment(item.slug);
+    item.slug = item.slug.trim().replace(/^\/+|\/+$/g, '');
   }
   if (typeof item.id === 'string') {
     item.id = item.id.trim();

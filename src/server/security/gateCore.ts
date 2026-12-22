@@ -173,7 +173,7 @@ async function runRedisPipeline(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
+  const timer = setTimeout(() => controller.abort(), 1500);
   try {
     const endpoint = url.endsWith('/') ? `${url}pipeline` : `${url}/pipeline`;
     const res = await fetch(endpoint, {
@@ -999,11 +999,18 @@ async function recordSoftStrike(
   }
 }
 
-function parseSignalModesJson(raw: unknown): Record<string, SignalMode> {
+async function getSignalModes(
+  env: Record<string, string | undefined>
+): Promise<Record<string, SignalMode>> {
+  const now = Date.now();
+  if (cachedSignalModes && now < cachedSignalModes.expiresAt) {
+    return cachedSignalModes.modes;
+  }
   const modes = { ...DEFAULT_SIGNAL_MODES };
-  if (typeof raw === 'string' && raw) {
+  const pipe = await runRedisPipeline([['GET', 'cfg:signal_modes']], env);
+  if (pipe.ok && typeof pipe.results[0] === 'string' && pipe.results[0]) {
     try {
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(pipe.results[0]);
       if (parsed && typeof parsed === 'object') {
         for (const [k, v] of Object.entries(parsed)) {
           if (v === 'enforce' || v === 'shadow') {
@@ -1015,18 +1022,6 @@ function parseSignalModesJson(raw: unknown): Record<string, SignalMode> {
       // Keep default signal modes
     }
   }
-  return modes;
-}
-
-async function getSignalModes(
-  env: Record<string, string | undefined>
-): Promise<Record<string, SignalMode>> {
-  const now = Date.now();
-  if (cachedSignalModes && now < cachedSignalModes.expiresAt) {
-    return cachedSignalModes.modes;
-  }
-  const pipe = await runRedisPipeline([['GET', 'cfg:signal_modes']], env);
-  const modes = parseSignalModesJson(pipe.ok ? pipe.results[0] : null);
   cachedSignalModes = { modes, expiresAt: now + 30000 };
   return modes;
 }
@@ -1204,8 +1199,6 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
   const did = await verifyDidCookie(ctx.headers['cookie'], ctx.env);
   const setCookieHeader: string | undefined = undefined;
 
-  const needSignalModesFetch = !cachedSignalModes || Date.now() >= cachedSignalModes.expiresAt;
-
   if (did) {
     const cachedUntil = isolateQuarantineCache.get(did) ?? 0;
     if (cachedUntil > Date.now()) {
@@ -1216,30 +1209,22 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
       isolateQuarantineCache.delete(did);
     }
 
-    const g2Commands: (string | number)[][] = [
-      ['GET', `quarantine:${did}`],
-      ['GET', `softcool:did:${did}`],
-      ['INCR', `burst2s:did:${did}`],
-      ['PEXPIRE', `burst2s:did:${did}`, CLEARANCE_BURST.hardWindowMs],
-      ['INCR', `burst10s:did:${did}`],
-      ['EXPIRE', `burst10s:did:${did}`, CLEARANCE_BURST.softWindowS],
-    ];
-    if (needSignalModesFetch) {
-      g2Commands.push(['GET', 'cfg:signal_modes']);
-    }
-
-    const g2Pipe = await runRedisPipeline(g2Commands, ctx.env);
+    const g2Pipe = await runRedisPipeline(
+      [
+        ['GET', `quarantine:${did}`],
+        ['GET', `softcool:did:${did}`],
+        ['INCR', `burst2s:did:${did}`],
+        ['PEXPIRE', `burst2s:did:${did}`, CLEARANCE_BURST.hardWindowMs],
+        ['INCR', `burst10s:did:${did}`],
+        ['EXPIRE', `burst10s:did:${did}`, CLEARANCE_BURST.softWindowS],
+      ],
+      ctx.env
+    );
     if (!g2Pipe.ok) {
       emitGateCounter(ctx.env, 'G2', 'redis_error', 'fail', family);
       return softRetryResponse();
     } else {
       const [quarantineVal, softCoolVal, burst2s, , burst10s] = g2Pipe.results;
-      if (needSignalModesFetch) {
-        cachedSignalModes = {
-          modes: parseSignalModesJson(g2Pipe.results[6]),
-          expiresAt: Date.now() + 30000,
-        };
-      }
       if (quarantineVal === '1') {
         isolateQuarantineCache.set(did, Date.now() + 60_000);
         emitGateCounter(ctx.env, 'G2', 'quarantine_did', 'fail', family);
@@ -1261,29 +1246,21 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
       }
     }
   } else {
-    const g2Commands: (string | number)[][] = [
-      ['GET', `netcool:${netKey}`],
-      ['INCR', `burst2s:net:${netKey}`],
-      ['PEXPIRE', `burst2s:net:${netKey}`, CLEARANCE_BURST.hardWindowMs],
-      ['INCR', `burst10s:net:${netKey}`],
-      ['EXPIRE', `burst10s:net:${netKey}`, CLEARANCE_BURST.softWindowS],
-    ];
-    if (needSignalModesFetch) {
-      g2Commands.push(['GET', 'cfg:signal_modes']);
-    }
-
-    const g2Pipe = await runRedisPipeline(g2Commands, ctx.env);
+    const g2Pipe = await runRedisPipeline(
+      [
+        ['GET', `netcool:${netKey}`],
+        ['INCR', `burst2s:net:${netKey}`],
+        ['PEXPIRE', `burst2s:net:${netKey}`, CLEARANCE_BURST.hardWindowMs],
+        ['INCR', `burst10s:net:${netKey}`],
+        ['EXPIRE', `burst10s:net:${netKey}`, CLEARANCE_BURST.softWindowS],
+      ],
+      ctx.env
+    );
     if (!g2Pipe.ok) {
       emitGateCounter(ctx.env, 'G2', 'redis_error', 'fail', family);
       return softRetryResponse();
     } else {
       const [netCoolVal, burst2s, , burst10s] = g2Pipe.results;
-      if (needSignalModesFetch) {
-        cachedSignalModes = {
-          modes: parseSignalModesJson(g2Pipe.results[5]),
-          expiresAt: Date.now() + 30000,
-        };
-      }
       if (netCoolVal === '1') {
         emitGateCounter(ctx.env, 'G2', 'netcool', 'fail', family);
         return softRetryResponse();
@@ -1663,15 +1640,8 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
   // Gate G6 — Nonce Burn FIRST, Then Turnstile siteverify
   // --------------------------------------------------------------------------
   // 1. Burn nonce in Upstash Redis: SET nonce:<nid> 1 EX 150 NX
-  //    Batch read-only G7 pause/daily-cap GETs in the exact same pipeline to eliminate
-  //    one full sequential Redis HTTP round-trip while preserving strict G6->G7 ordering.
-  const dateStamp = getUtcDateStamp();
   const burnPipe = await runRedisPipeline(
-    [
-      ['SET', `nonce:${nid}`, '1', 'EX', NONCE_BURN_TTL_S, 'NX'],
-      ['GET', `paused:${appId}`],
-      ['GET', `issued:${appId}:${dateStamp}`],
-    ],
+    [['SET', `nonce:${nid}`, '1', 'EX', NONCE_BURN_TTL_S, 'NX']],
     ctx.env
   );
   if (!burnPipe.ok) {
@@ -1684,7 +1654,6 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
     await recordHardFailure(did, netKey, ctx.env, false);
     return paddedHard404Response();
   }
-  const [, prefetchedPaused, prefetchedIssuedToday] = burnPipe.results;
 
   // 2. Turnstile siteverify (§5.7 G6 — Mandatory server-side verification with Cloudflare)
   const expectedCfAuthSecret = (ctx.env.X_CF_AUTH_SECRET || '').trim();
@@ -1852,23 +1821,34 @@ export async function handleSessionClearance(ctx: GateRequestContext): Promise<G
   // --------------------------------------------------------------------------
   // Gate G7 — Late Decrypt & Dispatch (< 0.5 ms)
   // --------------------------------------------------------------------------
+  const dateStamp = getUtcDateStamp();
   const dailyCap = Number(ctx.env.APP_DAILY_ISSUE_CAP ?? APP_DAILY_ISSUE_CAP_DEFAULT);
 
-  if (
-    prefetchedPaused === '1' ||
-    prefetchedPaused === 'true' ||
-    (dailyCap > 0 && Number(prefetchedIssuedToday ?? 0) >= dailyCap)
-  ) {
-    emitGateCounter(ctx.env, 'G7', 'paused_or_capped', 'fail', family);
-    return {
-      status: 200,
-      headers: baseSecurityHeaders(setCookieHeader),
-      body: JSON.stringify({
-        status: 'unavailable',
-        message:
-          'The package link is currently not available. It will be updated soon by the admin.',
-      }),
-    };
+  const g7Check = await runRedisPipeline(
+    [
+      ['GET', `paused:${appId}`],
+      ['GET', `issued:${appId}:${dateStamp}`],
+    ],
+    ctx.env
+  );
+  if (g7Check.ok) {
+    const [isPaused, issuedToday] = g7Check.results;
+    if (
+      isPaused === '1' ||
+      isPaused === 'true' ||
+      (dailyCap > 0 && Number(issuedToday ?? 0) >= dailyCap)
+    ) {
+      emitGateCounter(ctx.env, 'G7', 'paused_or_capped', 'fail', family);
+      return {
+        status: 200,
+        headers: baseSecurityHeaders(setCookieHeader),
+        body: JSON.stringify({
+          status: 'unavailable',
+          message:
+            'The package link is currently not available. It will be updated soon by the admin.',
+        }),
+      };
+    }
   }
 
   const resolved = await resolveDestinationUrl(appId, ctx.env);

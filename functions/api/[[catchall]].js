@@ -1,7 +1,6 @@
 import { handleSessionInit, handleSessionClearance } from '../../src/server/security/gateCore';
 import { HARD_RESPONSE_STATUS, HARD_RESPONSE_BODY } from '../../src/lib/gateConfig';
 import { resolveAppSlug } from '../../src/lib/slugResolver';
-import { normalizeUrlSlugSegment } from '../../src/lib/urlNormalizer';
 import { encryptAesGcmV2, decryptVaultValue } from '../../src/server/crypto';
 import { safeEncrypt, safeDecrypt, getAesSecret } from '../../src/lib/cryptoUtils';
 import {
@@ -1216,15 +1215,13 @@ export async function onRequest(context) {
   };
 
   // Edge Public Catalog & Settings Loader (uses synced staticData.json as source of truth and filters out unpublished/admin-only apps)
-  const loadEdgePublicCatalog = async (forceRefresh = false) => {
+  const loadEdgePublicCatalog = async () => {
     const now = Date.now();
-    const cached = globalThis.__EDGE_PUBLIC_CATALOG_CACHE__;
     if (
-      cached &&
-      now < cached.expiresAt &&
-      (!forceRefresh || now - (cached.fetchedAt || 0) < 3_000)
+      globalThis.__EDGE_PUBLIC_CATALOG_CACHE__ &&
+      now < globalThis.__EDGE_PUBLIC_CATALOG_CACHE__.expiresAt
     ) {
-      return cached;
+      return globalThis.__EDGE_PUBLIC_CATALOG_CACHE__;
     }
 
     let apps = Array.isArray(staticData?.apps) ? staticData.apps.filter(isEdgePublicReadyApp) : [];
@@ -1245,16 +1242,14 @@ export async function onRequest(context) {
     const cfg = getEdgeFirestoreConfig();
     if (cfg.configured) {
       try {
-        const [setDoc, pubSetDoc, metaDoc, c0, c1, c2, secDoc, newsDoc, videosDoc] = await Promise.all([
+        const readAppsFromFirestore = apps.length === 0;
+        const [setDoc, pubSetDoc, c0, c1, c2, secDoc] = await Promise.all([
           edgeReadDoc('store_data', 'settings').catch(() => ({ exists: false, data: null })),
           edgeReadDoc('store_data', 'public_settings').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'apps_meta').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'apps_chunk_0').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'apps_chunk_1').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'apps_chunk_2').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'secure_links').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'news').catch(() => ({ exists: false, data: null })),
-          edgeReadDoc('store_data', 'videos').catch(() => ({ exists: false, data: null })),
+          readAppsFromFirestore ? edgeReadDoc('store_data', 'apps_chunk_0').catch(() => ({ exists: false, data: null })) : Promise.resolve({ exists: false, data: null }),
+          readAppsFromFirestore ? edgeReadDoc('store_data', 'apps_chunk_1').catch(() => ({ exists: false, data: null })) : Promise.resolve({ exists: false, data: null }),
+          readAppsFromFirestore ? edgeReadDoc('store_data', 'apps_chunk_2').catch(() => ({ exists: false, data: null })) : Promise.resolve({ exists: false, data: null }),
+          readAppsFromFirestore ? edgeReadDoc('store_data', 'secure_links').catch(() => ({ exists: false, data: null })) : Promise.resolve({ exists: false, data: null }),
         ]);
 
         const CLEARABLE_LEGAL_KEYS = new Set([
@@ -1295,77 +1290,52 @@ export async function onRequest(context) {
           settings = mergeDefinedSettings(settings, setDoc.data);
         }
 
-        const fsApps = [];
-        for (const chunk of [c0, c1, c2]) {
-          if (chunk?.exists && Array.isArray(chunk.data?.items)) {
-            fsApps.push(...chunk.data.items);
-          }
-        }
-        const rawNumChunks = Number(metaDoc?.data?.numChunks || 0);
-        const totalChunks = Number.isFinite(rawNumChunks) && rawNumChunks > 3 ? Math.min(rawNumChunks, 16) : 0;
-        if (totalChunks > 3) {
-          const extraChunkReads = [];
-          for (let i = 3; i < totalChunks; i++) {
-            extraChunkReads.push(edgeReadDoc('store_data', `apps_chunk_${i}`).catch(() => ({ exists: false, data: null })));
-          }
-          const extraChunks = await Promise.all(extraChunkReads);
-          for (const chunk of extraChunks) {
+        if (readAppsFromFirestore) {
+          const fsApps = [];
+          for (const chunk of [c0, c1, c2]) {
             if (chunk?.exists && Array.isArray(chunk.data?.items)) {
               fsApps.push(...chunk.data.items);
             }
           }
-        } else if (!metaDoc?.exists && c2?.exists && Array.isArray(c2.data?.items) && c2.data.items.length > 0) {
-          for (let i = 3; i < 8; i++) {
-            const nextChunk = await edgeReadDoc('store_data', `apps_chunk_${i}`).catch(() => ({ exists: false, data: null }));
-            if (!nextChunk?.exists || !Array.isArray(nextChunk.data?.items) || nextChunk.data.items.length === 0) break;
-            fsApps.push(...nextChunk.data.items);
+          if (fsApps.length > 0) {
+            apps = fsApps.filter(isEdgePublicReadyApp);
           }
-        }
 
-        if (fsApps.length > 0) {
-          apps = fsApps.filter(isEdgePublicReadyApp);
-        }
-        if (newsDoc?.exists && Array.isArray(newsDoc.data?.items) && newsDoc.data.items.length > 0) {
-          news = newsDoc.data.items.filter(isEdgePublicReadyItem);
-        }
-        if (videosDoc?.exists && Array.isArray(videosDoc.data?.items) && videosDoc.data.items.length > 0) {
-          videos = videosDoc.data.items.filter(isEdgePublicReadyItem);
-        }
-
-        // Prime RAM vault links for instant Gate G7 resolution on this isolate
-        if (secDoc?.exists && secDoc.data) {
-          const secItems = Array.isArray(secDoc.data.items)
-            ? secDoc.data.items
-            : secDoc.data.links || secDoc.data;
-          if (Array.isArray(secItems)) {
-            for (const item of secItems) {
-              if (!item || typeof item !== 'object') continue;
-              const rawLink = item.more_information_url || item.download_url || item.link || item.url;
-              if (typeof rawLink === 'string' && isValidDestinationUrl(rawLink, env)) {
-                if (item.id) setRamVaultLink(String(item.id), rawLink, env);
-                if (item.slug) setRamVaultLink(String(item.slug), rawLink, env);
+          // Prime RAM vault links for instant Gate G7 resolution on this isolate
+          if (secDoc?.exists && secDoc.data) {
+            const secItems = Array.isArray(secDoc.data.items)
+              ? secDoc.data.items
+              : secDoc.data.links || secDoc.data;
+            if (Array.isArray(secItems)) {
+              for (const item of secItems) {
+                if (!item || typeof item !== 'object') continue;
+                const rawLink = item.more_information_url || item.download_url || item.link || item.url;
+                if (typeof rawLink === 'string' && isValidDestinationUrl(rawLink, env)) {
+                  if (item.id) setRamVaultLink(String(item.id), rawLink, env);
+                  if (item.slug) setRamVaultLink(String(item.slug), rawLink, env);
+                }
               }
-            }
-          } else if (secItems && typeof secItems === 'object') {
-            for (const [k, v] of Object.entries(secItems)) {
-              if (typeof v === 'string' && isValidDestinationUrl(v, env)) {
-                setRamVaultLink(k, v, env);
+            } else if (secItems && typeof secItems === 'object') {
+              for (const [k, v] of Object.entries(secItems)) {
+                if (typeof v === 'string' && isValidDestinationUrl(v, env)) {
+                  setRamVaultLink(k, v, env);
+                }
               }
             }
           }
-        }
 
-        for (const appItem of apps) {
-          if (!appItem || typeof appItem !== 'object') continue;
-          const rawLink =
-            appItem.more_information_url ||
-            appItem.download_url ||
-            appItem.link ||
-            appItem.url;
-          if (typeof rawLink === 'string' && isValidDestinationUrl(rawLink, env)) {
-            if (appItem.id) setRamVaultLink(String(appItem.id), rawLink, env);
-            if (appItem.slug) setRamVaultLink(String(appItem.slug), rawLink, env);
-            if (appItem.serial_number) setRamVaultLink(String(appItem.serial_number), rawLink, env);
+          for (const appItem of apps) {
+            if (!appItem || typeof appItem !== 'object') continue;
+            const rawLink =
+              appItem.more_information_url ||
+              appItem.download_url ||
+              appItem.link ||
+              appItem.url;
+            if (typeof rawLink === 'string' && isValidDestinationUrl(rawLink, env)) {
+              if (appItem.id) setRamVaultLink(String(appItem.id), rawLink, env);
+              if (appItem.slug) setRamVaultLink(String(appItem.slug), rawLink, env);
+              if (appItem.serial_number) setRamVaultLink(String(appItem.serial_number), rawLink, env);
+            }
           }
         }
       } catch (_) {}
@@ -1431,7 +1401,6 @@ export async function onRequest(context) {
       settings: publicSettings,
       news,
       videos,
-      fetchedAt: now,
       expiresAt: now + (sanitizedApps.length > 0 ? 60_000 : 10_000),
     };
     globalThis.__EDGE_PUBLIC_CATALOG_CACHE__ = snapshot;
@@ -1440,46 +1409,16 @@ export async function onRequest(context) {
 
   // 6. Public APIs (Catalog, App Details, Settings, News, Videos) with Firestore Edge Fallback
   if (url.pathname.startsWith('/api/v1/public/app/')) {
-    const rawSlug = url.pathname.replace(/^\/api\/v1\/public\/app\//, '').replace(/\/+$/, '').trim();
-    const clean = normalizeUrlSlugSegment(rawSlug);
-    const findAppInList = (list) =>
-      list.find((a) => {
-        const s = normalizeUrlSlugSegment(String(a.slug || a.id || ''));
+    const rawSlug = url.pathname.replace(/^\/api\/v1\/public\/app\//, '').trim();
+    const clean = decodeURIComponent(rawSlug).toLowerCase().trim();
+    const catalog = await loadEdgePublicCatalog();
+    const apps = catalog.apps;
+    const app =
+      apps.find((a) => {
+        const s = String(a.slug || a.id || '').toLowerCase().trim();
         return s === clean;
-      }) || resolveAppSlug(clean || rawSlug, list);
-    let catalog = await loadEdgePublicCatalog();
-    let apps = catalog.apps;
-    let app = findAppInList(apps);
-    if (!app && clean) {
-      catalog = await loadEdgePublicCatalog(true);
-      apps = catalog.apps;
-      app = findAppInList(apps);
-    }
+      }) || resolveAppSlug(clean, apps);
     if (app) {
-      const isMinimal = url.searchParams.get('minimal') === '1' || url.searchParams.get('minimal') === 'true';
-      if (isMinimal) {
-        return new Response(
-          JSON.stringify({
-            status: 'OK',
-            app: {
-              id: app.id,
-              name: app.name,
-              slug: typeof app.slug === 'string' ? app.slug.trim() : app.slug,
-              icon_url: app.icon_url || '',
-              version: app.version || '',
-              is_coming_soon: Boolean(app.is_coming_soon),
-              safety_status: app.safety_status || '',
-            },
-          }),
-          {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'public, max-age=300, s-maxage=3600',
-            },
-          }
-        );
-      }
       const sanitizedApp = { ...app };
       for (const key of [
         'more_information_url',
@@ -1544,10 +1483,7 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === '/api/v1/public/videos') {
-    let catalog = await loadEdgePublicCatalog();
-    if (catalog.videos.length === 0) {
-      catalog = await loadEdgePublicCatalog(true);
-    }
+    const catalog = await loadEdgePublicCatalog();
     return new Response(JSON.stringify({ status: 'OK', videos: catalog.videos }), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -1689,21 +1625,24 @@ export async function onRequest(context) {
   }
 
   if (url.pathname.startsWith('/api/v1/public/news/')) {
-    const rawSlug = url.pathname.replace(/^\/api\/v1\/public\/news\//, '').replace(/\/+$/, '').trim();
-    const clean = normalizeUrlSlugSegment(rawSlug);
-    const findNewsInList = (list) =>
-      list.find((n) => {
-        if (!n || n.sync_to_public === false) return false;
-        const s = normalizeUrlSlugSegment(String(n.slug || n.id || ''));
-        const id = normalizeUrlSlugSegment(String(n.id || ''));
-        return Boolean(clean) && (s === clean || id === clean);
-      });
-    let catalog = await loadEdgePublicCatalog();
-    let item = findNewsInList(catalog.news);
-    if (!item && clean) {
-      catalog = await loadEdgePublicCatalog(true);
-      item = findNewsInList(catalog.news);
+    const rawSlug = url.pathname.replace(/^\/api\/v1\/public\/news\//, '').trim();
+    const clean = decodeURIComponent(rawSlug).toLowerCase().trim();
+    let newsList = Array.isArray(staticData?.news) ? staticData.news : [];
+    const cfg = getEdgeFirestoreConfig();
+    if (cfg.configured) {
+      try {
+        const newsSnap = await edgeReadDoc('store_data', 'news');
+        if (newsSnap.exists && Array.isArray(newsSnap.data?.items) && newsSnap.data.items.length > 0) {
+          newsList = newsSnap.data.items;
+        }
+      } catch (_) {}
     }
+    const item = newsList.find((n) => {
+      if (!n || n.sync_to_public === false) return false;
+      const s = String(n.slug || n.id || '').toLowerCase().trim();
+      const id = String(n.id || '').toLowerCase().trim();
+      return s === clean || id === clean;
+    });
     if (item) {
       return new Response(JSON.stringify({ status: 'OK', news: item }), {
         status: 200,

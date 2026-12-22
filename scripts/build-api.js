@@ -40,16 +40,8 @@ if (startIdx !== -1) {
     content = prelude + body;
 }
 
-// 3. Replace server lifecycle & app.listen with module.exports for Vercel
-const serverCutMarkers = [
-    'let activeServer: any = null;',
-    'const bindServer = () => {',
-    'const server = app.listen'
-];
-const listenStartIdx = serverCutMarkers
-    .map((marker) => content.indexOf(marker))
-    .filter((idx) => idx !== -1)
-    .sort((a, b) => a - b)[0] ?? -1;
+// 3. Replace app.listen with module.exports for Vercel
+const listenStartIdx = content.indexOf('const server = app.listen');
 if (listenStartIdx !== -1) {
     content = content.substring(0, listenStartIdx) + '\nmodule.exports = app;\n';
 }
@@ -68,11 +60,8 @@ if (vIdx !== -1 && eIdx !== -1) {
 fs.writeFileSync('api_temp.ts', content);
 fs.mkdirSync('api', { recursive: true });
 console.log("Compiling api_temp.ts to api/index.js...");
-try {
-    execSync('npx esbuild api_temp.ts --bundle --platform=node --format=cjs --define:import.meta.env=process.env --log-override:empty-import-meta=silent --packages=external --minify --outfile=api/index.js', { stdio: 'inherit' });
-    console.log("api/index.js generated successfully.");
-} finally {
-    if (fs.existsSync('api_temp.ts')) {
-        fs.unlinkSync('api_temp.ts');
-    }
+execSync('npx esbuild api_temp.ts --bundle --platform=node --format=cjs --define:import.meta.env=process.env --log-override:empty-import-meta=silent --packages=external --minify --outfile=api/index.js', { stdio: 'inherit' });
+console.log("api/index.js generated successfully.");
+if (fs.existsSync('api_temp.ts')) {
+    fs.unlinkSync('api_temp.ts');
 }

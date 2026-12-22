@@ -5,13 +5,6 @@
   "outputDirectory": "dist",
   "buildCommand": "npm run build",
   "regions": ["bom1"],
-  "redirects": [
-    {
-      "source": "/:path+/",
-      "destination": "/:path+",
-      "permanent": true
-    }
-  ],
   "rewrites": [
     {
       "source": "/public/backup-data",
@@ -22,12 +15,8 @@
       "destination": "/api/index"
     },
     {
-      "source": "/moreinfo",
-      "destination": "/gateway.html"
-    },
-    {
       "source": "/moreinfo/(.*)",
-      "destination": "/gateway.html"
+      "destination": "/"
     },
     {
       "source": "/(.*)",
