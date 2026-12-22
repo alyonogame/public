@@ -25,10 +25,10 @@ export function decryptLinks(ciphertext: string, secretKey?: string): Record<str
 }
 
 export function generateSecureVaultFile(c: string, ts?: string): string {
-  const defTs = "v2.ymej1SXjYj-BzcDP.SKrKf5KrC8nSj332GCi4oiyy754T7WEwX8kJ-upwfjNQzuexcIflF4m9ITbwS4T0c4A";
+  const defTs = "v2.xJWoujCCBgvYY5-V.7RjG04xMnRi0Na_coFia-K5wvFwZt3r6fTl5DFcHP00gZowMWCkhR-iKukfuR64D2lc";
   return `export { getEnvSecretKeys, getAesSecret, encryptData, decryptData, safeEncrypt, safeDecrypt } from './cryptoUtils';\nexport const ENCRYPTED_LINKS = ${JSON.stringify(String(c || '').trim())};\nexport const ENCRYPTED_VAULT = ENCRYPTED_LINKS;\nexport const ENCRYPTED_TURNSTILE_SECRET = ${JSON.stringify(String(ts || defTs).trim())};\n`;
 }
 
-export const ENCRYPTED_LINKS = "v2.y2K_2dBUMZuzItAg.TorMN5A3pHqsJDbzO9fZ9Z-42682O_hy9a0dOx1TipUcMGe7p1_pqfD2S2K4RGM_m5Y39RBFhujBfiPLBXodO5KmOGQO2eYxdPXy9o3S6TwvbsJ8mdw10gfLHyQPM2yaUltTNLrJQ9BtKwZjg-HdFhXfx7nuqI0nrDjDOsPp0XFw8Y5AfKgG_etFsyOZ175VqiuqsV17hz4KPjdH9X4kgPr6huJCvhP8MuVwzOCDbMC2awZEIcO5qudq03WZYsqZ-JPNciaY8yQrPMYwh9JmrEwmSsPHdHUKApO10z0r_rEOt8JQfGpqowDWjv5hzbDDjFF_5lhM4om7NmvouVD4b6Ih-46n35XXdh9LgO1vtG2MotU3UqvrhJ7UvDBbB651d1tabOhK0uoxXiV2Gbriw0KJ5x6xGCxt2_woFZSy_fQTox-BXeJkhQPptmUY8xc8wjIn7mVcn0F9NwT_p6ywuto6xZYlPYT9ptYZZgato7hUNPTO0x6VCJEZhBPFHZwB172ecuLeF1TJDxWjcIzak8zhcP562kRXQq7gRJEHysqKLcNpU1lnCCzF53QwrHCGeGNJJgW_H966PZxQ8oZ_5g0K9REBFww";
+export const ENCRYPTED_LINKS = "v2.ZdYfFvEakdBik77j.Yna6guTTgHxXrQJLuSRnN0CICDf5hLNcOdwwgzoz-IXyBNMZzqoVY8AZ1Xo-AQegl3UnAuhf72sY8MSEB239qRemYuJ44Le_Xa_PQnDGkNjEP3npZgmiXkoKpiWV7Qty4Ail2nJGA06BlUygWSZzryQ-EQHsYSbi3NyI9UoXus60_vsINCnVMcwiu6JlytCH31CpypmXaOfJ_H90xxi7M2kBkjt0TM1LnyL0aY4NP_8w8KDpyS2Iq7CAtrz-GClwtkC3Ky_msRmndf16d79XPUHIVxuG0Jn4fKkDlykYbdcFrZ4d7c9XRQbwWObpj3HBJwX5f0c0OKSX071Pl03Y-d-bDq7DfHijlkmHKGDf-_EFLXrybQVOZaUklrWsOrLjwOuGTEcfD2ts4KV-cK5PQLgCF48UZf0cxT6CWkWEHqjAfxTWf5hLik5ICn7iIpSvUwFtEZjn4fPyWe-es17Sl-tNdWdc3JTFZWIkofoEwhOd62XvdRG77Ham6uazhIW_NkWuH4ampfW4P6oXigL6ixWeaWUL0QnYEkQ5LxnR2tIJZviku8BIHhChUFGwl06V9PzUBXRo8v7MTLOv3EL8bFrxpvo5cd0";
 export const ENCRYPTED_VAULT = ENCRYPTED_LINKS;
-export const ENCRYPTED_TURNSTILE_SECRET = "v2.ymej1SXjYj-BzcDP.SKrKf5KrC8nSj332GCi4oiyy754T7WEwX8kJ-upwfjNQzuexcIflF4m9ITbwS4T0c4A";
+export const ENCRYPTED_TURNSTILE_SECRET = "v2.xJWoujCCBgvYY5-V.7RjG04xMnRi0Na_coFia-K5wvFwZt3r6fTl5DFcHP00gZowMWCkhR-iKukfuR64D2lc";
