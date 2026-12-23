@@ -1,81 +1,133 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://example.com/</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/</loc>
+    <lastmod>2026-12-22T04:07:17+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/news</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/news</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Industry News</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/videos</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/videos</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Video Reviews</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/about</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/about</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - About Us</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/contact</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/contact</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Contact Support</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/faq</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/faq</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Frequently Asked Questions</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/privacy</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/privacy</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Privacy Policy</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/terms</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/terms</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Terms of Service</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/disclaimer</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/disclaimer</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Disclaimer</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/notice</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/notice</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Legal Notice</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/ethics</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/ethics</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Ethics Policy</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/responsibility</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/responsibility</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Responsible Gaming</image:title>
+    </image:image>
   </url>
   <url>
-    <loc>https://example.com/report-removal</loc>
-    <lastmod>2026-09-01T00:00:00+00:00</lastmod>
+    <loc>https://my.alyonogame.com/report-removal</loc>
+    <lastmod>2026-12-14T17:05:18+00:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_512/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</image:loc>
+      <image:title>All Yono Game - Report &amp; Removal</image:title>
+    </image:image>
   </url>
 </urlset>
