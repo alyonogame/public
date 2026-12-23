@@ -1,6 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://my.alyonogame.com/app/share-slots</loc>
+    <lastmod>2026-12-23T06:44:30+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798007836/pditbl9up8sigzgpky3a.webp</image:loc>
+      <image:title>SHARE SLOTS</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/love-rummy</loc>
+    <lastmod>2026-12-23T06:35:16+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798007610/gcsqnbbu9m3oc7kvlqhl.webp</image:loc>
+      <image:title>LOVE RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/ever-77</loc>
+    <lastmod>2026-12-23T06:28:29+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798007127/lzh7gajnruqhr878neiz.webp</image:loc>
+      <image:title>EVER 77</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/a-b-c-rummy</loc>
+    <lastmod>2026-12-23T06:13:59+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798006134/z0m5bhhprqutq5xedqsf.webp</image:loc>
+      <image:title>A B C RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/bingo-101</loc>
+    <lastmod>2026-12-23T05:42:22+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798004361/wvobdt2ujescxhq9d4jf.webp</image:loc>
+      <image:title>BINGO 101</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://my.alyonogame.com/app/yono-arcade</loc>
+    <lastmod>2026-12-23T05:33:46+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1798003632/kems5zuw3b6fobwwaxyr.webp</image:loc>
+      <image:title>YONO ARCADE</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://my.alyonogame.com/app/gold-rummy</loc>
     <lastmod>2026-12-22T04:07:17+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -41,16 +101,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://my.alyonogame.com/app/ever-77</loc>
-    <lastmod>2026-12-18T16:55:13+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797612269/nr5pfczaemwyx9n8b6f0.webp</image:loc>
-      <image:title>EVER 77</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://my.alyonogame.com/app/spin-crush</loc>
     <lastmod>2026-12-18T16:51:53+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -58,16 +108,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797612544/h1nrksvfkznfdzp7gpnw.webp</image:loc>
       <image:title>SPIN CRUSH</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://my.alyonogame.com/app/yono-arcade</loc>
-    <lastmod>2026-12-14T16:54:08+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/dbbsc0dr/image/upload/f_auto,q_auto,w_800/v1797267053/lalhivmkg4tlchriy9dq.webp</image:loc>
-      <image:title>YONO ARCADE</image:title>
     </image:image>
   </url>
   <url>
