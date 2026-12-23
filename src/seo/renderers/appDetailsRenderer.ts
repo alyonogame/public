@@ -5,6 +5,7 @@ import { getRelatedNewsForApp } from '../../lib/newsUtils';
 import communityCatalogStats from '../../lib/communityCatalogStats.json';
 import { formatReviewDate } from '../../lib/communityFirebase';
 import { escapeHtml, sanitizeHtml, minifySsrHtml } from './common';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 const AVATAR_COLORS = [
   'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700',
@@ -43,7 +44,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
   const relatedNewsArticles = getRelatedNewsForApp(app, news);
   const relatedNewsCount = relatedNewsArticles.length;
   const primaryNewsSlug = (relatedNewsArticles.length > 0 && (getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id')))
-    ? String(getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id')).trim()
+    ? normalizeUrlSlugSegment(getField(relatedNewsArticles[0], 'slug') || getField(relatedNewsArticles[0], 'id'))
     : '';
   const topNewsHref = primaryNewsSlug ? `/news/${encodeURIComponent(primaryNewsSlug)}` : `/news?q=${encodeURIComponent(name)}`;
 
@@ -326,11 +327,11 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                   5 — Excellent
                 </span>
               </div>
-              <div class="space-y-3.5">
+              <form class="space-y-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Your rating</span>
                   <div class="flex items-center gap-0.5" role="group" aria-label="Star rating selector">
-                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" aria-pressed="${s === 5 ? 'true' : 'false'}" class="w-11 h-11 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 fill-amber-400 text-amber-400" aria-hidden="true" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
+                    ${[1, 2, 3, 4, 5].map(s => `<button type="button" aria-label="Rate ${s} star${s > 1 ? 's' : ''}" aria-pressed="${s === 5 ? 'true' : 'false'}" class="w-11 h-11 inline-flex items-center justify-center rounded-lg cursor-pointer"><svg class="w-5 h-5 transition-colors duration-150 fill-amber-400 text-amber-400" aria-hidden="true" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24"><polygon stroke-linecap="round" stroke-linejoin="round" stroke-width="2" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></button>`).join('')}
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -348,12 +349,12 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
                 </div>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div class="flex-1"></div>
-                  <button type="button" class="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg transition-colors shrink-0 w-full sm:w-auto cursor-pointer">
+                  <button type="submit" class="flex items-center justify-center gap-2 min-h-[44px] px-5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-sm rounded-lg transition-colors shrink-0 w-full sm:w-auto cursor-pointer">
                     <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                     <span>Post Review</span>
                   </button>
                 </div>
-              </div>
+              </form>
             </div>
           </div>
 
@@ -471,7 +472,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         <div class="grid grid-rows-2 grid-flow-col auto-cols-[calc((100%-1.5rem)/4.15)] xs:auto-cols-[calc((100%-2.25rem)/4.25)] ml:auto-cols-[calc((100%-2.5rem)/4.35)] sm:auto-cols-[calc((100%-3.75rem)/5.5)] md:auto-cols-[calc((100%-4.5rem)/6.5)] lg:auto-cols-[calc((100%-5.25rem)/8)] gap-x-2 xs:gap-x-3 gap-y-3 xs:gap-y-3.5 sm:gap-y-4 overflow-x-auto pt-2.5 pb-2 -mx-2.5 px-2.5 xs:-mx-3 xs:px-3 ml:-mx-4 ml:px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain;">
           ${displaySimilarApps.slice(0, 16).map((sim) => {
             const simName = getField(sim, 'name');
-            const simSlug = getField(sim, 'slug');
+            const simSlug = normalizeUrlSlugSegment(getField(sim, 'slug') || getField(sim, 'id'));
             const rawSimIcon = getField(sim, 'icon_url') || '';
             const simIcon = rawSimIcon ? optimizeImageUrl(rawSimIcon, 120) : '';
             const simIconSrcSet = rawSimIcon ? getOptimizedImageSrcSet(rawSimIcon, [96, 144, 192]) : '';
@@ -483,8 +484,8 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
               <a href="/app/${encodeURIComponent(simSlug)}" aria-label="${escapeHtml(simName)}" class="flex flex-col items-center justify-start gap-1.5 xs:gap-2 w-full snap-start group shrink-0 active:scale-95 transition-transform duration-150 ease-out no-underline">
                 <span class="relative inline-block shrink-0">
                   ${simIcon ? `
-                    <span data-defer-src="${imgSrc}"${simIconSrcSet ? ` data-defer-srcset="${escapeHtml(simIconSrcSet)}"` : ''} class="block w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
-                      <noscript><img src="${imgSrc}" alt="" aria-hidden="true" width="92" height="92" loading="lazy" class="w-full h-full object-cover block" /></noscript>
+                    <span class="block w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.07)]">
+                      <img src="${imgSrc}"${simIconSrcSet ? ` srcset="${escapeHtml(simIconSrcSet)}" sizes="(max-width: 379px) 66px, (max-width: 419px) 72px, (max-width: 639px) 78px, (max-width: 1023px) 88px, 92px"` : ''} alt="" aria-hidden="true" width="92" height="92" loading="lazy" decoding="async" fetchpriority="low" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 block pointer-events-none select-none" />
                     </span>
                   ` : `
                     <span aria-hidden="true" class="w-[60px] h-[60px] xxs:w-[66px] xxs:h-[66px] xs:w-[72px] xs:h-[72px] ml:w-[78px] ml:h-[78px] sm:w-[84px] sm:h-[84px] md:w-[88px] md:h-[88px] lg:w-[92px] lg:h-[92px] rounded-[22%] shadow-[0_2px_8px_rgba(0,0,0,0.07)] bg-zinc-100 dark:bg-zinc-800 border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-base sm:text-xl font-bold text-zinc-500 dark:text-zinc-400 select-none pointer-events-none">
@@ -510,7 +511,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           ${relatedNewsArticles.slice(0, 6).map((rn: any) => {
-            const rnSlug = (getField(rn, 'slug') || getField(rn, 'id') || '').trim();
+            const rnSlug = normalizeUrlSlugSegment(getField(rn, 'slug') || getField(rn, 'id'));
             const rnTitle = getField(rn, 'title') || 'News Article';
             return `
               <a href="/news/${encodeURIComponent(rnSlug)}" class="p-3.5 min-h-[52px] rounded-xl border border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 transition-colors flex items-center justify-between gap-2.5 no-underline">
@@ -526,7 +527,7 @@ export function renderAppDetails(slug: string, apps: any[], _settings: any, samp
 
   const safetyStatus = getField(app, 'safety_status', '') || '';
 
-  const ctaSlug = String(getField(app, 'slug') || getField(app, 'id') || '').trim();
+  const ctaSlug = normalizeUrlSlugSegment(getField(app, 'slug') || getField(app, 'id'));
 
   // 1:1 Layout Match with AppDetails.tsx
   return minifySsrHtml(`

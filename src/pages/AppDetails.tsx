@@ -266,7 +266,8 @@ export default function AppDetails() {
         canonicalSlug !== requestedSlug &&
         Boolean(resolveAppSlug(requestedSlug, [app]))
       ) {
-        navigate(`/app/${canonicalSlug}`, { replace: true });
+        const suffix = typeof window !== 'undefined' ? `${window.location.search}${window.location.hash}` : '';
+        navigate(`/app/${encodeURIComponent(canonicalSlug)}${suffix}`, { replace: true });
       }
     }
   }, [app, slug, navigate]);

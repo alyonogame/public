@@ -11,7 +11,6 @@ Allow: /sitemap*.xml.gz
 Allow: /rss.xml
 Disallow: /api/
 Disallow: /admin/
-Disallow: /masterworld/
 Disallow: /login/
 Disallow: /moreinfo/
 Disallow: /safety
@@ -36,7 +35,6 @@ Allow: /sitemap*.xml.gz
 Allow: /rss.xml
 Disallow: /api/
 Disallow: /admin/
-Disallow: /masterworld/
 Disallow: /login/
 Disallow: /moreinfo/
 Disallow: /safety
@@ -44,4 +42,4 @@ Disallow: /safety-status
 Disallow: /*?q=
 Disallow: /*?s=
 
-Sitemap: https://my.alyonogame.com/sitemap.xml
+Sitemap: /sitemap.xml

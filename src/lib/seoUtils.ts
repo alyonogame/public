@@ -1,4 +1,5 @@
 import { getOgImageUrl } from '../seo/utils';
+import { normalizeOrigin, buildCanonicalUrl } from './urlNormalizer';
 
 export { getOgImageUrl };
 
@@ -136,22 +137,7 @@ export function cleanSettingsMetaTitles<T extends Record<string, any>>(settings:
 declare const __APP_BUILD_ENV__: Record<string, string> | undefined;
 
 export function normalizeNonWwwDomain(domain: string): string {
-  if (!domain) return '';
-  let d = domain.trim().replace(/^["']+|["']+$/g, '').replace(/\/+$/, '');
-  if (!d) return '';
-  const hasHttp = /^https?:\/\//i.test(d);
-  if (!hasHttp) d = `https://${d}`;
-  try {
-    const parsed = new URL(d);
-    parsed.hostname = parsed.hostname.toLowerCase().replace(/^(?:www\.|admin\.|masterworld\.)+/i, '');
-    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    const protocol = isLocal ? parsed.protocol : 'https:';
-    return `${protocol}//${parsed.hostname}${parsed.port ? `:${parsed.port}` : ''}`;
-  } catch {
-    return d
-      .replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/i, 'https://')
-      .replace(/^(https?:\/\/)?(?:www\.|admin\.|masterworld\.)+/i, '$1');
-  }
+  return normalizeOrigin(domain);
 }
 
 export function getConfiguredPrimaryDomain(): string {
@@ -190,50 +176,11 @@ export function getConfiguredPrimaryDomain(): string {
 
 export function getCleanCanonicalUrl(rawUrl?: string, fallbackPath: string = '/', overrideDomain?: string): string {
   const primaryDomain = (overrideDomain ? normalizeNonWwwDomain(overrideDomain) : '') || getConfiguredPrimaryDomain();
-  let input = (rawUrl || '').trim();
-
-  if (!input) {
-    const cleanPath = fallbackPath.split('?')[0].split('#')[0];
-    const formattedPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
-    input = primaryDomain ? `${primaryDomain}${formattedPath}` : formattedPath;
-  }
-
-  if (!primaryDomain) {
-    let clean = input.split('?')[0].split('#')[0];
-    clean = clean
-      .replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/i, 'https://')
-      .replace(/^(https?:\/\/)(?:www\.|admin\.|masterworld\.)+/i, '$1');
-    if (clean.length > 1 && clean.endsWith('/')) {
-      clean = clean.slice(0, -1);
-    }
-    return clean;
-  }
-
-  try {
-    const parsed = new URL(input, primaryDomain);
-    const targetDomain = new URL(primaryDomain);
-
-    parsed.hostname = targetDomain.hostname.toLowerCase().replace(/^(?:www\.|admin\.|masterworld\.)+/i, '');
-    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    parsed.protocol = isLocal ? targetDomain.protocol : 'https:';
-
-    let pathname = parsed.pathname;
-    if (pathname.length > 1 && pathname.endsWith('/')) {
-      pathname = pathname.slice(0, -1);
-    }
-
-    return `${parsed.origin}${pathname}`;
-  } catch {
-    let clean = input.split('?')[0].split('#')[0];
-    clean = clean
-      .replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/i, 'https://')
-      .replace(/^https?:\/\/[^\/]+/i, primaryDomain)
-      .replace(/^(https?:\/\/)(?:www\.|admin\.|masterworld\.)+/i, '$1');
-    if (clean.length > 1 && clean.endsWith('/')) {
-      clean = clean.slice(0, -1);
-    }
-    return clean || primaryDomain;
-  }
+  return buildCanonicalUrl({
+    rawUrl,
+    fallbackPath,
+    origin: primaryDomain
+  });
 }
 
 export function cleanFaqQuestion(q?: string): string {

@@ -451,6 +451,16 @@ function getParsedCssAst(fullCss: string): CssNode[] {
 /**
  * Extracts all CSS class names from an HTML string (e.g. `class="flex items-center ..."`).
  */
+function decodeClassAttrEntities(raw: string): string {
+  if (!raw || !raw.includes('&')) return raw;
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
 export function extractHtmlClasses(html: string): Set<string> {
   const used = new Set<string>(ALWAYS_KEEP_CLASSES);
   if (!html) return used;
@@ -458,8 +468,9 @@ export function extractHtmlClasses(html: string): Set<string> {
   const classAttrRegex = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
   let match: RegExpExecArray | null;
   while ((match = classAttrRegex.exec(html)) !== null) {
-    const val = match[1] ?? match[2] ?? '';
-    if (!val) continue;
+    const rawVal = match[1] ?? match[2] ?? '';
+    if (!rawVal) continue;
+    const val = decodeClassAttrEntities(rawVal);
     const tokens = val.split(/\s+/);
     for (let k = 0; k < tokens.length; k++) {
       const tok = tokens[k].trim();

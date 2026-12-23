@@ -1737,9 +1737,10 @@ test('trailing-slash stability, vercel.json redirects/rewrites, and SSR-to-React
   const vercelCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
   assert.ok(Array.isArray(vercelCfg.redirects) && vercelCfg.redirects.length > 0, 'vercel.json must define permanent redirects');
   const slashRedirect = vercelCfg.redirects.find(
-    (r: any) => r.source === '/:path+/' && r.destination === '/:path+' && r.permanent === true
+    (r: any) => r.source === '/:path+/' && r.destination === '/:path+' && r.statusCode === 301
   );
-  assert.ok(slashRedirect, 'vercel.json must 301/308 strip trailing slashes on non-root routes before rewrites');
+  assert.ok(slashRedirect, 'vercel.json must issue strict HTTP 301 to strip trailing slashes on non-root routes before rewrites');
+  assert.equal(slashRedirect.permanent, undefined, 'vercel.json trailing-slash redirect must use statusCode: 301 (not permanent: true which sends 308)');
   const hasGatewayRewrite = (vercelCfg.rewrites || []).some(
     (r: any) => r.source === '/moreinfo/(.*)' && r.destination === '/gateway.html'
   );
@@ -1755,6 +1756,14 @@ test('trailing-slash stability, vercel.json redirects/rewrites, and SSR-to-React
   assert.equal(slashRes.status, 301, 'Edge middleware must 301 redirect trailing-slash app URL');
   assert.equal(slashRes.headers.get('location'), 'https://brand.test/app/sample-app');
 
+  const multiSlashRes = await onRequest({
+    request: new Request('https://brand.test/app/sample-app///?ref=nav'),
+    env: {},
+    next: async () => new Response('ok', { status: 200 }),
+  });
+  assert.equal(multiSlashRes.status, 301, 'Edge middleware must 301 collapse duplicate/trailing slashes');
+  assert.equal(multiSlashRes.headers.get('location'), 'https://brand.test/app/sample-app?ref=nav');
+
   const edgeRobotsRes = await onRequest({
     request: new Request('https://brand.test/robots.txt'),
     env: {},
@@ -1763,10 +1772,23 @@ test('trailing-slash stability, vercel.json redirects/rewrites, and SSR-to-React
   const edgeRobotsTxt = await edgeRobotsRes.text();
   assert.ok(!/masterworld/i.test(edgeRobotsTxt), 'Edge robots.txt must not leak /masterworld/');
 
+  // Edge 404 recovery must inject _ssrPath and window.__SSR_PATH__ to avoid review skeleton flash
+  const middlewareSrc = fs.readFileSync(path.join(rootDir, 'functions/_middleware.js'), 'utf8');
+  assert.ok(
+    middlewareSrc.includes('window.__SSR_PATH__') && middlewareSrc.includes('_ssrPath: initialData._ssrPath || canonicalPath'),
+    'Edge serveRecoveredSpa must emit window.__SSR_PATH__ and _ssrPath'
+  );
+
   // Public interactive CSS seed must exist & remain isolated from /moreinfo gateway seed
   const { PUBLIC_INTERACTIVE_CSS_SEED, GATEWAY_CSS_CLASS_SEED } = await import('../../seo/criticalCss');
   assert.ok(PUBLIC_INTERACTIVE_CSS_SEED.includes('bg-blue-600') || PUBLIC_INTERACTIVE_CSS_SEED.length > 20, 'PUBLIC_INTERACTIVE_CSS_SEED must be populated');
   assert.ok(!GATEWAY_CSS_CLASS_SEED.includes('ratings-reviews-heading'), 'Gateway CSS seed must stay isolated from public app sections');
+
+  // cssPruner must decode HTML entities in class attributes
+  const { extractHtmlClasses } = await import('../../seo/cssPruner');
+  const decodedClasses = extractHtmlClasses('<div class="[&amp;::-webkit-details-marker]:hidden data-[state=&#39;open&#39;]:block"></div>');
+  assert.ok(decodedClasses.has('[&::-webkit-details-marker]:hidden'), 'extractHtmlClasses must decode &amp;');
+  assert.ok(decodedClasses.has("data-[state='open']:block"), 'extractHtmlClasses must decode &#39;');
 
   // SSR home must emit zero sr-only cloaked headings and zero animate-fade-in wrapper flash
   const sampleApps = [
@@ -1781,6 +1803,29 @@ test('trailing-slash stability, vercel.json redirects/rewrites, and SSR-to-React
   const ssrHome = await getPagePreRender('/', sampleDataset);
   assert.ok(!/class="sr-only"/i.test(ssrHome), 'SSR home must not emit sr-only cloaked headings');
   assert.ok(!ssrHome.includes('animate-fade-in'), 'SSR home New Additions must not replay animate-fade-in');
+
+  // #server-critical-css must strictly precede #vite-inline-css in both fresh and pre-inlined template modes
+  const { injectSeoTags } = await import('../../seoHelper');
+  const rawTpl = `<!doctype html><html><head><link rel="stylesheet" href="/assets/style-test.css"><!--INITIAL_DATA_SCRIPT--></head><body><div id="root"></div></body></html>`;
+  const appInjected = await injectSeoTags(rawTpl, '/app/alpha-app', 'https://brand.test', '', sampleDataset);
+  assert.equal(appInjected.canonicalUrl, 'https://brand.test/app/alpha-app', '/app/alpha-app canonical must omit trailing slash');
+  assert.ok(!appInjected.html.includes('/app/alpha-app/'), 'SSR /app/alpha-app HTML must not contain trailing-slash self URL');
+  const critIdx = appInjected.html.indexOf('id="server-critical-css"');
+  const inlineIdx = appInjected.html.indexOf('id="vite-inline-css"');
+  assert.ok(critIdx !== -1 && inlineIdx !== -1 && critIdx < inlineIdx, '#server-critical-css must precede #vite-inline-css');
+
+  const preInlinedTpl = `<!doctype html><html><head><style id="vite-inline-css">.a{color:red}</style><!--INITIAL_DATA_SCRIPT--></head><body><div id="root"></div></body></html>`;
+  const preInlinedRes = await injectSeoTags(preInlinedTpl, '/app/alpha-app', 'https://brand.test', '', sampleDataset);
+  const preCritIdx = preInlinedRes.html.indexOf('id="server-critical-css"');
+  const preInlineIdx = preInlinedRes.html.indexOf('id="vite-inline-css"');
+  assert.ok(preCritIdx !== -1 && preInlineIdx !== -1 && preCritIdx < preInlineIdx, '#server-critical-css must precede pre-inlined #vite-inline-css');
+
+  // Header logo fetchPriority on /app/ must match SSR (auto)
+  const headerSrc = fs.readFileSync(path.join(rootDir, 'src/components/public/PublicHeader.tsx'), 'utf8');
+  assert.ok(
+    headerSrc.includes("fetchPriority={cleanPathname.startsWith('/app/') ? 'auto' : 'high'}"),
+    'PublicHeader.tsx must align fetchPriority with SSR common.ts on /app/ routes'
+  );
 
   // /app/:slug initial data must always include appReviews seed (even empty) to avoid client skeleton flash
   const appSeed = optimizeInitialDataForRoute(sampleDataset, '/app/alpha-app', sampleApps[0], null, null);

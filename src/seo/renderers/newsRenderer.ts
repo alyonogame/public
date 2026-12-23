@@ -1,6 +1,7 @@
 import { getField, optimizeImageUrl } from '../utils';
 import { escapeHtml, sanitizeHtml } from './common';
 import { formatNewsDate, calculateReadingTime, getNextNewsChain, getPlainTextSnippet, resolveRelatedAppForNews } from '../../lib/newsUtils';
+import { normalizeUrlSlugSegment } from '../../lib/urlNormalizer';
 
 const RICH_HTML_CONTENT_STYLE = `
   rich-html-boundary w-full text-[15px] sm:text-base text-zinc-800 dark:text-zinc-200 leading-[1.7]
@@ -45,7 +46,7 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
   let cards = '';
   currentSlice.forEach((n, idx) => {
     const title = getField(n, 'title') || 'News Article';
-    const slug = String(getField(n, 'slug') || getField(n, 'id') || '').trim();
+    const slug = normalizeUrlSlugSegment(getField(n, 'slug') || getField(n, 'id'));
     const articleUrl = `/news/${encodeURIComponent(slug)}`;
     const coverImage = getField(n, 'og_image_url') || getField(n, 'image_url') || getField(n, 'logo_url') || getField(n, 'image') || '';
     const optimizedCover = coverImage ? (optimizeImageUrl(coverImage, 600) || coverImage) : '';
@@ -165,7 +166,7 @@ export function renderNewsList(news: any[], _settings: any, pageNum: number = 1)
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         ${remainingNews.map((n: any) => {
           const nTitle = getField(n, 'title') || 'News Article';
-          const nSlug = String(getField(n, 'slug') || getField(n, 'id') || '').trim();
+          const nSlug = normalizeUrlSlugSegment(getField(n, 'slug') || getField(n, 'id'));
           return `<a href="/news/${encodeURIComponent(nSlug)}" class="min-h-[42px] flex items-center px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-blue-50 dark:hover:bg-blue-950/30 border border-zinc-200/60 dark:border-zinc-800/60 text-[13px] sm:text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 truncate no-underline transition-colors"><span class="truncate">${escapeHtml(nTitle)}</span></a>`;
         }).join('')}
       </div>
@@ -242,12 +243,12 @@ export function renderNewsDetail(slug: string, news: any[], _settings: any, apps
 
   let downloadTarget: { url: string; isInternal: boolean } | null = null;
   if (relatedApp) {
-    downloadTarget = { url: `/app/${getField(relatedApp, 'slug') || getField(relatedApp, 'id')}`, isInternal: true };
+    downloadTarget = { url: `/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(relatedApp, 'slug') || getField(relatedApp, 'id')))}`, isInternal: true };
   } else if (rawLink) {
     const isInternal = rawLink.startsWith('/') || rawLink.includes('/app/');
     let cleanUrl = rawLink;
     if (isInternal && rawLink.includes('/app/')) {
-      cleanUrl = '/app/' + rawLink.replace(/^.*\/app\//, '').replace(/\/$/, '').split(/[?#]/)[0];
+      cleanUrl = '/app/' + encodeURIComponent(normalizeUrlSlugSegment(rawLink.replace(/^.*\/app\//, '').split(/[?#]/)[0]));
     }
     downloadTarget = { url: cleanUrl, isInternal };
   }
@@ -259,7 +260,7 @@ export function renderNewsDetail(slug: string, news: any[], _settings: any, apps
   const optimizedLogo1200 = logo ? optimizeImageUrl(logo, 1200) : '';
 
   // Download / Action box (Matching NewsRelatedAppBox.tsx 1:1 without crawlable /moreinfo link)
-  const appSlug = relatedApp ? (getField(relatedApp, 'slug') || getField(relatedApp, 'id')) : '';
+  const appSlug = relatedApp ? normalizeUrlSlugSegment(getField(relatedApp, 'slug') || getField(relatedApp, 'id')) : '';
   const appName = relatedApp ? getField(relatedApp, 'name') : (title || 'Featured App');
   const appIcon = relatedApp ? optimizeImageUrl(getField(relatedApp, 'icon_url') || getField(relatedApp, 'logo_url') || '', 128) : '';
   const detailUrl = appSlug ? `/app/${encodeURIComponent(appSlug)}` : (downloadTarget?.url || '#');
@@ -312,7 +313,7 @@ export function renderNewsDetail(slug: string, news: any[], _settings: any, apps
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         ${recentNews.map((rn: any) => {
-          const rnSlug = String(getField(rn, 'slug') || getField(rn, 'id') || '').trim();
+          const rnSlug = normalizeUrlSlugSegment(getField(rn, 'slug') || getField(rn, 'id'));
           const rnTitle = getField(rn, 'title') || 'News Article';
           const rnCat = (getField(rn, 'category') || 'Update').trim();
           const rnDate = formatNewsDate(getField(rn, 'date'), getField(rn, 'published_at'), getField(rn, 'created_at'));

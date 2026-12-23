@@ -71,25 +71,198 @@ function wrapPngInIcoEdge(pngBytes, size = 48) {
   return ico;
 }
 
-function fromEdgeRestValueSimple(field) {
+function fromEdgeRestValueFull(field) {
   if (!field || typeof field !== 'object') return undefined;
   if ('stringValue' in field) return field.stringValue;
   if ('integerValue' in field) return Number(field.integerValue);
   if ('doubleValue' in field) return Number(field.doubleValue);
   if ('booleanValue' in field) return Boolean(field.booleanValue);
+  if ('nullValue' in field) return null;
+  if ('timestampValue' in field) return field.timestampValue;
+  if ('arrayValue' in field) return (field.arrayValue?.values || []).map(fromEdgeRestValueFull);
+  if ('mapValue' in field) return fromEdgeRestDocFull(field.mapValue?.fields || {});
   return undefined;
+}
+
+function fromEdgeRestDocFull(fields) {
+  if (!fields || typeof fields !== 'object') return {};
+  const out = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const val = fromEdgeRestValueFull(v);
+    if (val !== undefined) out[k] = val;
+  }
+  return out;
 }
 
 const SENSITIVE_EDGE_KEYS = new Set([
   'turnstile_secret_key',
   'cloudinary_api_secret',
+  'cloudinary_api_key',
   'gemini_api_key',
   'admin_password',
   'admin_totp_secret',
   '_rest_admin_bypass'
 ]);
 
-async function fetchEdgeSettingsDoc(projectId, databaseId, apiKey, docId) {
+const REDACTED_EDGE_LINK_KEYS = [
+  'more_information_url',
+  'download_url',
+  'encrypted_link',
+  'encrypted_download_url',
+  'encrypted_links',
+  'link',
+  'url',
+  'raw_link',
+  'direct_url',
+  'apk_url',
+  'mirror_url',
+  'secure_link',
+  'download_link'
+];
+
+function isEdgePublicItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (!item.slug && !item.id) return false;
+  if (item.sync_to_public === false || item.sync_to_public === 'false' || item.sync_to_public === 0 || item.sync_to_public === '0') return false;
+  if (item.is_published === false || item.is_published === 'false') return false;
+  if (item.is_draft === true || item.is_draft === 'true') return false;
+  if (item.is_hidden === true || item.is_hidden === 'true') return false;
+  if (typeof item.status === 'string') {
+    const st = item.status.trim().toLowerCase();
+    if (st === 'draft' || st === 'unpublished' || st === 'hidden' || st === 'archived') return false;
+  }
+  return true;
+}
+
+function normalizeEdgeSlugSegment(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch (_) {}
+  return decoded
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/\/+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .toLowerCase();
+}
+
+function sanitizeEdgeCategorySlug(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch (_) {}
+  return decoded
+    .toLowerCase()
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function resolveEdgeAppSlug(rawSlug, appsList) {
+  if (!rawSlug || !Array.isArray(appsList) || appsList.length === 0) return null;
+  let decoded = String(rawSlug);
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch (_) {}
+  let clean = decoded.replace(/^\/+|\/+$/g, '').toLowerCase().trim();
+  clean = clean.replace(/[-_]+$/g, '');
+  if (!clean) return null;
+
+  const getField = (a, k) => (a && a[k] !== undefined ? String(a[k]) : '');
+
+  let matched = appsList.find((a) => getField(a, 'slug').toLowerCase().trim() === clean);
+  if (matched) return matched;
+
+  matched = appsList.find((a) => getField(a, 'id').toLowerCase().trim() === clean);
+  if (matched) return matched;
+
+  matched = appsList.find((a) => {
+    const sn = a && a.serial_number;
+    return sn !== undefined && sn !== null && String(sn).trim().toLowerCase() === clean;
+  });
+  if (matched) return matched;
+
+  const normalizedClean = clean.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (normalizedClean) {
+    matched = appsList.find(
+      (a) => getField(a, 'slug').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === normalizedClean
+    );
+    if (matched) return matched;
+
+    matched = appsList.find(
+      (a) => getField(a, 'id').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === normalizedClean
+    );
+    if (matched) return matched;
+
+    matched = appsList.find(
+      (a) => getField(a, 'name').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === normalizedClean
+    );
+    if (matched) return matched;
+  }
+
+  return null;
+}
+
+function resolveEdgeGenericSlug(rawSlug, list) {
+  if (!rawSlug || !Array.isArray(list) || list.length === 0) return null;
+  let decoded = String(rawSlug);
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch (_) {}
+  const clean = decoded.replace(/^\/+|\/+$/g, '').toLowerCase().trim();
+  if (!clean) return null;
+
+  let matched = list.find((it) => String(it?.slug || '').toLowerCase().trim() === clean);
+  if (matched) return matched;
+
+  matched = list.find((it) => String(it?.id || '').toLowerCase().trim() === clean);
+  if (matched) return matched;
+
+  const normalizedClean = clean.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (normalizedClean) {
+    matched = list.find(
+      (it) =>
+        String(it?.slug || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === normalizedClean ||
+        String(it?.id || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') === normalizedClean
+    );
+    if (matched) return matched;
+  }
+
+  return null;
+}
+
+function sanitizeEdgePublicApp(app) {
+  if (!app || typeof app !== 'object') return app;
+  const hasSecureLink = Boolean(
+    app.has_secure_link ||
+      app.link_configured ||
+      app.more_information_url ||
+      app.download_url ||
+      app.encrypted_link ||
+      app.encrypted_download_url ||
+      app.link ||
+      app.raw_link ||
+      app.direct_url ||
+      app.apk_url ||
+      app.mirror_url ||
+      app.secure_link ||
+      app.download_link ||
+      (app.url && !String(app.url).includes('com.example'))
+  );
+  const copy = { ...app, has_secure_link: hasSecureLink, link_configured: hasSecureLink };
+  for (const key of REDACTED_EDGE_LINK_KEYS) {
+    delete copy[key];
+  }
+  return copy;
+}
+
+async function fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, docId) {
   const dbs = databaseId && databaseId !== '(default)' ? [databaseId, '(default)'] : ['(default)'];
   for (const dbId of dbs) {
     try {
@@ -98,11 +271,18 @@ async function fetchEdgeSettingsDoc(projectId, databaseId, apiKey, docId) {
       const res = await fetch(readUrl.toString(), { headers: { Accept: 'application/json' } });
       if (res.ok) {
         const json = await res.json().catch(() => null);
-        if (json && json.fields) return json.fields;
+        if (json && json.fields) {
+          return { fields: json.fields, data: fromEdgeRestDocFull(json.fields) };
+        }
       }
     } catch (_) {}
   }
   return null;
+}
+
+async function fetchEdgeSettingsDoc(projectId, databaseId, apiKey, docId) {
+  const doc = await fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, docId);
+  return doc ? doc.fields : null;
 }
 
 async function getEdgePublicSettings(envObj) {
@@ -119,7 +299,7 @@ async function getEdgePublicSettings(envObj) {
     if (!fields) return;
     for (const [k, f] of Object.entries(fields)) {
       if (SENSITIVE_EDGE_KEYS.has(k)) continue;
-      const val = fromEdgeRestValueSimple(f);
+      const val = fromEdgeRestValueFull(f);
       if (val !== undefined && val !== '') {
         merged[k] = val;
       }
@@ -144,19 +324,175 @@ async function getEdgePublicSettings(envObj) {
   return merged;
 }
 
+async function getEdgePublicCatalog(envObj, forceRefresh = false) {
+  const now = Date.now();
+  const lastForced = Number(globalThis.__EDGE_MW_LAST_FORCE_REFRESH__ || 0);
+  const bypassCache = Boolean(forceRefresh && (now - lastForced) > 3000);
+  if (bypassCache) {
+    globalThis.__EDGE_MW_LAST_FORCE_REFRESH__ = now;
+  }
+  if (!bypassCache && globalThis.__EDGE_MW_CATALOG_CACHE__ && now < globalThis.__EDGE_MW_CATALOG_CACHE__.expiresAt) {
+    return globalThis.__EDGE_MW_CATALOG_CACHE__.data;
+  }
+
+  let apps = Array.isArray(staticData?.apps) ? staticData.apps.filter(isEdgePublicItem).map(sanitizeEdgePublicApp) : [];
+  let news = Array.isArray(staticData?.news) ? staticData.news.filter(isEdgePublicItem) : [];
+  let videos = Array.isArray(staticData?.videos) ? staticData.videos.filter(isEdgePublicItem) : [];
+  const baseSettings = await getEdgePublicSettings(envObj);
+  const settings = { ...baseSettings };
+  for (const k of SENSITIVE_EDGE_KEYS) delete settings[k];
+
+  const projectId = String(envObj?.VITE_FIREBASE_PROJECT_ID || envObj?.FIREBASE_PROJECT_ID || '').trim();
+  const apiKey = String(envObj?.VITE_FIREBASE_API_KEY || envObj?.FIREBASE_API_KEY || '').trim();
+  const databaseId = String(envObj?.VITE_FIREBASE_DATABASE_ID || envObj?.FIREBASE_DATABASE_ID || '(default)').trim() || '(default)';
+
+  if (projectId) {
+    try {
+      const [metaDoc, c0Doc, c1Doc, c2Doc, newsDoc, videosDoc] = await Promise.all([
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'apps_meta'),
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'apps_chunk_0'),
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'apps_chunk_1'),
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'apps_chunk_2'),
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'news'),
+        fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, 'videos'),
+      ]);
+
+      const chunkItems = [];
+      for (const cd of [c0Doc, c1Doc, c2Doc]) {
+        if (cd?.data && Array.isArray(cd.data.items)) {
+          chunkItems.push(...cd.data.items);
+        }
+      }
+
+      const rawNumChunks = Number(metaDoc?.data?.numChunks || 0);
+      const totalChunks = Number.isFinite(rawNumChunks) && rawNumChunks > 3 ? Math.min(rawNumChunks, 16) : 0;
+      if (totalChunks > 3) {
+        const extraPromises = [];
+        for (let i = 3; i < totalChunks; i++) {
+          extraPromises.push(fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, `apps_chunk_${i}`));
+        }
+        const extraDocs = await Promise.all(extraPromises);
+        for (const cd of extraDocs) {
+          if (cd?.data && Array.isArray(cd.data.items)) {
+            chunkItems.push(...cd.data.items);
+          }
+        }
+      } else if (c2Doc?.data && Array.isArray(c2Doc.data.items) && c2Doc.data.items.length > 0 && !metaDoc) {
+        for (let i = 3; i < 8; i++) {
+          const nextChunk = await fetchEdgeFirestoreDocFull(projectId, databaseId, apiKey, `apps_chunk_${i}`);
+          if (!nextChunk?.data || !Array.isArray(nextChunk.data.items) || nextChunk.data.items.length === 0) break;
+          chunkItems.push(...nextChunk.data.items);
+        }
+      }
+
+      if (chunkItems.length > 0) {
+        apps = chunkItems.filter(isEdgePublicItem).map(sanitizeEdgePublicApp);
+      }
+      if (newsDoc?.data && Array.isArray(newsDoc.data.items) && newsDoc.data.items.length > 0) {
+        news = newsDoc.data.items.filter(isEdgePublicItem);
+      }
+      if (videosDoc?.data && Array.isArray(videosDoc.data.items) && videosDoc.data.items.length > 0) {
+        videos = videosDoc.data.items.filter(isEdgePublicItem);
+      }
+    } catch (_) {}
+  }
+
+  const catalog = {
+    apps,
+    news,
+    videos,
+    settings,
+    firestoreConfigured: Boolean(projectId),
+  };
+  globalThis.__EDGE_MW_CATALOG_CACHE__ = {
+    data: catalog,
+    expiresAt: now + (apps.length > 0 ? 60 * 1000 : 15 * 1000),
+  };
+  return catalog;
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const rawHost = url.hostname.toLowerCase();
 
-  // 1. Strict 301 Redirect from www. to non-www
-  if (rawHost.startsWith('www.')) {
-    url.hostname = rawHost.replace(/^www\./i, '');
-    url.protocol = 'https:';
+  // 1. Single-hop 301 Canonical Redirect: enforce https:// (non-local), non-www, collapsed slashes, NO trailing slash (except /), and single-hop legacy aliases
+  const rawMethod = (context.request.method || 'GET').toUpperCase();
+  const isSafeRedirectMethod = rawMethod === 'GET' || rawMethod === 'HEAD';
+  const isEdgeLocalHost =
+    rawHost === 'localhost' ||
+    rawHost === '127.0.0.1' ||
+    rawHost === '[::1]' ||
+    rawHost.endsWith('.local');
+
+  const rawPathname = url.pathname || '/';
+  const isApiPath = rawPathname.toLowerCase().startsWith('/api/');
+
+  let targetProtocol = url.protocol;
+  if (!isEdgeLocalHost && targetProtocol !== 'https:') {
+    targetProtocol = 'https:';
+  }
+  const targetHost = rawHost.startsWith('www.') ? rawHost.replace(/^www\./i, '') : rawHost;
+  let targetPathname = rawPathname;
+  if (!isApiPath) {
+    targetPathname = rawPathname.replace(/\/{2,}/g, '/');
+    if (targetPathname.length > 1 && targetPathname.endsWith('/')) {
+      targetPathname = targetPathname.replace(/\/+$/, '') || '/';
+    }
+
+    if (isSafeRedirectMethod && !rawHost.startsWith('admin.') && !rawHost.startsWith('masterworld.')) {
+      const lowerNorm = targetPathname.toLowerCase();
+      if (lowerNorm === '/developer' || lowerNorm.startsWith('/developer/')) {
+        targetPathname = '/developers';
+      } else if (lowerNorm === '/faqs') {
+        targetPathname = '/faq';
+      } else if (lowerNorm === '/video') {
+        targetPathname = '/videos';
+      } else if (lowerNorm.startsWith('/video/')) {
+        const seg = normalizeEdgeSlugSegment(targetPathname.slice('/video/'.length));
+        targetPathname = seg ? `/videos/${seg}` : '/videos';
+      } else if (lowerNorm === '/blogs' || lowerNorm.startsWith('/blogs/') || lowerNorm === '/blog' || lowerNorm.startsWith('/blog/')) {
+        targetPathname = '/';
+      } else if (lowerNorm.startsWith('/apps/') || lowerNorm.startsWith('/game/') || lowerNorm.startsWith('/apk/')) {
+        const rawRest = targetPathname.replace(/^\/(?:apps|game|apk)\//i, '');
+        const seg = normalizeEdgeSlugSegment(rawRest);
+        targetPathname = seg ? `/app/${seg}` : '/';
+      } else if (lowerNorm.startsWith('/categories/')) {
+        const seg = sanitizeEdgeCategorySlug(targetPathname.slice('/categories/'.length));
+        targetPathname = seg ? `/category/${seg}` : '/categories';
+      } else if (
+        lowerNorm === '/sitemap_index.xml' ||
+        lowerNorm === '/sitemap-index.xml' ||
+        lowerNorm === '/sitemapindex.xml'
+      ) {
+        targetPathname = '/sitemap.xml';
+      }
+    }
+  }
+
+  const needsCanonicalRedirect =
+    (targetProtocol !== url.protocol || targetHost !== rawHost) ||
+    (isSafeRedirectMethod && !isApiPath && targetPathname !== rawPathname);
+
+  if (needsCanonicalRedirect) {
+    const portPart = url.port ? `:${url.port}` : '';
+    const locationUrl = `${targetProtocol}//${targetHost}${portPart}${targetPathname}${url.search}`;
+    const lowerTarget = targetPathname.toLowerCase();
+    const isPrivateRedirect =
+      lowerTarget.startsWith('/moreinfo') ||
+      lowerTarget.startsWith('/admin') ||
+      lowerTarget.startsWith('/login') ||
+      lowerTarget.startsWith('/masterworld');
+    const isSitemapAliasRedirect = lowerTarget === '/sitemap.xml';
     return new Response(null, {
       status: 301,
       headers: {
-        Location: url.toString(),
-        'Cache-Control': 'public, max-age=31536000',
+        Location: locationUrl,
+        'Cache-Control': isPrivateRedirect
+          ? 'no-store, private, max-age=0'
+          : (isSitemapAliasRedirect ? 'public, max-age=3600' : 'public, max-age=31536000'),
+        ...(isPrivateRedirect
+          ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet' }
+          : (isSitemapAliasRedirect ? { 'X-Robots-Tag': 'noindex, follow' } : {})),
         'Access-Control-Allow-Origin': '*'
       }
     });
@@ -459,16 +795,22 @@ export async function onRequest(context) {
     }
 
     let gatewayRes = response;
-    if (gatewayRes.status === 404 && context.env && context.env.ASSETS) {
-      const tplUrl = new URL('/template.html', url.origin);
-      const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
-      if (tplRes && tplRes.ok) {
-        gatewayRes = tplRes;
-      } else {
-        const idxUrl = new URL('/index.html', url.origin);
-        const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
-        if (idxRes && idxRes.ok) {
-          gatewayRes = idxRes;
+    if (context.env && context.env.ASSETS) {
+      const gwUrl = new URL('/gateway.html', url.origin);
+      const gwAssetRes = await context.env.ASSETS.fetch(new Request(gwUrl.toString(), context.request)).catch(() => null);
+      if (gwAssetRes && gwAssetRes.ok) {
+        gatewayRes = gwAssetRes;
+      } else if (gatewayRes.status === 404) {
+        const tplUrl = new URL('/template.html', url.origin);
+        const tplRes = await context.env.ASSETS.fetch(new Request(tplUrl.toString(), context.request)).catch(() => null);
+        if (tplRes && tplRes.ok) {
+          gatewayRes = tplRes;
+        } else {
+          const idxUrl = new URL('/index.html', url.origin);
+          const idxRes = await context.env.ASSETS.fetch(new Request(idxUrl.toString(), context.request)).catch(() => null);
+          if (idxRes && idxRes.ok) {
+            gatewayRes = idxRes;
+          }
         }
       }
     }
@@ -481,6 +823,8 @@ export async function onRequest(context) {
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+    headers.set('Vary', 'Accept-Encoding, User-Agent');
 
     // Inject live Cloudflare Pages runtime Turnstile Site Key directly into /moreinfo HTML at the Edge
     // so even when the site is compiled into static code or env vars are marked Encrypted/Secret,
@@ -513,12 +857,49 @@ export async function onRequest(context) {
     }
 
     const gwContentType = (gatewayRes.headers.get('content-type') || '').toLowerCase();
-    if (edgeSiteKey && gwContentType.includes('text/html')) {
-      const htmlText = await gatewayRes.text();
-      const edgeScript = `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>`;
+    if (gwContentType.includes('text/html')) {
+      let htmlText = await gatewayRes.text();
+      // Safety net: if fallback template.html was served with an unpruned >40KB inline stylesheet,
+      // swap it back to the immutable cached stylesheet URL so slow mobile clients never re-download 308KB uncached CSS.
+      htmlText = htmlText.replace(
+        /<style\b[^>]*id=["']vite-inline-css["'][^>]*data-full-css=["']([^"']+)["'][^>]*>([\s\S]*?)<\/style>/gi,
+        (fullMatch, fullCssHref, cssBody) => {
+          if (typeof cssBody === 'string' && cssBody.length > 40000 && fullCssHref) {
+            return `<link id="vite-inline-css" rel="stylesheet" href="${fullCssHref}">`;
+          }
+          return fullMatch;
+        }
+      );
+
+      // Strip public SEO, social tags, JSON-LD, manifest, opensearch, RSS, non-gateway preloads, and external fonts on /moreinfo
+      htmlText = htmlText
+        .replace(/<title[\s\S]*?<\/title>/gi, '')
+        .replace(/<meta\s+[^>]*name=["'](?:description|keywords|robots|googlebot|bingbot|referrer|application-name|thumbnail)["'][^>]*\/?>/gi, '')
+        .replace(/<meta\s+[^>]*property=["'](?:og|article):[^"']+["'][^>]*\/?>/gi, '')
+        .replace(/<meta\s+[^>]*name=["']twitter:[^"']+["'][^>]*\/?>/gi, '')
+        .replace(/<link\s+[^>]*rel=["'](?:canonical|manifest|alternate|search|image_src)["'][^>]*\/?>/gi, '')
+        .replace(/<link\s+[^>]*href=["']https?:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|res\.cloudinary\.com)[^"']*["'][^>]*\/?>/gi, '')
+        .replace(/<noscript>\s*<link\s+[^>]*fonts\.googleapis\.com[^>]*\/?>\s*<\/noscript>/gi, '')
+        .replace(/<link\s+[^>]*rel=["']modulepreload["'][^>]*href=["'][^"']*(?:vendor-icons|App-)[^"']*["'][^>]*\/?>/gi, '')
+        .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '');
+
+      const hasTurnstileScript = /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/i.test(htmlText);
+      const hasTurnstilePreconnect = /rel=["']preconnect["'][^>]*challenges\.cloudflare\.com/i.test(htmlText);
+
+      const gatewayHeadTags = [
+        '<title>Verification Portal</title>',
+        '<meta name="description" content="Verification Portal">',
+        '<meta name="referrer" content="no-referrer">',
+        '<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">',
+        !hasTurnstilePreconnect ? '<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>' : '',
+        !hasTurnstilePreconnect ? '<link rel="dns-prefetch" href="https://challenges.cloudflare.com">' : '',
+        !hasTurnstileScript ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : '',
+        edgeSiteKey ? `<script>window.__CF_EDGE_TURNSTILE_SITE_KEY__=${JSON.stringify(edgeSiteKey)};</script>` : '',
+      ].filter(Boolean).join('');
+
       const injectedHtml = htmlText.includes('</head>')
-        ? htmlText.replace('</head>', `${edgeScript}</head>`)
-        : `${edgeScript}${htmlText}`;
+        ? htmlText.replace('</head>', `${gatewayHeadTags}</head>`)
+        : `${gatewayHeadTags}${htmlText}`;
       headers.delete('content-length');
       headers.delete('etag');
       return new Response(injectedHtml, {
@@ -539,12 +920,14 @@ export async function onRequest(context) {
   const isLocal =
     bareHost === 'localhost' ||
     bareHost === '127.0.0.1' ||
+    bareHost === '[::1]' ||
     bareHost.endsWith('.local');
-  if (isLocal || !bareHost) {
+  if ((isLocal || !bareHost) && response.status !== 404) {
     return response;
   }
 
-  const canonicalOrigin = `https://${bareHost}`;
+  const portPart = url.port ? `:${url.port}` : '';
+  const canonicalOrigin = isLocal ? `${url.protocol}//${rawHost}${portPart}` : `https://${bareHost}`;
   const escapedBareHost = bareHost.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
 
@@ -565,24 +948,11 @@ export async function onRequest(context) {
   }
 
   // 2b. Dynamic Edge Normalization for XML Sitemaps, GZ Sitemaps, RSS, OpenSearch, Robots.txt, LLMs.txt & AI Catalog
-  if (lowerPath.endsWith('.xml.gz') && response.ok) {
-    const gzHeaders = new Headers(response.headers);
-    gzHeaders.set('Content-Type', 'application/gzip');
-    gzHeaders.set('Cache-Control', 'public, max-age=0, s-maxage=60, must-revalidate');
-    gzHeaders.set('CDN-Cache-Control', 'public, max-age=60, must-revalidate');
-    gzHeaders.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
-    gzHeaders.set('X-Robots-Tag', 'noindex, follow');
-    gzHeaders.set('X-Content-Type-Options', 'nosniff');
-    gzHeaders.set('Vary', 'Accept-Encoding');
-    gzHeaders.set('Access-Control-Allow-Origin', '*');
-    return new Response(response.body, {
-      status: 200,
-      statusText: 'OK',
-      headers: gzHeaders
-    });
-  }
+  const isGzXml = lowerPath.endsWith('.xml.gz');
+  const effectiveLowerPath = isGzXml ? lowerPath.slice(0, -3) : lowerPath;
 
   const isSeoAsset =
+    isGzXml ||
     lowerPath.endsWith('.xml') ||
     lowerPath === '/robots.txt' ||
     lowerPath === '/llms.txt' ||
@@ -591,15 +961,15 @@ export async function onRequest(context) {
 
   if (isSeoAsset) {
     let text = '';
-    const isXmlAsset = lowerPath.endsWith('.xml');
-    const isJsonAsset = lowerPath.endsWith('.json');
-    const isPlainTextAsset = lowerPath === '/robots.txt' || lowerPath === '/llms.txt';
-    const resolvedContentType = isXmlAsset
-      ? 'application/xml; charset=utf-8'
-      : isJsonAsset
-        ? 'application/json; charset=utf-8'
-        : isPlainTextAsset
-          ? 'text/plain; charset=utf-8'
+    const isXmlAsset = effectiveLowerPath.endsWith('.xml');
+    const isJsonAsset = effectiveLowerPath.endsWith('.json');
+    const isPlainTextAsset = effectiveLowerPath === '/robots.txt' || effectiveLowerPath === '/llms.txt';
+    const resolvedContentType = isGzXml
+      ? 'application/gzip'
+      : isXmlAsset
+        ? 'application/xml; charset=utf-8'
+        : isJsonAsset
+          ? 'application/json; charset=utf-8'
           : 'text/plain; charset=utf-8';
 
     const EDGE_BASELINE_DATE = '2026-09-01T00:00:00+00:00';
@@ -666,11 +1036,34 @@ export async function onRequest(context) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
     const escapeEdgeCdata = (unsafe) => String(unsafe || '').replace(/\]\]>/g, ']]]]><![CDATA[>');
+    const normalizeEdgeXmlPath = (pathPart, fallback = '/') => {
+      let clean = String(pathPart || '').trim();
+      if (!clean) clean = fallback || '/';
+      if (!clean.startsWith('/')) clean = `/${clean}`;
+      clean = clean.replace(/\/{2,}/g, '/');
+      if (clean.length > 1 && clean.endsWith('/')) {
+        clean = clean.replace(/\/+$/, '') || '/';
+      }
+      return clean;
+    };
+    const isValidEdgeXmlText = (rawText) => {
+      if (!rawText || typeof rawText !== 'string') return false;
+      const trimmed = rawText.replace(/^\uFEFF?\s+/, '');
+      if (!trimmed) return false;
+      if (/^(?:<!doctype\b|<html\b)/i.test(trimmed)) return false;
+      if (effectiveLowerPath === '/rss.xml') {
+        return /^(?:<\?xml\b[\s\S]*?)?<rss\b/i.test(trimmed.slice(0, 512));
+      }
+      if (effectiveLowerPath === '/opensearch.xml') {
+        return /^(?:<\?xml\b[\s\S]*?)?<OpenSearchDescription\b/i.test(trimmed.slice(0, 512));
+      }
+      return /^(?:<\?xml\b[\s\S]*?)?<(?:urlset|sitemapindex|rss|OpenSearchDescription)\b/i.test(trimmed.slice(0, 512));
+    };
 
     const isEdgePublic = (item) => {
       if (!item || typeof item !== 'object') return false;
       if (!item.slug && !item.id) return false;
-      if (item.sync_to_public === false || item.sync_to_public === 'false' || item.sync_to_public === 0) return false;
+      if (item.sync_to_public === false || item.sync_to_public === 'false' || item.sync_to_public === 0 || item.sync_to_public === '0') return false;
       if (item.is_published === false || item.is_published === 'false') return false;
       if (item.is_draft === true || item.is_draft === 'true') return false;
       if (item.is_hidden === true || item.is_hidden === 'true') return false;
@@ -681,28 +1074,100 @@ export async function onRequest(context) {
       return true;
     };
 
-    const apps = (staticData?.apps || []).filter(isEdgePublic);
-    const news = (staticData?.news || []).filter(isEdgePublic);
-    const videos = (staticData?.videos || []).filter(isEdgePublic);
-    const developers = Array.isArray(staticData?.settings?.developers) ? staticData.settings.developers : [];
-    const settingsDate = formatEdgeDate(staticData?.settings?.last_updated || staticData?.settings?.updated_at, EDGE_BASELINE_DATE);
+    let apps = (staticData?.apps || []).filter(isEdgePublic);
+    let news = (staticData?.news || []).filter(isEdgePublic);
+    let videos = (staticData?.videos || []).filter(isEdgePublic);
+    let resolvedSettings = staticData?.settings || {};
+
+    let rawGzFallbackBuffer = null;
+    if (response.ok && !contentType.includes('text/html')) {
+      if (isGzXml) {
+        try {
+          const buf = await response.arrayBuffer();
+          if (typeof DecompressionStream === 'function' && buf.byteLength > 0) {
+            const ds = new DecompressionStream('gzip');
+            const decompressedStream = new Response(buf).body.pipeThrough(ds);
+            const candidateText = await new Response(decompressedStream).text();
+            if (isValidEdgeXmlText(candidateText)) {
+              text = candidateText;
+            }
+          } else if (buf.byteLength > 0) {
+            rawGzFallbackBuffer = buf;
+          }
+        } catch (_) {}
+      } else {
+        const candidateText = await response.text();
+        if (isXmlAsset) {
+          if (isValidEdgeXmlText(candidateText)) {
+            text = candidateText;
+          }
+        } else if (isJsonAsset) {
+          const trimmedJson = candidateText.replace(/^\uFEFF?\s+/, '');
+          if (trimmedJson.startsWith('{') || trimmedJson.startsWith('[')) {
+            text = candidateText;
+          }
+        } else if (isPlainTextAsset) {
+          const trimmedTxt = candidateText.replace(/^\uFEFF?\s+/, '');
+          if (!/^(?:<!doctype\b|<html\b)/i.test(trimmedTxt)) {
+            text = candidateText;
+          }
+        }
+      }
+    }
+
+    const cleanEdgeSlug = (raw) => normalizeEdgeSlugSegment(raw);
+    const isCatalogDrivenSeoPath = effectiveLowerPath.startsWith('/sitemap') || effectiveLowerPath === '/rss.xml';
+    const hasPlaceholderOrigin = isCatalogDrivenSeoPath && /https?:\/\/example\.com/i.test(text);
+
+    const needsRemoteCatalogForSeo =
+      (!text && effectiveLowerPath !== '/robots.txt' && effectiveLowerPath !== '/opensearch.xml') ||
+      hasPlaceholderOrigin ||
+      (apps.length === 0 && news.length === 0 && videos.length === 0 && isCatalogDrivenSeoPath) ||
+      (effectiveLowerPath === '/sitemap.xml' && (!text.includes('sitemap-apps.xml') || !text.includes('sitemap-news.xml') || !text.includes('sitemap-videos.xml'))) ||
+      (effectiveLowerPath === '/sitemap-apps.xml' && !text.includes('/app/')) ||
+      (effectiveLowerPath === '/sitemap-news.xml' && !text.includes('/news/')) ||
+      (effectiveLowerPath === '/sitemap-videos.xml' && !text.includes('/videos/')) ||
+      (effectiveLowerPath === '/sitemap-categories.xml' && !text.includes('/category/')) ||
+      (effectiveLowerPath === '/rss.xml' && !text.includes('<item>'));
+
+    if (needsRemoteCatalogForSeo) {
+      const liveCatalog = await getEdgePublicCatalog(context.env || {});
+      if (liveCatalog.apps.length > 0) apps = liveCatalog.apps;
+      if (liveCatalog.news.length > 0) news = liveCatalog.news;
+      if (liveCatalog.videos.length > 0) videos = liveCatalog.videos;
+      if (liveCatalog.settings && Object.keys(liveCatalog.settings).length > 0) {
+        resolvedSettings = liveCatalog.settings;
+      }
+    }
+
+    const developers = Array.isArray(resolvedSettings?.developers) ? resolvedSettings.developers : [];
+    const settingsDate = formatEdgeDate(resolvedSettings?.last_updated || resolvedSettings?.updated_at, EDGE_BASELINE_DATE);
     const latestAppDate = getEdgeLatestDate(apps, settingsDate);
     const latestNewsDate = getEdgeLatestDate(news, settingsDate);
     const latestVideoDate = getEdgeLatestDate(videos, settingsDate);
     const latestStaticDate = getEdgeMaxDate(settingsDate, latestAppDate, latestNewsDate, latestVideoDate);
     const latestDevDate = getEdgeMaxDate(getEdgeLatestDate(developers, settingsDate), settingsDate);
 
-    if (response.ok) {
-      text = await response.text();
-    }
+    // Self-heal if static file was missing, HTML-poisoned, placeholder-ridden, or stale relative to live Firestore catalog
+    const shouldRegenerateSeo =
+      (!text && effectiveLowerPath !== '/opensearch.xml') ||
+      (isCatalogDrivenSeoPath && /https?:\/\/example\.com/i.test(text)) ||
+      (effectiveLowerPath === '/sitemap.xml' && (
+        !text.includes('<sitemapindex') ||
+        (apps.length > 0 && !text.includes('sitemap-apps.xml')) ||
+        (news.length > 0 && !text.includes('sitemap-news.xml')) ||
+        (videos.length > 0 && !text.includes('sitemap-videos.xml'))
+      )) ||
+      (effectiveLowerPath === '/sitemap-apps.xml' && (apps.length > 0 ? !text.includes('/app/') : !text.includes('<url>'))) ||
+      (effectiveLowerPath === '/sitemap-news.xml' && (news.length > 0 ? !text.includes('/news/') : !text.includes('<url>'))) ||
+      (effectiveLowerPath === '/sitemap-videos.xml' && (videos.length > 0 ? !text.includes('/videos/') : !text.includes('<url>'))) ||
+      (effectiveLowerPath === '/sitemap-categories.xml' && !text.includes('<url>')) ||
+      (effectiveLowerPath === '/sitemap-static.xml' && !text.includes('<url>')) ||
+      (effectiveLowerPath === '/sitemap-developers.xml' && !text.includes('<url>')) ||
+      (effectiveLowerPath === '/rss.xml' && (!text.includes('<rss') || ((apps.length > 0 || news.length > 0) && !text.includes('<item>'))));
 
-    // Self-heal if static file was missing OR if sitemaps were built empty while staticData is populated
-    if (
-      !text ||
-      (lowerPath === '/sitemap-apps.xml' && apps.length > 0 && !text.includes('/app/')) ||
-      (lowerPath === '/sitemap-news.xml' && news.length > 0 && !text.includes('/news/'))
-    ) {
-      if (lowerPath === '/sitemap.xml') {
+    if (shouldRegenerateSeo) {
+      if (effectiveLowerPath === '/sitemap.xml') {
         const idxEntries = [];
         if (apps.length > 0) idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-apps.xml</loc><lastmod>${latestAppDate}</lastmod></sitemap>`);
         idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-categories.xml</loc><lastmod>${getEdgeMaxDate(latestAppDate, settingsDate)}</lastmod></sitemap>`);
@@ -711,47 +1176,57 @@ export async function onRequest(context) {
         if (videos.length > 0) idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-videos.xml</loc><lastmod>${latestVideoDate}</lastmod></sitemap>`);
         idxEntries.push(`  <sitemap><loc>${canonicalOrigin}/sitemap-developers.xml</loc><lastmod>${latestDevDate}</lastmod></sitemap>`);
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${idxEntries.join('\n')}\n</sitemapindex>\n`;
-      } else if (lowerPath === '/sitemap-apps.xml') {
+      } else if (effectiveLowerPath === '/sitemap-apps.xml') {
         const urlEntries = apps.map(a => {
-          const s = encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, ''));
+          const cleanSlugVal = cleanEdgeSlug(a.slug || a.id);
+          if (!cleanSlugVal) return '';
+          const s = encodeURI(cleanSlugVal);
           const img = a.og_image_url || a.icon_url || '';
           const title = escapeEdgeXml(a.seo_title || a.name || 'Application');
           const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
           return `  <url>\n    <loc>${canonicalOrigin}/app/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(a, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
-        }).join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>\n`;
-      } else if (lowerPath === '/sitemap-categories.xml') {
-        const catSet = new Set();
-        for (const c of (staticData?.settings?.categories || [])) {
-          const trimmed = String(c || '').trim();
-          if (trimmed && trimmed.toLowerCase() !== 'all' && trimmed.toLowerCase() !== 'all apps') catSet.add(trimmed);
+        }).filter(Boolean);
+        if (urlEntries.length === 0) {
+          urlEntries.push(`  <url>\n    <loc>${canonicalOrigin}/</loc>\n    <lastmod>${settingsDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`);
         }
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries.join('\n')}\n</urlset>\n`;
+      } else if (effectiveLowerPath === '/sitemap-categories.xml') {
+        const catSet = new Map();
+        const registerCat = (rawCat) => {
+          const trimmed = String(rawCat || '').trim();
+          const lower = trimmed.toLowerCase();
+          if (!trimmed || lower === 'all' || lower === 'all apps' || lower === 'home' || lower === 'apps' || lower === 'categories' || lower === 'top charts') return;
+          const slug = sanitizeEdgeCategorySlug(trimmed);
+          if (slug && !catSet.has(slug)) catSet.set(slug, trimmed);
+        };
+        for (const c of (resolvedSettings?.categories || [])) registerCat(c);
         for (const a of apps) {
-          const c = String(a.category || '').trim();
-          if (c && c.toLowerCase() !== 'all' && c.toLowerCase() !== 'all apps') catSet.add(c);
+          for (const part of String(a.category || '').split(',')) registerCat(part);
         }
         const catDate = getEdgeMaxDate(latestAppDate, settingsDate);
         const catEntries = [
           `  <url>\n    <loc>${canonicalOrigin}/categories</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
           `  <url>\n    <loc>${canonicalOrigin}/new-apps</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          ...Array.from(catSet).map((c) => {
-            const slug = c.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-            return slug
-              ? `  <url>\n    <loc>${canonicalOrigin}/category/${slug}</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`
-              : '';
-          }).filter(Boolean)
+          ...Array.from(catSet.keys()).map((slug) =>
+            `  <url>\n    <loc>${canonicalOrigin}/category/${slug}</loc>\n    <lastmod>${catDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`
+          )
         ].join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${catEntries}\n</urlset>\n`;
-      } else if (lowerPath === '/sitemap-news.xml') {
+      } else if (effectiveLowerPath === '/sitemap-news.xml') {
         const urlEntries = news.map(n => {
-          const s = encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, ''));
+          const cleanSlugVal = cleanEdgeSlug(n.slug || n.id);
+          if (!cleanSlugVal) return '';
+          const s = encodeURI(cleanSlugVal);
           const img = n.og_image_url || n.image_url || n.logo_url || '';
           const title = escapeEdgeXml(n.title || 'News Article');
           const imgTag = img ? `\n    <image:image>\n      <image:loc>${escapeEdgeXml(img)}</image:loc>\n      <image:title>${title}</image:title>\n    </image:image>` : '';
           return `  <url>\n    <loc>${canonicalOrigin}/news/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(n, settingsDate)}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imgTag}\n  </url>`;
-        }).join('\n');
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries}\n</urlset>\n`;
-      } else if (lowerPath === '/sitemap-static.xml') {
+        }).filter(Boolean);
+        if (urlEntries.length === 0) {
+          urlEntries.push(`  <url>\n    <loc>${canonicalOrigin}/news</loc>\n    <lastmod>${settingsDate}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`);
+        }
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urlEntries.join('\n')}\n</urlset>\n`;
+      } else if (effectiveLowerPath === '/sitemap-static.xml') {
         const staticPages = [
           { p: '', d: latestStaticDate, pr: '1.0', cf: 'daily' },
           { p: 'news', d: getEdgeMaxDate(latestNewsDate, settingsDate), pr: '0.8', cf: 'daily' },
@@ -772,41 +1247,52 @@ export async function onRequest(context) {
           return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${item.d}</lastmod>\n    <changefreq>${item.cf}</changefreq>\n    <priority>${item.pr}</priority>\n  </url>`;
         }).join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries}\n</urlset>\n`;
-      } else if (lowerPath === '/sitemap-videos.xml') {
-        const vidEntries = videos.length > 0
-          ? videos.map((v) => {
-              const s = encodeURI(String(v.slug || v.id).trim().replace(/^\/+|\/+$/g, ''));
-              return `  <url>\n    <loc>${canonicalOrigin}/videos/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(v, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
-            }).join('\n')
-          : `  <url><loc>${canonicalOrigin}/videos</loc><lastmod>${settingsDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`;
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${vidEntries}\n</urlset>\n`;
-      } else if (lowerPath === '/sitemap-developers.xml') {
-        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${canonicalOrigin}/developers</loc><lastmod>${latestDevDate}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n</urlset>\n`;
-      } else if (lowerPath === '/rss.xml') {
-        const siteTitle = String(staticData?.settings?.site_title || '').trim();
+      } else if (effectiveLowerPath === '/sitemap-videos.xml') {
+        const vidEntries = videos.map((v) => {
+          const cleanSlugVal = cleanEdgeSlug(v.slug || v.id);
+          if (!cleanSlugVal) return '';
+          const s = encodeURI(cleanSlugVal);
+          return `  <url>\n    <loc>${canonicalOrigin}/videos/${escapeEdgeXml(s)}</loc>\n    <lastmod>${resolveEdgeItemDate(v, settingsDate)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+        }).filter(Boolean);
+        if (vidEntries.length === 0) {
+          vidEntries.push(`  <url>\n    <loc>${canonicalOrigin}/videos</loc>\n    <lastmod>${settingsDate}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`);
+        }
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${vidEntries.join('\n')}\n</urlset>\n`;
+      } else if (effectiveLowerPath === '/sitemap-developers.xml') {
+        text = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${canonicalOrigin}/developers</loc>\n    <lastmod>${latestDevDate}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n</urlset>\n`;
+      } else if (effectiveLowerPath === '/rss.xml') {
+        const siteTitle = String(resolvedSettings?.site_title || '').trim();
         const feedTitle = siteTitle ? `${siteTitle} Updates` : 'Updates Feed';
-        const feedDesc = String(staticData?.settings?.seo_description || 'Latest applications and news updates').trim();
+        const feedDesc = String(resolvedSettings?.seo_description || 'Latest applications and news updates').trim();
         const feedItems = [
-          ...news.map((n) => ({
-            title: String(n.title || 'News Article').trim(),
-            link: `${canonicalOrigin}/news/${escapeEdgeXml(encodeURI(String(n.slug || n.id).trim().replace(/^\/+|\/+$/g, '')))}`,
-            desc: String(n.seo_description || n.description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
-            cat: String(n.category || 'News').trim(),
-            ms: Date.parse(resolveEdgeItemDate(n, settingsDate))
-          })),
-          ...apps.map((a) => ({
-            title: String(a.name || 'Application').trim(),
-            link: `${canonicalOrigin}/app/${escapeEdgeXml(encodeURI(String(a.slug || a.id).trim().replace(/^\/+|\/+$/g, '')))}`,
-            desc: String(a.seo_description || a.short_description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
-            cat: String(a.category || 'Apps').trim(),
-            ms: Date.parse(resolveEdgeItemDate(a, settingsDate))
-          }))
+          ...news.map((n) => {
+            const cleanSlugVal = cleanEdgeSlug(n.slug || n.id);
+            if (!cleanSlugVal) return null;
+            return {
+              title: String(n.title || 'News Article').trim(),
+              link: `${canonicalOrigin}/news/${escapeEdgeXml(encodeURI(cleanSlugVal))}`,
+              desc: String(n.seo_description || n.description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+              cat: String(n.category || 'News').trim(),
+              ms: Date.parse(resolveEdgeItemDate(n, settingsDate))
+            };
+          }).filter(Boolean),
+          ...apps.map((a) => {
+            const cleanSlugVal = cleanEdgeSlug(a.slug || a.id);
+            if (!cleanSlugVal) return null;
+            return {
+              title: String(a.name || 'Application').trim(),
+              link: `${canonicalOrigin}/app/${escapeEdgeXml(encodeURI(cleanSlugVal))}`,
+              desc: String(a.seo_description || a.short_description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+              cat: String(a.category || 'Apps').trim(),
+              ms: Date.parse(resolveEdgeItemDate(a, settingsDate))
+            };
+          }).filter(Boolean)
         ].sort((a, b) => b.ms - a.ms).slice(0, 50);
         const lastBuild = new Date(feedItems[0]?.ms || Date.parse(settingsDate)).toUTCString();
         const itemsXml = feedItems.map((it) => `    <item>\n      <title><![CDATA[${escapeEdgeCdata(it.title)}]]></title>\n      <link>${it.link}</link>\n      <guid isPermaLink="true">${it.link}</guid>\n      <category><![CDATA[${escapeEdgeCdata(it.cat)}]]></category>\n      <description><![CDATA[${escapeEdgeCdata(it.desc)}]]></description>\n      <pubDate>${new Date(it.ms).toUTCString()}</pubDate>\n    </item>`).join('\n');
         text = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n    <title><![CDATA[${escapeEdgeCdata(feedTitle)}]]></title>\n    <link>${canonicalOrigin}/</link>\n    <atom:link href="${canonicalOrigin}/rss.xml" rel="self" type="application/rss+xml" />\n    <description><![CDATA[${escapeEdgeCdata(feedDesc)}]]></description>\n    <lastBuildDate>${lastBuild}</lastBuildDate>\n${itemsXml ? `${itemsXml}\n` : ''}  </channel>\n</rss>\n`;
-      } else if (lowerPath === '/robots.txt') {
-        text = `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /masterworld/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nSitemap: ${canonicalOrigin}/sitemap.xml\n`;
+      } else if (effectiveLowerPath === '/robots.txt') {
+        text = `User-agent: Googlebot\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nUser-agent: Googlebot-Image\nAllow: /\nDisallow: /admin/\nDisallow: /moreinfo/\n\nUser-agent: Google-Favicon\nAllow: /\n\nUser-agent: *\nAllow: /\nAllow: /api/v1/public/\nAllow: /sitemap.xml\nAllow: /sitemap-*.xml\nAllow: /sitemap*.xml.gz\nAllow: /rss.xml\nDisallow: /api/\nDisallow: /admin/\nDisallow: /login/\nDisallow: /moreinfo/\nDisallow: /safety\nDisallow: /safety-status\nDisallow: /*?q=\nDisallow: /*?s=\n\nSitemap: ${canonicalOrigin}/sitemap.xml\n`;
       }
     }
 
@@ -821,24 +1307,24 @@ export async function onRequest(context) {
         .replace(/https?:\/\/localhost(?::\d+)?/gi, canonicalOrigin)
         .replace(/https?:\/\/127\.0\.0\.1(?::\d+)?/gi, canonicalOrigin)
         .replace(/https?:\/\/example\.com(?=[/"'<])/gi, canonicalOrigin)
-        .replace(/<loc>\s*https?:\/\/[^/<]+(\/[^<]*)?<\/loc>/gi, (_, p) => `<loc>${canonicalOrigin}${p || ''}</loc>`)
+        .replace(/<loc>\s*https?:\/\/[^/<]+(\/[^<]*)?\s*<\/loc>/gi, (_, p) => `<loc>${canonicalOrigin}${normalizeEdgeXmlPath(p, '/')}</loc>`)
         .replace(
           /(<(?:loc|image:loc|video:thumbnail_loc)>\s*https?:\/\/)(?:www\.|admin\.|masterworld\.)+([^<\s]+\s*<\/(?:loc|image:loc|video:thumbnail_loc)>)/gi,
           '$1$2'
         );
 
-      if (lowerPath === '/robots.txt') {
+      if (effectiveLowerPath === '/robots.txt') {
         text = text
           .replace(/^Sitemap:\s*https?:\/\/[^/\s]+\/([^\s]+)$/gm, `Sitemap: ${canonicalOrigin}/$1`)
           .replace(/^Sitemap:\s*\/([^\s]+)$/gm, `Sitemap: ${canonicalOrigin}/$1`);
-      } else if (lowerPath === '/opensearch.xml') {
+      } else if (effectiveLowerPath === '/opensearch.xml') {
         text = text
           .replace(/template="(?:https?:\/\/[^/"]+)?\/\?(?:q|s)=\{searchTerms\}"/g, `template="${canonicalOrigin}/?q={searchTerms}"`)
           .replace(/<Image([^>]*)>(?:https?:\/\/[^/<]+)?(\/[^<]+)<\/Image>/gi, `<Image$1>${canonicalOrigin}$2</Image>`);
-      } else if (lowerPath === '/rss.xml') {
+      } else if (effectiveLowerPath === '/rss.xml') {
         text = text
-          .replace(/<(link|guid[^>]*?)>\s*https?:\/\/[^/<]+(\/[^<]*)?<\/(link|guid)>/gi, (_, open, p, close) => `<${open}>${canonicalOrigin}${p || '/'}</${close}>`)
-          .replace(/(<atom:link[^>]+href=["'])https?:\/\/[^/"']+(\/[^"']*)?(["'])/gi, (_, p1, p, p3) => `${p1}${canonicalOrigin}${p || '/rss.xml'}${p3}`);
+          .replace(/<(link|guid[^>]*?)>\s*https?:\/\/[^/<]+(\/[^<]*)?\s*<\/(link|guid)>/gi, (_, open, p, close) => `<${open}>${canonicalOrigin}${normalizeEdgeXmlPath(p, '/')}</${close}>`)
+          .replace(/(<atom:link[^>]+href=["'])https?:\/\/[^/"']+(\/[^"']*)?(["'])/gi, (_, p1, p, p3) => `${p1}${canonicalOrigin}${normalizeEdgeXmlPath(p, '/rss.xml')}${p3}`);
       }
 
       // Compute deterministic ETag and extract exact max Last-Modified from XML for instant crawler conditional requests
@@ -888,10 +1374,44 @@ export async function onRequest(context) {
         return new Response(null, { status: 304, statusText: 'Not Modified', headers });
       }
 
+      if (isGzXml) {
+        if (typeof CompressionStream === 'function') {
+          const cs = new CompressionStream('gzip');
+          const compressedStream = new Response(text).body.pipeThrough(cs);
+          const gzOut = await new Response(compressedStream).arrayBuffer();
+          return new Response(gzOut, {
+            status: 200,
+            statusText: 'OK',
+            headers
+          });
+        }
+        headers.set('Content-Type', 'application/xml; charset=utf-8');
+        return new Response(text, {
+          status: 200,
+          statusText: 'OK',
+          headers
+        });
+      }
+
       return new Response(text, {
         status: 200,
         statusText: 'OK',
         headers
+      });
+    } else if (isGzXml && rawGzFallbackBuffer) {
+      const gzHeaders = new Headers(response.headers);
+      gzHeaders.set('Content-Type', 'application/gzip');
+      gzHeaders.set('Cache-Control', 'public, max-age=0, s-maxage=60, must-revalidate');
+      gzHeaders.set('CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+      gzHeaders.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+      gzHeaders.set('X-Robots-Tag', 'noindex, follow');
+      gzHeaders.set('X-Content-Type-Options', 'nosniff');
+      gzHeaders.set('Vary', 'Accept-Encoding');
+      gzHeaders.set('Access-Control-Allow-Origin', '*');
+      return new Response(rawGzFallbackBuffer, {
+        status: 200,
+        statusText: 'OK',
+        headers: gzHeaders
       });
     }
   }
@@ -904,9 +1424,14 @@ export async function onRequest(context) {
       'gi'
     );
     const normalizedPathPart = (pathPart) => {
-      const candidate = pathPart || pathname || '/';
-      if (candidate === '/' || candidate === '') return '/';
-      return candidate.replace(/\/+$/, '');
+      let candidate = String(pathPart || pathname || '/').trim().split('?')[0].split('#')[0];
+      if (!candidate) return '/';
+      if (!candidate.startsWith('/')) candidate = `/${candidate}`;
+      candidate = candidate.replace(/\/{2,}/g, '/');
+      if (candidate.length > 1 && candidate.endsWith('/')) {
+        candidate = candidate.replace(/\/+$/, '') || '/';
+      }
+      return candidate;
     };
     html = html
       .replace(hostVariantRegex, canonicalOrigin)
@@ -1002,7 +1527,7 @@ export async function onRequest(context) {
         );
 
         html = html.replace(
-          /(<footer\b[\s\S]*?<a href="\/" class="text-lg sm:text-xl font-black[^>]*>\s*)(<span>)/i,
+          /(<footer\b[\s\S]*?<a href="\/" class="(?:text-base sm:text-lg font-bold|text-lg sm:text-xl font-black)[^>]*>\s*)(<span>)/i,
           `$1<img src="${escapeEdgeHtml(footerImgSrc)}" width="28" height="28" loading="lazy" decoding="async" alt="${safeAlt} Logo" class="w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0" />$2`
         );
 
@@ -1080,18 +1605,356 @@ export async function onRequest(context) {
     });
   }
 
-  // 4. Enforce strict noindex & no-store headers on real HTTP 404 responses (dist/404.html)
-  if (response.status === 404 && contentType.includes('text/html')) {
-    const notFoundHeaders = new Headers(response.headers);
-    notFoundHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-    notFoundHeaders.set('CDN-Cache-Control', 'no-store');
-    notFoundHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
-    notFoundHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
-    return new Response(response.body, {
-      status: 404,
-      statusText: 'Not Found',
-      headers: notFoundHeaders
-    });
+  // 4. Smart Edge 404 Recovery (prevents false 404 on valid clean URLs during page refresh while keeping real 404 for bogus URLs)
+  if (response.status === 404) {
+    const isStaticAssetOrDotfile =
+      /\.(js|mjs|css|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|wasm|xml|gz|br|json|txt|webmanifest|pdf|apk|zip)$/i.test(lowerPath) ||
+      lowerPath.startsWith('/assets/') ||
+      lowerPath.startsWith('/cdn-cgi/') ||
+      lowerPath.startsWith('/.');
+
+    if (isSafeRedirectMethod && !isStaticAssetOrDotfile) {
+      const envObj = context.env || {};
+      const assetsBinding = envObj.ASSETS;
+
+      // 4a. Case-folding recovery if a lowercase static asset exists in ASSETS
+      if (lowerPath !== pathname && assetsBinding && typeof assetsBinding.fetch === 'function') {
+        try {
+          const lowerProbeUrl = new URL(lowerPath, url.origin);
+          const lowerAssetRes = await assetsBinding.fetch(new Request(lowerProbeUrl.toString(), context.request)).catch(() => null);
+          if (lowerAssetRes && lowerAssetRes.ok) {
+            return new Response(null, {
+              status: 301,
+              headers: {
+                Location: `${canonicalOrigin}${lowerPath}${url.search}`,
+                'Cache-Control': 'public, max-age=31536000',
+                'Access-Control-Allow-Origin': '*'
+              }
+            });
+          }
+        } catch (_) {}
+      }
+
+      const initialCatalog = await getEdgePublicCatalog(envObj);
+      let settings = initialCatalog.settings || {};
+      const isPagesDevHost = rawHost.endsWith('.pages.dev');
+
+      const makePermanentRedirect = (targetPath) =>
+        new Response(null, {
+          status: 301,
+          headers: {
+            Location: `${canonicalOrigin}${targetPath}${url.search}`,
+            'Cache-Control': 'public, max-age=3600',
+            'Access-Control-Allow-Origin': '*'
+          }
+        });
+
+      const slimAppForInitialData = (a) => {
+        if (!a || typeof a !== 'object') return a;
+        const copy = sanitizeEdgePublicApp(a);
+        delete copy.description_html;
+        delete copy.features_html;
+        delete copy.changelog_html;
+        copy._isTrimmed = true;
+        return copy;
+      };
+
+      const fetchSpaTemplate = async () => {
+        if (!assetsBinding || typeof assetsBinding.fetch !== 'function') return null;
+        for (const tplPath of ['/template.html', '/index.spa.html', '/index.html']) {
+          try {
+            const tplUrl = new URL(tplPath, url.origin);
+            const tplRes = await assetsBinding.fetch(new Request(tplUrl.toString(), { method: 'GET' })).catch(() => null);
+            if (tplRes && tplRes.ok) {
+              const ct = (tplRes.headers.get('content-type') || '').toLowerCase();
+              if (!ct || ct.includes('text/html')) {
+                return await tplRes.text();
+              }
+            }
+          } catch (_) {}
+        }
+        return null;
+      };
+
+      const serveRecoveredSpa = async ({ title, description, canonicalPath, ogImage, initialData, noindex = false }) => {
+        const templateHtml = await fetchSpaTemplate();
+        if (!templateHtml) return null;
+
+        const cleanTitle = escapeEdgeHtml(String(title || settings.site_title || 'Application Directory').trim());
+        const cleanDesc = escapeEdgeHtml(String(description || settings.seo_description || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
+        const canonicalUrl = `${canonicalOrigin}${canonicalPath}`;
+
+        let finalOgImage = String(ogImage || settings.logo_url || '').trim();
+        if (finalOgImage.includes('res.cloudinary.com') && finalOgImage.includes('/upload/')) {
+          finalOgImage = finalOgImage.replace(EDGE_CLD_TRANSFORM_REGEX, '/upload/w_1200,h_630,c_pad,b_auto,f_jpg,q_auto:good/');
+          if (/\.(webp|png|jpeg|gif|avif)$/i.test(finalOgImage)) {
+            finalOgImage = finalOgImage.replace(/\.(webp|png|jpeg|gif|avif)$/i, '.jpg');
+          } else if (!finalOgImage.toLowerCase().endsWith('.jpg')) {
+            finalOgImage = `${finalOgImage}.jpg`;
+          }
+        }
+
+        let html = templateHtml
+          .replace(/<title[\s\S]*?<\/title>/gi, '')
+          .replace(/<meta\s+[^>]*name=["'](?:description|robots)["'][^>]*\/?>/gi, '')
+          .replace(/<meta\s+[^>]*property=["']og:(?:title|description|url|image|type)["'][^>]*\/?>/gi, '')
+          .replace(/<meta\s+[^>]*name=["']twitter:(?:card|title|description|url|image)["'][^>]*\/?>/gi, '')
+          .replace(/<link\s+[^>]*rel=["']canonical["'][^>]*\/?>/gi, '');
+
+        const injectedHeadTags = [
+          `<title>${cleanTitle}</title>`,
+          cleanDesc ? `<meta name="description" content="${cleanDesc}">` : '',
+          noindex || isPagesDevHost
+            ? '<meta name="robots" content="noindex, nofollow, noarchive">'
+            : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">',
+          !noindex ? `<link rel="canonical" href="${escapeEdgeHtml(canonicalUrl)}">` : '',
+          '<meta property="og:type" content="website">',
+          `<meta property="og:title" content="${cleanTitle}">`,
+          cleanDesc ? `<meta property="og:description" content="${cleanDesc}">` : '',
+          `<meta property="og:url" content="${escapeEdgeHtml(canonicalUrl)}">`,
+          finalOgImage ? `<meta property="og:image" content="${escapeEdgeHtml(finalOgImage)}">` : '',
+          `<meta name="twitter:card" content="${finalOgImage ? 'summary_large_image' : 'summary'}">`,
+          `<meta name="twitter:title" content="${cleanTitle}">`,
+          cleanDesc ? `<meta name="twitter:description" content="${cleanDesc}">` : '',
+          finalOgImage ? `<meta name="twitter:image" content="${escapeEdgeHtml(finalOgImage)}">` : '',
+        ].filter(Boolean).join('\n    ');
+
+        html = html.includes('</head>')
+          ? html.replace('</head>', `    ${injectedHeadTags}\n  </head>`)
+          : `${injectedHeadTags}\n${html}`;
+
+        const hydratedInitialData =
+          initialData && typeof initialData === 'object'
+            ? { ...initialData, _ssrPath: initialData._ssrPath || canonicalPath }
+            : { _ssrPath: canonicalPath };
+        const serializedSsrPath = JSON.stringify(canonicalPath).replace(/</g, '\\u003c');
+        const initScript = `<script>window.__SSR_PATH__ = ${serializedSsrPath}; window.__INITIAL_DATA__ = ${JSON.stringify(hydratedInitialData).replace(/</g, '\\u003c')};</script>`;
+        if (html.includes('<!--INITIAL_DATA_SCRIPT-->')) {
+          html = html.replace('<!--INITIAL_DATA_SCRIPT-->', initScript);
+        } else if (/window\.__INITIAL_DATA__\s*=\s*\{[\s\S]*?\};/i.test(html)) {
+          html = html.replace(/window\.__INITIAL_DATA__\s*=\s*\{[\s\S]*?\};/i, initScript.replace(/^<script>|<\/script>$/g, ''));
+        } else if (html.includes('</head>')) {
+          html = html.replace('</head>', `    ${initScript}\n  </head>`);
+        }
+
+        const edgeLogo = String(settings?.logo_url || settings?.favicon_url || envObj.VITE_SITE_LOGO_URL || '').trim();
+        if (edgeLogo.startsWith('http://') || edgeLogo.startsWith('https://')) {
+          const blankDataIconRegex = /<link\b[^>]*rel=["']icon["'][^>]*href=["']data:,["'][^>]*\/?>/i;
+          if (blankDataIconRegex.test(html)) {
+            html = html.replace(
+              blankDataIconRegex,
+              `<link data-rh="true" rel="icon" type="image/x-icon" href="${canonicalOrigin}/favicon.ico" sizes="any">`
+            );
+          }
+        }
+
+        const headers = new Headers();
+        headers.set('Content-Type', 'text/html; charset=utf-8');
+        headers.set('Vary', 'Accept-Encoding');
+        headers.set('X-Content-Type-Options', 'nosniff');
+        if (noindex) {
+          headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
+          headers.set('CDN-Cache-Control', 'no-store, private');
+          headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+        } else {
+          headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+          headers.set('CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+          headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=60, must-revalidate');
+          if (isPagesDevHost) {
+            headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+          } else {
+            headers.set('Link', `<${canonicalUrl}>; rel="canonical"`);
+          }
+        }
+
+        return new Response(rawMethod === 'HEAD' ? null : html, {
+          status: 200,
+          statusText: 'OK',
+          headers
+        });
+      };
+
+      const KNOWN_STATIC_ROUTES = new Set([
+        '/', '/new-apps', '/categories', '/news', '/videos', '/developers',
+        '/about', '/contact', '/privacy', '/terms', '/disclaimer',
+        '/notice', '/ethics', '/responsibility', '/report-removal', '/faq',
+        '/safety', '/safety-status'
+      ]);
+
+      // 4b. Route-specific 404 resolution & recovery (with single cache-bypass retry on miss)
+      const resolveRecoveryForCatalog = async (catalog) => {
+        settings = catalog.settings || {};
+        if (lowerPath.startsWith('/app/')) {
+          const reqSeg = pathname.slice('/app/'.length).replace(/^\/+|\/+$/g, '');
+          let decodedSeg = reqSeg;
+          try { decodedSeg = decodeURIComponent(reqSeg); } catch (_) {}
+          const matchedApp = resolveEdgeAppSlug(decodedSeg, catalog.apps);
+          if (matchedApp) {
+            const canonicalSlug = normalizeEdgeSlugSegment(matchedApp.slug || matchedApp.id);
+            if (canonicalSlug && canonicalSlug !== reqSeg) {
+              return makePermanentRedirect(`/app/${canonicalSlug}`);
+            }
+            if (canonicalSlug) {
+              const safeApp = sanitizeEdgePublicApp(matchedApp);
+              const similarList = catalog.apps
+                .filter((a) => String(a.id || a.slug) !== String(safeApp.id || safeApp.slug))
+                .slice(0, 16)
+                .map(slimAppForInitialData);
+              const recovered = await serveRecoveredSpa({
+                title: safeApp.seo_title || safeApp.meta_title || safeApp.name || 'Application',
+                description: safeApp.seo_description || safeApp.meta_description || safeApp.description_html || '',
+                canonicalPath: `/app/${canonicalSlug}`,
+                ogImage: safeApp.og_image_url || safeApp.icon_url || '',
+                initialData: { apps: [safeApp, ...similarList], settings, news: [], videos: [] },
+              });
+              if (recovered) return recovered;
+            }
+          }
+        } else if (lowerPath.startsWith('/news/')) {
+          const reqSeg = pathname.slice('/news/'.length).replace(/^\/+|\/+$/g, '');
+          const matchedNews = resolveEdgeGenericSlug(reqSeg, catalog.news);
+          if (matchedNews) {
+            const canonicalSlug = normalizeEdgeSlugSegment(matchedNews.slug || matchedNews.id);
+            if (canonicalSlug && canonicalSlug !== reqSeg) {
+              return makePermanentRedirect(`/news/${canonicalSlug}`);
+            }
+            if (canonicalSlug) {
+              const recovered = await serveRecoveredSpa({
+                title: matchedNews.seo_title || matchedNews.meta_title || matchedNews.title || 'News',
+                description: matchedNews.seo_description || matchedNews.meta_description || matchedNews.description || matchedNews.content || '',
+                canonicalPath: `/news/${canonicalSlug}`,
+                ogImage: matchedNews.og_image_url || matchedNews.image_url || matchedNews.logo_url || '',
+                initialData: { apps: catalog.apps.slice(0, 16).map(slimAppForInitialData), settings, news: [matchedNews], videos: [] },
+              });
+              if (recovered) return recovered;
+            }
+          }
+        } else if (lowerPath.startsWith('/videos/')) {
+          const reqSeg = pathname.slice('/videos/'.length).replace(/^\/+|\/+$/g, '');
+          const matchedVideo = resolveEdgeGenericSlug(reqSeg, catalog.videos);
+          if (matchedVideo) {
+            const canonicalSlug = normalizeEdgeSlugSegment(matchedVideo.slug || matchedVideo.id);
+            if (canonicalSlug && canonicalSlug !== reqSeg) {
+              return makePermanentRedirect(`/videos/${canonicalSlug}`);
+            }
+            if (canonicalSlug) {
+              const recovered = await serveRecoveredSpa({
+                title: matchedVideo.seo_title || matchedVideo.meta_title || matchedVideo.title || 'Video',
+                description: matchedVideo.seo_description || matchedVideo.meta_description || matchedVideo.description || '',
+                canonicalPath: `/videos/${canonicalSlug}`,
+                ogImage: matchedVideo.thumbnail_url || '',
+                initialData: { apps: catalog.apps.slice(0, 16).map(slimAppForInitialData), settings, news: [], videos: [matchedVideo] },
+              });
+              if (recovered) return recovered;
+            }
+          }
+        } else if (lowerPath.startsWith('/category/')) {
+          const reqSeg = pathname.slice('/category/'.length).replace(/^\/+|\/+$/g, '');
+          const cleanCatSlug = sanitizeEdgeCategorySlug(reqSeg);
+          if (cleanCatSlug) {
+            if (cleanCatSlug !== reqSeg) {
+              return makePermanentRedirect(`/category/${cleanCatSlug}`);
+            }
+            const catMap = new Map();
+            const registerCat = (rawName) => {
+              const label = String(rawName || '').trim();
+              if (!label) return;
+              const slugKey = sanitizeEdgeCategorySlug(label);
+              if (slugKey && !catMap.has(slugKey)) catMap.set(slugKey, label);
+            };
+            for (const c of (settings?.categories || [])) registerCat(c);
+            for (const a of catalog.apps) {
+              for (const part of String(a?.category || '').split(',')) registerCat(part);
+            }
+            for (const std of ['All Apps', 'Games', 'Apps', 'Utilities', 'Entertainment', 'Arcade', 'Board', 'Casual']) {
+              registerCat(std);
+            }
+            if (catMap.has(cleanCatSlug)) {
+              const catLabel = catMap.get(cleanCatSlug);
+              const recovered = await serveRecoveredSpa({
+                title: `${catLabel} Apps`,
+                description: settings.seo_description || `Browse ${catLabel} applications.`,
+                canonicalPath: `/category/${cleanCatSlug}`,
+                initialData: { apps: catalog.apps.map(slimAppForInitialData), settings, news: [], videos: [] },
+              });
+              if (recovered) return recovered;
+            }
+          }
+        } else if (KNOWN_STATIC_ROUTES.has(lowerPath)) {
+          if (pathname !== lowerPath) {
+            return makePermanentRedirect(lowerPath);
+          }
+          const isNoindexStatic = lowerPath === '/safety' || lowerPath === '/safety-status';
+          const recovered = await serveRecoveredSpa({
+            title: settings.site_title || 'Application Directory',
+            description: settings.seo_description || '',
+            canonicalPath: lowerPath,
+            noindex: isNoindexStatic,
+            initialData: {
+              apps: catalog.apps.map(slimAppForInitialData),
+              settings,
+              news: lowerPath === '/news' ? catalog.news : [],
+              videos: lowerPath === '/videos' ? catalog.videos : [],
+            },
+          });
+          if (recovered) return recovered;
+        } else {
+          // Root single-segment fallback (e.g. /boss-rummy -> 301 /app/boss-rummy)
+          const trimmedRoot = pathname.replace(/^\/+|\/+$/g, '');
+          if (trimmedRoot && !trimmedRoot.includes('/')) {
+            const matchedApp = resolveEdgeAppSlug(trimmedRoot, catalog.apps);
+            if (matchedApp) {
+              const canonicalSlug = normalizeEdgeSlugSegment(matchedApp.slug || matchedApp.id);
+              if (canonicalSlug) return makePermanentRedirect(`/app/${canonicalSlug}`);
+            }
+            const matchedNews = resolveEdgeGenericSlug(trimmedRoot, catalog.news);
+            if (matchedNews) {
+              const canonicalSlug = normalizeEdgeSlugSegment(matchedNews.slug || matchedNews.id);
+              if (canonicalSlug) return makePermanentRedirect(`/news/${canonicalSlug}`);
+            }
+            const matchedVideo = resolveEdgeGenericSlug(trimmedRoot, catalog.videos);
+            if (matchedVideo) {
+              const canonicalSlug = normalizeEdgeSlugSegment(matchedVideo.slug || matchedVideo.id);
+              if (canonicalSlug) return makePermanentRedirect(`/videos/${canonicalSlug}`);
+            }
+            const rootCatSlug = sanitizeEdgeCategorySlug(trimmedRoot);
+            if (rootCatSlug) {
+              const knownCats = new Set(['all-apps', 'games', 'apps', 'entertainment', 'arcade', 'board', 'casual']);
+              for (const c of (settings?.categories || [])) knownCats.add(sanitizeEdgeCategorySlug(String(c)));
+              for (const a of catalog.apps) {
+                for (const part of String(a?.category || '').split(',')) knownCats.add(sanitizeEdgeCategorySlug(part));
+              }
+              if (knownCats.has(rootCatSlug)) {
+                return makePermanentRedirect(`/category/${rootCatSlug}`);
+              }
+            }
+          }
+        }
+        return null;
+      };
+
+      const recoveredFirstPass = await resolveRecoveryForCatalog(initialCatalog);
+      if (recoveredFirstPass) return recoveredFirstPass;
+
+      const freshCatalog = await getEdgePublicCatalog(envObj, true);
+      if (freshCatalog && freshCatalog !== initialCatalog) {
+        const recoveredRetry = await resolveRecoveryForCatalog(freshCatalog);
+        if (recoveredRetry) return recoveredRetry;
+      }
+    }
+
+    if (contentType.includes('text/html')) {
+      const notFoundHeaders = new Headers(response.headers);
+      notFoundHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+      notFoundHeaders.set('CDN-Cache-Control', 'no-store');
+      notFoundHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
+      notFoundHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+      return new Response(response.body, {
+        status: 404,
+        statusText: 'Not Found',
+        headers: notFoundHeaders
+      });
+    }
   }
 
   return response;

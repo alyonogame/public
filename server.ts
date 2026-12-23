@@ -39,6 +39,8 @@ async function startServer() {
 
   app.set('trust proxy', 1);
 
+  const isProduction = process.env.NODE_ENV === 'production';
+
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
@@ -49,7 +51,21 @@ async function startServer() {
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         mediaSrc: ["'self'", "blob:", "https://res.cloudinary.com"],
         frameSrc: ["'self'", "https://challenges.cloudflare.com", "https://www.youtube-nocookie.com", "https://www.youtube.com", "https://accounts.google.com", "https://*.firebaseapp.com"],
-        connectSrc: ["'self'", "https://api.github.com", "https://res.cloudinary.com", "https://api.cloudinary.com", "https://challenges.cloudflare.com", "https://firestore.googleapis.com", "https://*.firebaseio.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://www.googleapis.com", "https://cloudflareinsights.com", "https://generativelanguage.googleapis.com"],
+        connectSrc: [
+          "'self'",
+          ...(isProduction ? [] : ["ws://localhost:*", "ws://127.0.0.1:*"]),
+          "https://api.github.com",
+          "https://res.cloudinary.com",
+          "https://api.cloudinary.com",
+          "https://challenges.cloudflare.com",
+          "https://firestore.googleapis.com",
+          "https://*.firebaseio.com",
+          "https://identitytoolkit.googleapis.com",
+          "https://securetoken.googleapis.com",
+          "https://www.googleapis.com",
+          "https://cloudflareinsights.com",
+          "https://generativelanguage.googleapis.com",
+        ],
         workerSrc: ["'self'", "blob:"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
@@ -698,18 +714,19 @@ async function startServer() {
       !pathLower.startsWith('/admin')
     ) {
       try {
+        const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
         const storeData = await fetchStoreData();
         const publicApps = (storeData.apps || []).filter((a: any) => a && a.sync_to_public !== false);
         const resolvedApp = resolveAppSlug(cleanSegment, publicApps);
         if (resolvedApp && (resolvedApp.slug || resolvedApp.id)) {
           const cleanSlug = normalizeUrlSlugSegment(String(resolvedApp.slug || resolvedApp.id));
-          if (cleanSlug) return res.redirect(301, `/app/${cleanSlug}`);
+          if (cleanSlug) return res.redirect(301, `/app/${cleanSlug}${query}`);
         }
 
         const newsItem = (storeData.news || []).find((n: any) => n && n.sync_to_public !== false && n.slug?.toLowerCase() === cleanSegment);
         if (newsItem && newsItem.slug) {
           const cleanSlug = normalizeUrlSlugSegment(String(newsItem.slug));
-          if (cleanSlug) return res.redirect(301, `/news/${cleanSlug}`);
+          if (cleanSlug) return res.redirect(301, `/news/${cleanSlug}${query}`);
         }
 
         const videoItem = (storeData.videos || []).find(
@@ -723,7 +740,7 @@ async function startServer() {
         );
         if (videoItem && videoItem.slug) {
           const cleanSlug = normalizeUrlSlugSegment(String(videoItem.slug));
-          if (cleanSlug) return res.redirect(301, `/videos/${cleanSlug}`);
+          if (cleanSlug) return res.redirect(301, `/videos/${cleanSlug}${query}`);
         }
       } catch (err) {
         console.warn('[SERVER REDIRECT] Error resolving slug:', err);

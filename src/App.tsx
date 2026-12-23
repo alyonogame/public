@@ -152,7 +152,7 @@ function LocalDevProxyApp() {
       {isDevelopmentPreview && !isGatewayPath && (
         <div 
           className="fixed bottom-4 right-4 z-[999999] select-none font-sans"
-          style={{ pointerEvents: 'auto' }}
+          style={{ position: 'fixed', bottom: '1rem', right: '1rem', zIndex: 999999, pointerEvents: 'auto' }}
         >
           {isCollapsed ? (
             <button

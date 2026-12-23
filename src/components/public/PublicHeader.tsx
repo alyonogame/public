@@ -116,7 +116,7 @@ export function PublicHeader() {
                 width={36} 
                 height={36} 
                 loading="eager" 
-                fetchPriority="high" 
+                fetchPriority={cleanPathname.startsWith('/app/') ? 'auto' : 'high'} 
                 decoding="async" 
                 className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0" 
                 alt=""

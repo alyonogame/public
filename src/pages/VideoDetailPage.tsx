@@ -64,7 +64,8 @@ export default function VideoDetailPage() {
       const canonicalSlug = normalizeUrlSlugSegment(String(videoItem.slug));
       const requestedSlug = String(slug).trim().replace(/^\/+|\/+$/g, '');
       if (canonicalSlug && requestedSlug && canonicalSlug !== requestedSlug) {
-        navigate(`/videos/${encodeURIComponent(canonicalSlug)}`, { replace: true });
+        const suffix = typeof window !== 'undefined' ? `${window.location.search}${window.location.hash}` : '';
+        navigate(`/videos/${encodeURIComponent(canonicalSlug)}${suffix}`, { replace: true });
       }
     }
   }, [videoItem, slug, navigate]);

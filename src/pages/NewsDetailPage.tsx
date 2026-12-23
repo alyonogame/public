@@ -134,7 +134,8 @@ export default function NewsDetailPage() {
       const canonicalSlug = normalizeUrlSlugSegment(String(newsItem.slug));
       const requestedSlug = String(slug).trim().replace(/^\/+|\/+$/g, '');
       if (canonicalSlug && requestedSlug && canonicalSlug !== requestedSlug) {
-        navigate(`/news/${encodeURIComponent(canonicalSlug)}`, { replace: true });
+        const suffix = typeof window !== 'undefined' ? `${window.location.search}${window.location.hash}` : '';
+        navigate(`/news/${encodeURIComponent(canonicalSlug)}${suffix}`, { replace: true });
       }
     }
   }, [newsItem, slug, navigate]);
