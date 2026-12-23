@@ -5,12 +5,20 @@
     <link>https://my.alyonogame.com/</link>
     <atom:link href="https://my.alyonogame.com/rss.xml" rel="self" type="application/rss+xml" />
     <description><![CDATA[Latest applications and news updates]]></description>
-    <lastBuildDate>Wed, 23 Dec 2026 06:44:30 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 23 Dec 2026 06:54:52 GMT</lastBuildDate>
     <image>
       <url>https://res.cloudinary.com/dbbsc0dr/image/upload/f_png,q_auto:best,w_144,h_144,c_pad,b_transparent/v1797056568/uploads/tdqlzphaozpltnbswd9b.png</url>
       <title><![CDATA[All Yono Game Updates]]></title>
       <link>https://my.alyonogame.com/</link>
     </image>
+    <item>
+      <title><![CDATA[EVER 77]]></title>
+      <link>https://my.alyonogame.com/app/ever-77</link>
+      <guid isPermaLink="true">https://my.alyonogame.com/app/ever-77</guid>
+      <category><![CDATA[All Apps, Yono Cards]]></category>
+      <description><![CDATA[Ever 77 (Every 77) v35.06 by Studio 77 Interactive: 77-limit card rules, Reverse/Skip/-10 modifiers, Pile Recall, offline AI, and 71.11 MB specs]]></description>
+      <pubDate>Wed, 23 Dec 2026 06:54:52 GMT</pubDate>
+    </item>
     <item>
       <title><![CDATA[SHARE SLOTS]]></title>
       <link>https://my.alyonogame.com/app/share-slots</link>
@@ -26,14 +34,6 @@
       <category><![CDATA[All Apps]]></category>
       <description><![CDATA[Love Rummy 5.9v (39 MB) by BLG PLASTO PRIVATE LIMITED: 13-card rummy, Daily Route stamps, offline missions, accessibility tools, and safety checks]]></description>
       <pubDate>Wed, 23 Dec 2026 06:35:16 GMT</pubDate>
-    </item>
-    <item>
-      <title><![CDATA[EVER 77]]></title>
-      <link>https://my.alyonogame.com/app/ever-77</link>
-      <guid isPermaLink="true">https://my.alyonogame.com/app/ever-77</guid>
-      <category><![CDATA[All Apps, Yono Cards]]></category>
-      <description><![CDATA[Ever 77 (Every 77) v35.06 by Studio 77 Interactive: 77-limit card rules, Reverse/Skip/-10 modifiers, Pile Recall, offline AI, and 71.11 MB specs]]></description>
-      <pubDate>Wed, 23 Dec 2026 06:28:29 GMT</pubDate>
     </item>
     <item>
       <title><![CDATA[A B C RUMMY]]></title>
