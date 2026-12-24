@@ -11,6 +11,7 @@ import { Shield } from 'lucide-react';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { normalizePathname, hasNonCanonicalUrlPath, normalizeUrlSlugSegment } from './lib/urlNormalizer';
+import { categoryToSlug } from './lib/seoUtils';
 
 function VideoLegacyRedirect() {
   const { slug } = useParams();
@@ -178,6 +179,12 @@ function NavigateWithSlug({ prefix }: { prefix: string }) {
   return <Navigate to={`${prefix}${slug}`} replace />;
 }
 
+function LegacyCategoryRedirect() {
+  const { category } = useParams();
+  const slug = categoryToSlug(category || '');
+  return <Navigate to={slug ? `/category/${slug}` : '/categories'} replace />;
+}
+
 function AppContent() {
   const { settings, apps = [], news = [], videos = [], fetchApps, ensureFullCatalogLoaded } = useData();
   const [reportApp, setReportApp] = useState<any>(null);
@@ -306,7 +313,7 @@ function AppContent() {
                 <Route path="/category/:category" element={<Home />} />
                 <Route path="/category/:category/*" element={<Home />} />
                 <Route path="/categories" element={<Home />} />
-                <Route path="/categories/:category" element={<Home />} />
+                <Route path="/categories/:category" element={<LegacyCategoryRedirect />} />
                 <Route path="/news" element={<NewsPage />} />
                 <Route path="/blogs" element={<Navigate to="/" replace />} />
                 <Route path="/videos" element={<VideosPage />} />

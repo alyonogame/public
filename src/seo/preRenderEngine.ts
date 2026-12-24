@@ -1,6 +1,6 @@
 import { getField } from './utils';
 import { resolveAppSlug } from '../lib/slugResolver';
-import { resolveCategoryNameFromSlug, isPublicReadyApp, isPublicReadyNews } from '../lib/seoUtils';
+import { findExistingCategoryNameFromSlug, isPublicReadyApp, isPublicReadyNews } from '../lib/seoUtils';
 import * as renderers from './renderers/index';
 import { minifySsrHtml } from './renderers/common';
 import { getLocalFallbackReviewsForApp } from './reviewFallback';
@@ -67,17 +67,21 @@ export async function getPagePreRender(urlPath: string, data: any): Promise<stri
     });
   } else if (cleanPathLower.startsWith('/category/') || cleanPathLower.startsWith('/categories/')) {
     const rawCatSlug = cleanPathLower.replace(/^\/(category|categories)\/?/, '').replace(/^\/|\/$/g, '');
-    const resolvedTab = resolveCategoryNameFromSlug(rawCatSlug, settings?.categories, apps) || 'All Apps';
-    let pageNum = 1;
-    try {
-      const match = urlPath.match(/[?&]page=(\d+)/i);
-      if (match && match[1]) {
-        pageNum = Math.max(1, parseInt(match[1], 10) || 1);
-      }
-    } catch (_) {}
-    bodyHtml = renderers.renderHome(apps, settings, news, videos, pageNum, {
-      activeTab: resolvedTab
-    });
+    const resolvedTab = findExistingCategoryNameFromSlug(rawCatSlug, settings?.categories, apps, settings?.category_metadata);
+    if (!resolvedTab) {
+      bodyHtml = renderers.render404(urlPath, settings);
+    } else {
+      let pageNum = 1;
+      try {
+        const match = urlPath.match(/[?&]page=(\d+)/i);
+        if (match && match[1]) {
+          pageNum = Math.max(1, parseInt(match[1], 10) || 1);
+        }
+      } catch (_) {}
+      bodyHtml = renderers.renderHome(apps, settings, news, videos, pageNum, {
+        activeTab: resolvedTab
+      });
+    }
   } else if (cleanPathLower === '/news') {
     let pageNum = 1;
     try {
@@ -98,16 +102,7 @@ export async function getPagePreRender(urlPath: string, data: any): Promise<stri
     if (newsItem) {
       bodyHtml = renderers.renderNewsDetail(cleanNewsSlug, news, settings, apps);
     } else {
-      const matchedApp = apps.find((a: any) => {
-        const aSlug = (getField(a, 'slug') || '').toLowerCase().trim();
-        const aId = (getField(a, 'id') || '').toLowerCase().trim();
-        return (aSlug && aSlug === cleanNewsSlug) || (aId && aId === cleanNewsSlug);
-      });
-      if (matchedApp) {
-        bodyHtml = renderers.renderAppDetails(cleanNewsSlug, apps, settings, [], null, news);
-      } else {
-        bodyHtml = renderers.render404(urlPath, settings);
-      }
+      bodyHtml = renderers.render404(urlPath, settings);
     }
   } else if (cleanPathLower === '/videos') {
     bodyHtml = renderers.renderVideosList(videos, settings);

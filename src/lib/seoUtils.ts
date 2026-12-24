@@ -378,6 +378,35 @@ export function getAllPublicCategories(settings?: any, apps?: any[]): string[] {
   return result;
 }
 
+export function findExistingCategoryNameFromSlug(
+  rawSlug: string,
+  settingsCategories?: string[],
+  apps?: any[],
+  categoryMetadata?: Record<string, any> | null
+): string | null {
+  let decoded = String(rawSlug || '');
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {}
+  const cleanSlug = categoryToSlug(decoded.replace(/^\/+|\/+$/g, ''));
+  if (!cleanSlug) return null;
+
+  const candidates = getAllPublicCategories({ categories: settingsCategories || [] }, apps);
+  const exact = candidates.find((c) => categoryToSlug(c) === cleanSlug);
+  if (exact) return exact;
+
+  if (categoryMetadata && typeof categoryMetadata === 'object' && !Array.isArray(categoryMetadata)) {
+    for (const [k, v] of Object.entries(categoryMetadata)) {
+      if (!v || typeof v !== 'object') continue;
+      if (categoryToSlug(k) === cleanSlug) {
+        return String((v as any).heading || k).trim() || null;
+      }
+    }
+  }
+
+  return null;
+}
+
 export function resolveCategoryNameFromSlug(
   rawSlug: string,
   settingsCategories?: string[],
@@ -386,8 +415,7 @@ export function resolveCategoryNameFromSlug(
   const cleanSlug = categoryToSlug(decodeURIComponent(String(rawSlug || '')).replace(/^\/+|\/+$/g, ''));
   if (!cleanSlug) return 'All Apps';
 
-  const candidates = getAllPublicCategories({ categories: settingsCategories || [] }, apps);
-  const exact = candidates.find((c) => categoryToSlug(c) === cleanSlug);
+  const exact = findExistingCategoryNameFromSlug(cleanSlug, settingsCategories, apps);
   if (exact) return exact;
 
   return cleanSlug

@@ -10,7 +10,7 @@ import {
   categoryToSlug,
   getCategoryMetadata,
   getAllPublicCategories,
-  resolveCategoryNameFromSlug,
+  findExistingCategoryNameFromSlug,
   appMatchesCategory,
   isPublicReadyApp,
   isPublicReadyNews
@@ -418,36 +418,49 @@ export async function injectSeoTags(template: string, urlPath: string, hostUrl?:
     ];
   } else if (cleanPathLower.startsWith('/category/') || cleanPathLower.startsWith('/categories/')) {
     const rawCatSlug = cleanPathLower.replace(/^\/(category|categories)\/?/, '').replace(/^\/|\/$/g, '');
-    const catName = resolveCategoryNameFromSlug(rawCatSlug, settings?.categories, apps) || 'Categories';
-    const canonicalSlug = categoryToSlug(catName) || rawCatSlug;
-    const catMeta = getCategoryMetadata(catName, settings) || getCategoryMetadata(rawCatSlug, settings);
-    pageType = 'collection';
-    title = catMeta?.meta_title?.trim() || catName;
-    description = cleanSeoDescription(
-      catMeta?.meta_description ||
-      stripHtml(catMeta?.description || '').substring(0, 160) ||
-      getField(settings, 'seo_description') ||
-      getField(settings, 'meta_description', '')
-    );
-    customCanonicalUrl = canonicalSlug ? `${baseOrigin}/category/${canonicalSlug}` : `${baseOrigin}/categories`;
-    const categoryApps = [...apps]
-      .filter((a: any) => appMatchesCategory(a, catName))
-      .sort((a: any, b: any) => {
-        const sa = parseInt(getField(a, 'serial_number', '999999'), 10);
-        const sb = parseInt(getField(b, 'serial_number', '999999'), 10);
-        return (isNaN(sa) || sa <= 0 ? 999999 : sa) - (isNaN(sb) || sb <= 0 ? 999999 : sb);
-      });
-    collectionItems = categoryApps.slice(0, 50).map((a: any) => ({
-      name: getField(a, 'name'),
-      url: `${baseOrigin}/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(a, 'slug') || getField(a, 'id')))}`,
-      image: getField(a, 'icon_url'),
-      description: cleanSeoDescription(getField(a, 'seo_description') || getField(a, 'meta_description') || stripHtml(getField(a, 'description_html')).substring(0, 120))
-    }));
-    breadcrumbItems = [
-      { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
-      { name: 'Categories', url: `${baseOrigin}/categories` },
-      { name: catName, url: customCanonicalUrl }
-    ];
+    let catName = findExistingCategoryNameFromSlug(rawCatSlug, settings?.categories, apps, settings?.category_metadata);
+    if (!catName && rawCatSlug) {
+      data = await fetchStoreData(true);
+      settings = data.settings || settings;
+      apps = (data.apps || []).filter((a: any) => isPublicReadyApp(a));
+      catName = findExistingCategoryNameFromSlug(rawCatSlug, settings?.categories, apps, settings?.category_metadata);
+    }
+    if (!catName) {
+      isNotFound = true;
+      pageType = '404';
+      title = `Category Not Found`;
+      description = `The requested category could not be located.`;
+    } else {
+      const canonicalSlug = categoryToSlug(catName) || rawCatSlug;
+      const catMeta = getCategoryMetadata(catName, settings) || getCategoryMetadata(rawCatSlug, settings);
+      pageType = 'collection';
+      title = catMeta?.meta_title?.trim() || catName;
+      description = cleanSeoDescription(
+        catMeta?.meta_description ||
+        stripHtml(catMeta?.description || '').substring(0, 160) ||
+        getField(settings, 'seo_description') ||
+        getField(settings, 'meta_description', '')
+      );
+      customCanonicalUrl = canonicalSlug ? `${baseOrigin}/category/${canonicalSlug}` : `${baseOrigin}/categories`;
+      const categoryApps = [...apps]
+        .filter((a: any) => appMatchesCategory(a, catName))
+        .sort((a: any, b: any) => {
+          const sa = parseInt(getField(a, 'serial_number', '999999'), 10);
+          const sb = parseInt(getField(b, 'serial_number', '999999'), 10);
+          return (isNaN(sa) || sa <= 0 ? 999999 : sa) - (isNaN(sb) || sb <= 0 ? 999999 : sb);
+        });
+      collectionItems = categoryApps.slice(0, 50).map((a: any) => ({
+        name: getField(a, 'name'),
+        url: `${baseOrigin}/app/${encodeURIComponent(normalizeUrlSlugSegment(getField(a, 'slug') || getField(a, 'id')))}`,
+        image: getField(a, 'icon_url'),
+        description: cleanSeoDescription(getField(a, 'seo_description') || getField(a, 'meta_description') || stripHtml(getField(a, 'description_html')).substring(0, 120))
+      }));
+      breadcrumbItems = [
+        { name: 'Home', url: baseOrigin ? `${baseOrigin}/` : '/' },
+        { name: 'Categories', url: `${baseOrigin}/categories` },
+        { name: catName, url: customCanonicalUrl }
+      ];
+    }
   } else if (cleanPathLower.startsWith('/admin') || cleanPathLower.startsWith('/masterworld')) {
     title = `Admin Panel`;
     description = `Admin Control Dashboard`;

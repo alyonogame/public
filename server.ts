@@ -409,6 +409,26 @@ async function startServer() {
   };
   const distPath = getDistPath();
 
+  // Hard-block server artifacts, sourcemaps, and dotfiles before static file serving (1:1 parity with Cloudflare Edge)
+  app.use((req, res, next) => {
+    const lowerUrlPath = String(req.path || req.originalUrl || '').split('?')[0].toLowerCase();
+    if (
+      lowerUrlPath === '/server.cjs' ||
+      lowerUrlPath === '/server.cjs.map' ||
+      lowerUrlPath.endsWith('.map') ||
+      lowerUrlPath.startsWith('/.env') ||
+      lowerUrlPath.startsWith('/.git')
+    ) {
+      return res.status(404).set({
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
+        'X-Content-Type-Options': 'nosniff'
+      }).send('Not Found');
+    }
+    next();
+  });
+
   if (process.env.NODE_ENV === "production") {
     // 1. Direct streaming of pre-compressed Brotli & Gzip assets for maximum Pingdom & Lighthouse scores
     const assetsRoot = path.resolve(distPath, 'assets');
@@ -621,6 +641,24 @@ async function startServer() {
       const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
       if (rest) {
         return res.redirect(301, `/app/${rest}${query}`);
+      }
+    }
+    if (pathLower.startsWith('/categories/')) {
+      const rawCatRest = rawPath.substring('/categories/'.length).replace(/^\/+|\/+$/g, '');
+      let decodedCatRest = rawCatRest;
+      try { decodedCatRest = decodeURIComponent(rawCatRest); } catch {}
+      const cleanCatSlug = categoryToSlug(decodedCatRest);
+      const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
+      return res.redirect(301, (cleanCatSlug ? `/category/${cleanCatSlug}` : '/categories') + query);
+    }
+    if (pathLower.startsWith('/category/')) {
+      const rawCatRest = rawPath.substring('/category/'.length).replace(/^\/+|\/+$/g, '');
+      let decodedCatRest = rawCatRest;
+      try { decodedCatRest = decodeURIComponent(rawCatRest); } catch {}
+      const cleanCatSlug = categoryToSlug(decodedCatRest);
+      if (cleanCatSlug && cleanCatSlug !== rawCatRest) {
+        const query = req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : '';
+        return res.redirect(301, `/category/${cleanCatSlug}${query}`);
       }
     }
 
@@ -982,7 +1020,7 @@ async function startServer() {
         'X-Robots-Tag': robotsHeader,
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': isDisallowedRoute ? 'no-referrer' : 'strict-origin-when-cross-origin',
-        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
         'Vary': isGatewayPath ? 'Accept-Encoding, User-Agent' : 'Accept-Encoding',
       };
 

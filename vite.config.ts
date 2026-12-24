@@ -1075,7 +1075,13 @@ export default defineConfig(({mode}) => {
         'lenis',
         'otpauth',
         'framer-motion',
-        'react-markdown'
+        'react-markdown',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+        'firebase/storage',
+        'jspdf',
+        'recharts'
       ],
       force: false
     },

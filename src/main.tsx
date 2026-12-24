@@ -125,30 +125,42 @@ const scheduleFullStylesheetHydration = () => {
   if (document.getElementById('vite-full-css')) return;
 
   let loaded = false;
+  const onFirstInteract = () => {
+    loadFullCss();
+  };
+  const cleanupListeners = () => {
+    document.removeEventListener('pointerdown', onFirstInteract, true);
+    document.removeEventListener('keydown', onFirstInteract, true);
+  };
   const loadFullCss = () => {
-    if (loaded || document.getElementById('vite-full-css')) return;
+    if (loaded || document.getElementById('vite-full-css')) {
+      cleanupListeners();
+      return;
+    }
     loaded = true;
+    cleanupListeners();
     try {
       const link = document.createElement('link');
       link.id = 'vite-full-css';
       link.rel = 'stylesheet';
       link.href = fullCssHref;
       link.media = 'print';
-      link.onload = () => {
+      const activate = () => {
         link.media = 'all';
       };
+      link.addEventListener('load', activate, { once: true });
       const inlineStyleEl = document.getElementById('vite-inline-css');
       if (inlineStyleEl && inlineStyleEl.parentNode) {
         inlineStyleEl.parentNode.insertBefore(link, inlineStyleEl.nextSibling);
       } else {
         document.head.appendChild(link);
       }
+      if (link.sheet) {
+        activate();
+      }
     } catch (_) {}
   };
 
-  const onFirstInteract = () => {
-    loadFullCss();
-  };
   document.addEventListener('pointerdown', onFirstInteract, { once: true, capture: true, passive: true });
   document.addEventListener('keydown', onFirstInteract, { once: true, capture: true, passive: true });
 

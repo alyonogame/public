@@ -276,12 +276,7 @@ export const computeWeakEtag = (content: string): string => {
 
 export const buildRobotsTxt = (host?: string): string => {
   const cleanHost = host ? normalizeSitemapHost(host) : '';
-  const isAbsolutePublicHost =
-    Boolean(cleanHost) &&
-    !/example\.com/i.test(cleanHost) &&
-    !cleanHost.includes('localhost') &&
-    !cleanHost.includes('127.0.0.1');
-  const sitemapUrl = isAbsolutePublicHost ? `${cleanHost}/sitemap.xml` : (cleanHost ? `${cleanHost}/sitemap.xml` : '/sitemap.xml');
+  const sitemapUrl = cleanHost ? `${cleanHost}/sitemap.xml` : '/sitemap.xml';
 
   return `# Agency-grade robots.txt
 # Sitemaps and RSS feeds are intentionally crawlable so search engines can discover URLs and read X-Robots-Tag: noindex, follow.
